@@ -1,0 +1,11 @@
+[deps]
+Forca = "650bee77-9303-4430-88fe-63d3bc1b2ab9"
+Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+PythonCall = "6099a3de-0909-46bc-b1f4-468b9a2dfc0d"
+OpenSSL_jll = "458c3c95-2e84-50aa-8efc-19380b2a3a95"
+
+[compat]
+PythonCall = "=0.9.37"
+OpenSSL_jll = "3.0.0 - 3.5"
+
+[preferences]

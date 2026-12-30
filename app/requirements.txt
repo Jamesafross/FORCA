@@ -1,0 +1,5 @@
+# Python packages of the Forca browser app (make app-setup installs them)
+streamlit>=1.50
+juliacall>=0.9.20
+pandas>=2.0
+plotly>=5.20

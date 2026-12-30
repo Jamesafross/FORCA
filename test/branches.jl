@@ -1,0 +1,200 @@
+# forca continue pattern | cycle | all (src/branches.jl)
+
+@testset "limit cycles and their multipliers" begin
+    # Hopf normal form with a fifth-order term: r' = r (μ + r² - r⁴), so cycles have r² = (1 ± √(1 + 4μ))/2,
+    # a fold at μ = -1/4, and multiplier exp(2π (2r² - 4r⁴))
+    dir = mktempdir()
+    write(joinpath(dir, "m.yaml"), """
+    name: m
+    parameters: {mu: -0.1}
+    variables:
+      x: [-1.5, 1.5]
+      y: [-1.5, 1.5]
+    equations:
+      x: mu*x - y + x*(x^2 + y^2) - x*(x^2 + y^2)^2
+      y: x + mu*y + y*(x^2 + y^2) - y*(x^2 + y^2)^2
+    record: [x]
+    """)
+    write(joinpath(dir, "m.toml"), "model = \"m.yaml\"\n[continuation]\nparam1 = \"mu\"\nrange1 = [-0.4, 0.4]\ndsmax_po = 0.05\nmax_steps_po = 60\n")
+    cfg = load_config(joinpath(dir, "m.toml"); results_root = joinpath(dir, "results"))
+    found = run_continue(cfg, :all)
+    f = only(found.followed)
+    @test f.point.name == "H1" && abs(f.point.onset.param) < 1e-8
+    c = f.cycle
+    @test minimum(c.values) ≈ -0.25 atol = 2e-3
+    @test count(e -> e.type == :fold, c.events) == 1 && !any(e -> e.type in (:pd, :ns), c.events)
+    for i in eachindex(c.values)
+        s = c.high[i, 1]^2
+        s > 0.01 || continue
+        @test c.values[i] ≈ s^2 - s atol = 2e-3
+        @test c.multiplier[i] ≈ exp(2π * (2s - 4s^2)) rtol = 0.05
+    end
+    out = results_dir(cfg, "continue-all")
+    @test all(isfile(joinpath(out, x)) for x in ("summary.txt", "points.csv", "steady.csv", "cycle_H1.csv"))
+    @test_throws "There is no T1" run_continue(load_config(joinpath(dir, "m.toml"); overrides = ["continuation.from=T1"], results_root = dir), :all)
+    @test_throws ErrorException run_continue(cfg, :pattern)
+end
+
+@testset "limit cycles that end with an infinite period" begin
+    # Morris–Lecar, class I: the cycles end on the fold of the steady states at I = 39.96 when potassium is slow, on a saddle when it is fast
+    file = joinpath(ROOT, "examples", "params", "morris-lecar.toml")
+    function last_event(phi)
+        change = ["gCa=4.0", "V3=12.0", "V4=17.4", "phi=$phi"]
+        cfg = load_config(file; overrides = [["parameters.$c" for c in change]; ["continuation.vary=I", "continuation.range=[0, 150]", "continuation.dsmax_po=1.0", "continuation.po_mesh=[30, 4]"]], results_root = mktempdir())
+        found = run_continue(cfg, :all)
+        folds = [f.point.onset.param for f in found.followed if f.point.onset.type == :fold]
+        return found, folds, [f.cycle for f in found.followed if !isnothing(f.cycle)]
+    end
+    found, folds, cycles = last_event(0.06667)
+    e = cycles[1].events[end]
+    @test e.type == :snic && e.value in folds && isapprox(e.value, 39.96; atol = 0.02)
+    @test isempty(Forca.branch_warnings(found))
+    found, folds, cycles = last_event(0.23)
+    e = cycles[1].events[end]
+    @test e.type == :homoclinic && [q.type for q in cycles[1].events] == [:fold, :homoclinic] && Forca.is_stable(cycles[1])[end]
+    @test minimum(abs.(folds .- e.value)) > 1
+end
+
+@testset "bifurcations of limit cycles in continue steady-state" begin
+    # Rössler: the period doubling at a = 0.10964 (BifurcationKit's own detection by bisection gives the same)
+    m = load_model(tmp_model("""
+    name: roessler
+    parameters: {a: 0.05, b: 0.2, c: 5.7}
+    variables:
+      x: [-1.0, 1.0]
+      y: [-1.0, 1.0]
+      z: [0.0, 1.0]
+    equations:
+      x: -y - z
+      y: x + a*y
+      z: b + z*(x - c)
+    record: [x, z]
+    """))
+    res = explore(m, model_params(m); param1 = "a", range1 = (-0.1, 0.15), settings = Forca.ContinuationSettings(dsmax = 0.01, dsmax_po = 0.05, max_steps_po = 150))
+    c = only(res.orbits).branch
+    e = only(c.events)
+    @test e.type == :pd && isapprox(e.value, 0.10964; atol = 1e-4)
+    @test all(Forca.is_stable(c) .== (c.values .< e.value))
+    # turns that only the mesh makes are not folds
+    @test Forca._turns([0, 1, 2, 1.9999, 2.1, 3, 2, 1], falses(8)) == [6]
+end
+
+@testset "bulk states with conduction delays" begin
+    # the Hopf of the field at k = 0 and the one of the ordinary model with extra delay variables are the same
+    cfg = load_config(joinpath(NF, "params", "neural-field-turing.toml"); overrides = ["continuation.set=bank:stripes"])
+    m, p, L, u = Forca.load_set(cfg, "continuation")
+    o = only(filter(o -> o.type == :hopf, find_onsets(L, p, "etaE", u, (0.5, 5.0))))
+    b, q = bulk_model(m, p), Forca.set_param(p, "etaE", o.param)
+    x = Forca._bulk_state(m, q, o.state)
+    @test length(x) > length(o.state) && maximum(abs, Forca.rhs(x, b, q)) < 1e-8
+    J = Forca.jacobian(x, b, q)
+    δ = 1e-6
+    J2 = reduce(hcat, [(Forca.rhs(x .+ δ .* (1:length(x) .== j), b, q) .- Forca.rhs(x .- δ .* (1:length(x) .== j), b, q)) ./ 2δ for j in eachindex(x)])
+    @test J ≈ J2 rtol = 1e-5
+    λ = argmax(real, Forca.eigvals(J))
+    @test abs(real(λ)) < 1e-6 && isapprox(abs(imag(λ)), o.ω; rtol = 1e-6)
+end
+
+@testset "forca continue pattern" begin
+    dir = mktempdir()
+    write(joinpath(dir, "ring.yaml"), """
+    name: ring
+    parameters: {beta: 0.5, h: 1.5, A: -8.0, sigma: 1.0}
+    variables:
+      u: [-3.0, 3.0]
+    equations:
+      u: -u + A*Psi
+    field:
+      inputs:
+        Psi: {source: 1/(1 + exp(-beta*(u - h))), kernel: wizard_hat, scale: sigma}
+    record: [u]
+    """)
+    write(joinpath(dir, "ring.toml"), "model = \"ring.yaml\"\n[field]\nk_max = 6.0\nn_k = 60\n[continuation]\nvary = \"beta\"\nrange = [0.2, 0.9]\nn_wavelengths = 3\n")
+    cfg = load_config(joinpath(dir, "ring.toml"); results_root = joinpath(dir, "results"))
+    found = run_continue(cfg, :pattern)
+    f = only(filter(f -> !isnothing(f.pattern), found.followed))
+    o = f.point.onset
+    s = 1 / (1 + exp(o.param * 1.5))
+    @test f.point.name == "T1" && isapprox(o.param * s * (1 - s) * -8.0 * kernel_transfer(:wizard_hat, 1.0, Inf, o.k), 1; atol = 1e-8)
+    alone = follow_pattern(found.model, model_params(cfg), "beta", o.param, o.k, o.state, (0.2, 0.9); unstable_above = true, scale = 0.05)
+    @test f.pattern.subcritical == alone.subcritical && all(isapprox.(f.pattern.folds, alone.folds; atol = 1e-5))
+    out = results_dir(cfg, "continue-pattern")
+    @test all(isfile(joinpath(out, x)) for x in ("summary.txt", "pattern_T1.csv", "profile_T1.csv"))
+    @test occursin("on a ring of 3 wavelengths", read(joinpath(out, "summary.txt"), String))
+    # a range that ends just before the fold: the branch comes back into it with the same stable patterns
+    fold = f.pattern.folds[1]
+    edge = f.pattern.subcritical ? o.param + 0.9 * (fold - o.param) : NaN
+    @test f.pattern.subcritical
+    cut = follow_pattern(found.model, model_params(cfg), "beta", o.param, o.k, o.state, (edge, 0.9); unstable_above = true, scale = 0.05)
+    @test cut.folds[1] ≈ fold atol = 1e-5
+    @test maximum(q -> q.param, cut.points) > 0.9
+    @test isempty(f.pattern.warning) && isempty(Forca.branch_warnings(found))
+    # a range far short of the fold: the turn is missed, and the run says so
+    gap = o.param - fold
+    ends = "[$(o.param - 0.2gap), $(o.param + 0.2gap)]"
+    short = run_continue(load_config(joinpath(dir, "ring.toml"); overrides = ["continuation.range=$ends"], results_root = joinpath(dir, "short")), :all)
+    q = only(filter(f -> !isnothing(f.pattern), short.followed)).pattern
+    @test isempty(q.folds) && occursin("had not turned round", q.warning)
+    text = read(only(p for (d, _, fs) in walkdir(joinpath(dir, "short")) for p in joinpath.(d, fs) if basename(p) == "summary.txt"), String)
+    @test occursin("\nWarning: T1: the pattern was still unstable", text)
+    # so does a branch stopped by the step limit
+    few = follow_pattern(found.model, model_params(cfg), "beta", o.param, o.k, o.state, (0.2, 0.9); unstable_above = true, scale = 0.05, max_steps = 4)
+    @test isempty(few.folds) && occursin("--max-steps-pattern", few.warning)
+    # another wavenumber has a later onset
+    other = run_continue(load_config(joinpath(dir, "ring.toml"); overrides = ["continuation.k=$(1.2 * o.k)"], results_root = dir), :pattern)
+    @test only(filter(f -> !isnothing(f.pattern), other.followed)).point.onset.param > o.param
+end
+
+@testset "two parameters along a line" begin
+    line = ParameterLine((:a, :b), (0.0, 1.0), (2.0, 5.0))
+    p = LinkedParameters((a = 0.5, b = 9.0, c = 3.0), line)
+    q = Forca.set_param(p, "a", 1.0)
+    @test (q.a, q.b, q.c) == (1.0, 3.0, 3.0) && merge(p, (c = Inf,)).b == 9.0
+    @test Forca._nearest_on_line(line, (1.0, 3.0)) == (1.0, true)
+    v, on = Forca._nearest_on_line(line, (1.0, 5.0))
+    @test v == 1.5 && !on
+    @test_throws "does not move" ParameterLine((:a, :b), (1.0, 0.0), (1.0, 2.0))
+
+    dir = mktempdir()
+    # a Hopf point at a + 2b = 0, with cycles of radius sqrt(a + 2b)
+    write(joinpath(dir, "h.yaml"), """
+    name: h
+    parameters: {a: -1.0, b: 0.0}
+    variables:
+      x: [-1.5, 1.5]
+      y: [-1.5, 1.5]
+    equations:
+      x: (a + 2*b)*x - y - x*(x^2 + y^2)
+      y: x + (a + 2*b)*y - y*(x^2 + y^2)
+    record: [x]
+    """)
+    write(joinpath(dir, "h.toml"), "model = \"h.yaml\"\n[continuation]\nvary = \"a,b\"\ndsmax_po = 0.05\nmax_steps_po = 60\n")
+    run_h(ov...) = run_continue(load_config(joinpath(dir, "h.toml"); overrides = collect(ov), results_root = joinpath(dir, "results")), :all)
+    found = run_h("continuation.line=[-1.0,0.0,1.0,0.5]")            # b = (a + 1)/4: a + 2b = 0 at a = -1/3
+    f = only(found.followed)
+    @test f.point.name == "H1"
+    @test f.point.onset.param ≈ -1 / 3 atol = 1e-7
+    @test found.set == -1.0 && found.set_on_line
+    c = f.cycle
+    @test maximum(c.values) > 0
+    @test all(isapprox.(c.high[:, 1] .^ 2, 1.5 .* c.values .+ 0.5; atol = 5e-3))
+    out = results_dir(load_config(joinpath(dir, "h.toml"); overrides = ["continuation.line=[-1.0,0.0,1.0,0.5]"], results_root = joinpath(dir, "results")), "continue-all")
+    @test read(joinpath(out, "line.csv"), String) == "a,b\n-1.0,0.0\n1.0,0.5\n"
+    @test occursin("b = 0.166667", read(joinpath(out, "summary.txt"), String))
+    @test !run_h("continuation.line=[-1.0,0.5,1.0,0.5]").set_on_line
+    @test_throws "four numbers" run_h("continuation.line=[1.0,2.0]")
+    @test_throws "two parameters" run_h("continuation.line=[-1.0,0.0,1.0,0.5]", "continuation.vary=a")
+
+    # the range of a kernel, conduction delays and all: the onset is where the peak growth is zero at both values,
+    # and a line along one parameter is the same as moving that one alone
+    ring(ov...) = load_config(joinpath(NF, "params", "neural-field-turing.toml"); overrides = ["continuation.set=bank:stripes", "continuation.from=T1", ov...], results_root = dir)
+    slanted = run_continue(ring("continuation.vary=etaE,sigmaIE", "continuation.line=[2.0,4.0,9.0,7.5]"), :pattern)
+    t = only(filter(f -> f.point.name == "T1", slanted.followed)).point.onset
+    m, p, L, _ = Forca.load_set(ring(), "continuation")
+    here = merge(p, (etaE = t.param, sigmaIE = second_value(slanted.line, t.param)))
+    @test here.sigmaIE ≈ 4 + (t.param - 2) / 2
+    @test abs(Forca.mode_peaks(L, t.state, here; continuous_k = true)[:turing].growth) < 1e-7
+    along = steady_branches(L, LinkedParameters(p, ParameterLine((:etaE, :sigmaIE), (2.0, p.sigmaIE), (9.0, p.sigmaIE))), "etaE", (2.0, 9.0))
+    alone = steady_branches(L, p, "etaE", (2.0, 9.0))
+    @test [o.param for b in along for o in b.onsets] ≈ [o.param for b in alone for o in b.onsets]
+end

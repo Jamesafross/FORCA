@@ -1,0 +1,26 @@
+# Tutorials
+
+These tutorials start with the smallest possible model, one equation and one
+parameter, and add one idea at a time. Each one goes from the model file,
+through `make continue`, to the XPP-style diagram, and every model and
+parameter file used here ships with Forca in `examples/`.
+
+New to Forca? [Rabbits and foxes](@ref project_rabbits_foxes) goes through a whole
+project with the `forca` command, from the folder to the results, and
+[rabbits and foxes in space](@ref project_rabbits_foxes_space) does the same for a PDE.
+
+| | tutorial | model | what it adds |
+|---|---|---|---|
+| 1 | [The fold](@ref tutorial_fold) | ``\dot x = \mu - x^2`` | writing a model file, `make check`, `make continue`, reading the diagram |
+| 2 | [The pitchfork](@ref tutorial_pitchfork) | ``\dot x = \mu x + l x^3`` | branch points, changing a parameter with `SET` |
+| 3 | [The Hopf bifurcation](@ref tutorial_hopf) | Hopf normal form | limit cycles, max/min and Floquet stability, a second parameter |
+| 4 | [The cusp](@ref tutorial_cusp) | ``\dot x = h + r x - x^3`` | hysteresis, fold curves and a cusp point |
+| 5 | [The Brusselator](@ref tutorial_brusselator) | chemical oscillator | checking against a formula, simulating with `make sim` |
+| 6 | [Predator and prey](@ref tutorial_predator_prey) | Rosenzweig–MacArthur | `expressions`, several steady states, transcritical bifurcations |
+| 7 | [The Morris–Lecar neuron](@ref tutorial_morris_lecar) | Morris–Lecar | many parameters, a fold of cycles and bistability, step sizes |
+| 8 | [The Lorenz system](@ref tutorial_lorenz) | Lorenz | three variables, `record`, symmetry and chaos |
+
+To follow along, clone the repository and run `make setup` once (see
+[Getting started](../getting_started.md)). Every command below is run from the repository
+folder. A continuation takes from about a minute (tutorial 1, most of it
+compiling) to a few minutes (tutorials 7 and 8).

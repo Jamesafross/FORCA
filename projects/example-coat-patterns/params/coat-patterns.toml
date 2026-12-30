@@ -1,0 +1,25 @@
+# The coat pattern example: every command reads this file.
+#   forca use coat-patterns
+#   forca check
+#   forca field
+#   forca sim space b=1.45
+model = "../models/coat-patterns.yaml"
+
+[parameters]             # replace the defaults of the model file
+b = 1.0
+
+[continuation]           # forca field: the parameter to vary, and its range
+param1 = "b"
+range1 = [0.5, 2.0]
+
+[field]
+k_max = 2.0              # finest pattern to test: a wavelength of 2 pi/k_max
+
+[field_scan]
+n2 = 0                   # vary one parameter only
+
+[simulate]               # forca sim space
+t_end = 500.0
+save_every = 5.0
+perturb = "random"       # start without a pattern, plus a little noise
+amplitude = 0.01

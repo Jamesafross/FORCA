@@ -1,0 +1,52 @@
+using Documenter, Forca
+
+makedocs(
+    sitename = "Forca",
+    modules = [Forca],
+    format = Documenter.HTML(prettyurls = get(ENV, "CI", "false") == "true", assets = ["assets/forca.css"],
+                             size_threshold = 400_000, size_threshold_warn = 300_000,   # the API pages are long
+                             description = "Bifurcation analysis of ODEs, delay equations, PDEs and neural fields from a text file"),
+    pages = [
+        "Home" => "index.md",
+        "Getting started" => "getting_started.md",
+        "The forca command" => "command.md",
+        "Example projects" => [
+            "Overview" => "projects/index.md",
+            "1: Rabbits and foxes" => "projects/rabbits_foxes.md",
+            "2: Rabbits and foxes in space (PDE)" => "projects/rabbits_foxes_space.md",
+            "3: Animal coat patterns (PDE in 2D)" => "projects/coat_patterns.md",
+            "4: Red and grey squirrels" => "projects/squirrels.md",
+            "5: Squirrels on a map (PDE)" => "projects/squirrels_map.md",
+        ],
+        "Tutorials" => [
+            "Overview" => "tutorials/index.md",
+            "Tutorial 1: The fold" => "tutorials/fold.md",
+            "Tutorial 2: The pitchfork" => "tutorials/pitchfork.md",
+            "Tutorial 3: The Hopf bifurcation" => "tutorials/hopf.md",
+            "Tutorial 4: The cusp" => "tutorials/cusp.md",
+            "Tutorial 5: The Brusselator" => "tutorials/brusselator.md",
+            "Tutorial 6: Predator and prey" => "tutorials/predator_prey.md",
+            "Tutorial 7: The Morris–Lecar neuron" => "tutorials/morris_lecar.md",
+            "Tutorial 8: The Lorenz system" => "tutorials/lorenz.md",
+        ],
+        "Model files" => "model_files.md",
+        "The parameter file" => "parameters.md",
+        "Continuation" => "continuation.md",
+        "Field instabilities" => "field.md",
+        "Delay differential equations" => "delays.md",
+        "PDEs and spatial DDEs" => "space.md",
+        "Simulation" => "simulation.md",
+        "Exploring parameter space" => "exploring.md",
+        "The pipeline" => "pipeline.md",
+        "The browser app" => "app.md",
+        "Example: neural field models" => "neural_field.md",
+        "API reference" => [
+            "Models, continuation, exploration" => "api.md",
+            "Neural fields" => "api_field.md",
+            "Delays and PDEs" => "api_space.md",
+        ],
+    ],
+    warnonly = [:missing_docs, :cross_references],
+)
+
+deploydocs(repo = "github.com/Jamesafross/FORCA.git", devbranch = "main", push_preview = false)

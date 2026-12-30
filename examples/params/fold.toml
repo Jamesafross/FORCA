@@ -1,0 +1,11 @@
+# The fold (saddle-node): continue in mu from -1 to 1.
+#   make continue PARAMS=examples/params/fold.toml
+model = "../models/fold.yaml"
+
+[continuation]
+param1 = "mu"
+range1 = [-1.0, 1.0]
+n_seeds = 3
+ds = 0.005
+dsmax = 0.02        # small steps: the whole range is only a few units wide
+periodic_orbits = false

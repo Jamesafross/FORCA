@@ -1,0 +1,18 @@
+# Hutchinson's delayed logistic equation: one Hopf point at r·tau = π/2.
+#   make check    PARAMS=examples/params/hutchinson.toml
+#   make continue PARAMS=examples/params/hutchinson.toml
+#   make sim      PARAMS=examples/params/hutchinson.toml SET="tau=2.0"
+model = "../models/hutchinson.yaml"
+
+[continuation]
+param1 = "tau"
+range1 = [0.5, 3.0]
+param2 = "r"
+range2 = [0.2, 3.0]
+n_seeds = 1
+po_mesh = [30, 4]
+max_steps_po = 60
+
+[simulate]
+t_end = 300.0
+t_plot = 40.0

@@ -1,0 +1,12 @@
+results/
+docs/build/
+Manifest.toml
+*/Manifest.toml
+.DS_Store
+app/julia/.CondaPkg/
+__pycache__/
+app/julia/lock.pid
+app/julia/pyjuliapkg/
+app/.venv/
+# your own bank sets and run records (make bank); bank.toml holds the shared examples
+bank.local.toml

@@ -1,0 +1,13 @@
+# The cusp normal form. For r > 0 there are two folds (saddle-nodes) in h,
+# with hysteresis between them; in the (h, r) plane the two fold curves
+# h = ±2 (r/3)^(3/2) meet at a cusp point at h = r = 0.
+#   make continue PARAMS=examples/params/cusp.toml
+name: cusp
+description: "cusp normal form, dx/dt = h + r x - x^3"
+parameters:
+  h: 0.0         # symmetry-breaking parameter
+  r: 1.0         # bifurcation parameter
+variables:
+  x: [-3.0, 3.0]
+equations:
+  x: h + r*x - x^3

@@ -1,0 +1,37 @@
+# The squirrels of squirrels.yaml, now also wandering about at random on a map
+# of Great Britain and Ireland:
+#
+#   dR/dt = r_R R (1 - (R + c_G G)/K_R) + D (d2R/dx2 + d2R/dy2)
+#   dG/dt = r_G G (1 - (G + c_R R)/K_G) + D (d2G/dx2 + d2G/dy2)
+#
+# and no squirrel crosses the coast.
+#
+# Exact result, to check Forca against: where reds live, the greys advance at
+#   2 sqrt(D r_G (1 - c_R K_R/K_G)) = 2.95 km a year
+#
+# D: Okubo et al. (1989) suggest 1 to 20 km2 a year (quoted in
+# doi:10.1007/s12080-018-0371-6); 5 puts the greys in most places within a few
+# decades of when they really came.
+name: squirrels-uk
+description: "red and grey squirrels on a map of Great Britain and Ireland (PDE)"
+parameters:
+  r_R: 0.6     # growth rate of the reds, per year
+  r_G: 0.8     # growth rate of the greys, per year
+  K_R: 2.4     # reds that the land can feed, per km2
+  K_G: 3.2     # greys that the land can feed, per km2
+  c_G: 1.65    # one grey takes the food of this many reds
+  c_R: 0.61    # one red takes the food of this many greys
+  D: 5.0       # how fast the squirrels spread, km2 per year
+variables:
+  red: [0.0, 4.0]
+  grey: [0.0, 4.0]
+equations:     # what happens at each place, without the spreading
+  red: r_R*red*(1 - (red + c_G*grey)/K_R)
+  grey: r_G*grey*(1 - (grey + c_R*red)/K_G)
+diffusion:
+  red: D
+  grey: D
+space:
+  region: ../maps/britain-ireland.csv    # the coastline, in km
+  points: 400                            # cells along the longest side: 3 km each
+  boundary: neumann                      # nothing crosses the coast

@@ -1,0 +1,52 @@
+#!/bin/sh
+# The forca command: `forca help` lists what it does, `make install` puts it on
+# the PATH. Works from any folder. JULIA=path chooses the Julia to use.
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+julia=${JULIA:-julia}
+
+if ! command -v "$julia" >/dev/null 2>&1; then
+    echo "forca: Julia was not found. Install it from https://julialang.org/downloads, or set JULIA=/path/to/julia" >&2
+    exit 1
+fi
+
+case "$1" in
+    setup|app-setup|test|docs)
+        exec make --no-print-directory -C "$root" "$1" JULIA="$julia" ;;
+    app)    # forca app [folder whose models and parameter files to list]
+        folder=$(cd "${2:-$root}" && pwd) || exit 1
+        exec make --no-print-directory -C "$root" app ROOT="$folder" JULIA="$julia" ;;
+esac
+
+# Read the arguments first, in a Julia that starts fast because it does not
+# compile: help and mistakes answer at once, and nothing is left to run then.
+run=$(mktemp "${TMPDIR:-/tmp}/forca.XXXXXX") || exit 1
+"$julia" --startup-file=no --compile=min -O0 "$root/scripts/forca_args.jl" "$run" "$@"
+status=$?
+if [ $status -ne 0 ] || [ ! -s "$run" ]; then
+    rm -f "$run"
+    exit $status
+fi
+
+if ! ls "$root"/cli/Manifest*.toml >/dev/null 2>&1; then
+    rm -f "$run"
+    echo "forca: first install the packages:  forca setup" >&2
+    exit 1
+fi
+
+# after an update that changed which packages Forca needs
+if [ "$root/Project.toml" -nt "$(ls -t "$root"/cli/Manifest*.toml | head -1)" ]; then
+    echo "Forca was updated: checking its packages (only this once)"
+    "$julia" --startup-file=no --project="$root/cli" -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()' || exit 1
+    touch "$root"/cli/Manifest*.toml
+fi
+
+# --threads is for Julia itself, so it has to be known before Julia starts
+threads=${JULIA_NUM_THREADS:-auto}
+previous=
+for a in "$@"; do
+    [ "$previous" = --threads ] && threads=$a
+    case "$a" in --threads=*) threads=${a#--threads=} ;; esac
+    previous=$a
+done
+
+exec "$julia" --startup-file=no --project="$root/cli" -t "$threads" "$root/scripts/forca.jl" "$run"

@@ -1,0 +1,230 @@
+# config.jl
+# The shared parameter file: one TOML file drives every command
+# (continuation, simulation, field analysis, sampling, pipeline), so a
+# simulation always uses exactly the parameters of the diagram it checks.
+#
+#   model = "../models/fold.yaml"      # model file, relative to this file
+#   [parameters]                       # values that replace the model's defaults
+#   [continuation] [simulate] [field] [simulate_field] [sample] [sweep]
+#   [sensitivity] [field_scan] [pipeline]
+
+"""
+    load_config(path; overrides = String[], results_root = joinpath(pwd(), "results"))
+
+Read a TOML parameter file, apply `overrides`, and load its model.
+Overrides look like `name=value` (a model parameter), `section.key=value`,
+or `model=path/to/model.yaml`. Values use TOML syntax, e.g. `mu=-0.5`,
+`continuation.range1=[-20.0,0.0]`, `field.kernel=gaussian`.
+
+Returns a `Dict` with the file's sections, plus `"_model"` (the compiled
+[`Model`](@ref)), `"_source"`, `"_overrides"` and `"_results_root"`.
+"""
+function load_config(path; overrides = String[], results_root = joinpath(pwd(), "results"))
+    isfile(path) || error("Parameter file not found: $path")
+    cfg = TOML.parsefile(path)
+    cfg["_source"] = abspath(path)
+    cfg["_overrides"] = String[]
+    cfg["_results_root"] = results_root
+    haskey(cfg, "parameters") || (cfg["parameters"] = Dict{String,Any}())
+    apply_overrides!(cfg, overrides; reload = false)
+    _load_model!(cfg)
+    return cfg
+end
+
+"""
+    config_for_model(model; sections...)
+
+A configuration in memory for an already loaded `model` (no file), e.g.
+`config_for_model(m; continuation = Dict("param1" => "mu", "range1" => [-1, 1]))`.
+"""
+function config_for_model(model::Model; results_root = joinpath(pwd(), "results"), sections...)
+    cfg = Dict{String,Any}(String(k) => Dict{String,Any}(String(a) => b for (a, b) in v) for (k, v) in sections)
+    haskey(cfg, "parameters") || (cfg["parameters"] = Dict{String,Any}())
+    cfg["_model"] = model
+    cfg["_source"] = joinpath(pwd(), model.name * ".toml")
+    cfg["_overrides"] = String[]
+    cfg["_results_root"] = results_root
+    return cfg
+end
+
+"""
+    resolve_model_path(name, base_dir)
+
+Path of a model given in a parameter file or as `MODEL=...`: an existing
+path (relative to `base_dir` or the working directory), or the name of one
+of the models found by name: `examples/models/<name>.yaml`, or
+`<project>/models/<name>.yaml` ([`model_dirs`](@ref)).
+"""
+function resolve_model_path(name, base_dir)
+    cands = [isabspath(name) ? name : joinpath(base_dir, name), name]
+    for d in model_dirs()
+        push!(cands, joinpath(d, name), joinpath(d, name * ".yaml"))
+    end
+    i = findfirst(isfile, cands)
+    isnothing(i) && error("Model '$name' not found (looked for $(join(unique(cands), ", ")))")
+    return abspath(cands[i])
+end
+
+function _load_model!(cfg)
+    haskey(cfg, "model") || error("The parameter file has no `model = \"...\"` line naming the model file")
+    path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
+    f = get(cfg, "field", Dict{String,Any}())
+    kernels = Dict{String,String}()
+    haskey(f, "kernel") && (kernels["all"] = String(f["kernel"]))
+    for (k, v) in f
+        startswith(k, "kernel_") && (kernels[k[8:end]] = String(v))
+    end
+    cfg["_model"] = load_model(path; kernels)
+    haskey(f, "dimension") && set_field_dimension!(cfg["_model"], f["dimension"])
+    for k in keys(cfg["parameters"])
+        Symbol(k) in user_parameters(cfg["_model"]) ||
+            error("Parameter '$k' in [parameters] is not a parameter of model \"$(cfg["_model"].name)\". " *
+                  "Known: $(join(user_parameters(cfg["_model"]), ", "))")
+    end
+    return cfg
+end
+
+"""
+    apply_overrides!(cfg, overrides)
+
+Apply `key=value` / `section.key=value` overrides to a loaded config (see
+[`load_config`](@ref)) and record them in `cfg["_overrides"]` (unless
+`record = false`). Changing
+`model` or a kernel reloads the model.
+"""
+function apply_overrides!(cfg, overrides; reload = true, record = true)
+    record && append!(cfg["_overrides"], String.(overrides))
+    needs_reload = false
+    for ov in overrides
+        occursin('=', ov) || error("Override '$ov' should look like key=value")
+        key, val = strip.(split(ov, '=', limit = 2))
+        if key == "model"
+            cfg["model"] = String(val)
+            needs_reload = true
+            continue
+        end
+        section, name = occursin('.', key) ? split(key, '.', limit = 2) : ("parameters", key)
+        haskey(cfg, section) || (cfg[section] = Dict{String,Any}())
+        section == "field" && (startswith(name, "kernel") || name == "dimension") && (needs_reload = true)
+        cfg[section][name] = _parse_value(val)
+    end
+    reload && needs_reload && _load_model!(cfg)
+    if reload && haskey(cfg, "_model")
+        for k in keys(cfg["parameters"])
+            Symbol(k) in user_parameters(cfg["_model"]) || error("Unknown model parameter '$k'. Known: $(join(user_parameters(cfg["_model"]), ", "))")
+        end
+    end
+    return cfg
+end
+
+# the recorded overrides that set a model parameter
+_parameter_overrides(cfg) = filter(cfg["_overrides"]) do ov
+    key = strip(split(ov, '=', limit = 2)[1])
+    key != "model" && (!occursin('.', key) || startswith(key, "parameters."))
+end
+
+# TOML syntax if it parses (numbers, booleans, lists), else a plain string
+function _parse_value(val)
+    lowercase(val) in ("inf", "+inf") && return Inf
+    lowercase(val) == "-inf" && return -Inf
+    try
+        return TOML.parse("v = $val")["v"]
+    catch
+    end
+    # a list whose quotes the shell removed: [a,b] -> ["a", "b"]
+    if startswith(val, "[") && endswith(val, "]")
+        return Any[_parse_value(strip(x)) for x in split(val[2:end-1], ',') if !isempty(strip(x))]
+    end
+    return String(val)
+end
+
+"""
+    model_params(cfg)
+    model_params(model; values...)
+
+Parameters as a NamedTuple in the model's parameter order: the model file's
+defaults, replaced by `[parameters]` of the config (or by keyword
+arguments), with the hidden field-input weights set from the kernels.
+"""
+function model_params(cfg::AbstractDict)
+    m = cfg["_model"]
+    return model_params(m; (Symbol(k) => v for (k, v) in cfg["parameters"])...)
+end
+
+function model_params(m::Model; values...)
+    p = m.defaults
+    for (k, v) in values
+        Symbol(k) in m.parameter_names || error("Unknown parameter '$k' of model \"$(m.name)\"")
+        p = merge(p, NamedTuple{(Symbol(k),)}((Float64(v),)))
+    end
+    return kernel_weights(m, p)
+end
+
+"The compiled model of a config."
+config_model(cfg) = cfg["_model"]
+
+"True if `name` is a parameter of model `m` (including field scales and speeds)."
+is_parameter(m::Model, name) = Symbol(name) in user_parameters(m)
+
+"""
+    param_lens(m, name)
+
+Optic that BifurcationKit uses to vary the parameter `name` of model `m`.
+"""
+function param_lens(m::Model, name)
+    is_parameter(m, name) || error("Unknown parameter '$name' of model \"$(m.name)\". Known: $(join(user_parameters(m), ", "))")
+    return PropertyLens{Symbol(name)}()
+end
+
+"Set parameter `name` of `p` to `value` (returns a new NamedTuple)."
+set_param(p, name, value) = set(p, PropertyLens{Symbol(name)}(), value)
+
+"""
+    results_dir(cfg, kind)
+
+`results/<parameter file name>[__<overrides>]/<kind>/` under the results
+root (default: `results/` in the working directory). Writes
+`params_used.toml` there, a complete parameter file that reproduces the
+result when passed back in as PARAMS.
+"""
+function results_dir(cfg, kind)
+    base = splitext(basename(cfg["_source"]))[1]
+    # plot options only change how results are drawn, not which results they are
+    plot_only(o) = startswith(o, "diagram.") ||
+                   any(k -> startswith(o, "simulate_field.$k="), ("t_plot", "gif", "gif_frames", "gif_fps", "show")) ||
+                   any(k -> startswith(o, "simulate_space.$k="), ("gif", "gif_frames", "gif_fps", "show", "colors"))
+    ovs = filter(!plot_only, cfg["_overrides"])
+    tag = isempty(ovs) ? base : base * "__" * replace(join(ovs, "_"), "," => "_", r"[^A-Za-z0-9_.=+-]" => "")
+    # file systems allow 255 bytes for a name
+    sizeof(tag) > 200 && (tag = first(tag, 180) * "_" * string(hash(tag), base = 16))
+    dir = joinpath(cfg["_results_root"], tag, kind)
+    mkpath(dir)
+    write_param_file(cfg, joinpath(dir, "params_used.toml"))
+    return dir
+end
+
+"""
+    write_param_file(cfg, path; values = Dict())
+
+Save `cfg` as a complete parameter file, with `values` (parameter name =>
+value) written into `[parameters]`. The model path is stored as an absolute
+path so the file works from anywhere.
+"""
+function write_param_file(cfg, path; values = Dict{String,Float64}())
+    c = deepcopy(Dict{String,Any}(k => v for (k, v) in cfg if !startswith(k, "_")))
+    if haskey(c, "model") && haskey(cfg, "_source")
+        c["model"] = resolve_model_path(c["model"], dirname(cfg["_source"]))
+    elseif haskey(cfg, "_model")
+        c["model"] = cfg["_model"].file
+    end
+    c["parameters"] = Dict{String,Any}(get(c, "parameters", Dict{String,Any}()))
+    for (nm, v) in values
+        c["parameters"][String(nm)] = v
+    end
+    haskey(c, "pipeline") && (c["pipeline"]["source"] = "current")
+    mkpath(dirname(path))
+    open(io -> TOML.print(io, c; sorted = true), path, "w")
+    return path
+end
+
+_section(cfg, name) = get(cfg, name, Dict{String,Any}())

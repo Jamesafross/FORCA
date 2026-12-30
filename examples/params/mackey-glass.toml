@@ -1,0 +1,15 @@
+# Mackey–Glass: Hopf bifurcation in the delay, then complex oscillations.
+#   make sim PARAMS=examples/params/mackey-glass.toml SET="tau=17.0"
+model = "../models/mackey-glass.yaml"
+
+[continuation]
+param1 = "tau"
+range1 = [1.0, 12.0]
+n_seeds = 1
+periodic_orbits = false
+
+[simulate]
+t_end = 1000.0
+t_plot = 300.0
+perturb = "relative"
+amplitude = 0.1

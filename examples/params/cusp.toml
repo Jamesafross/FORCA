@@ -1,0 +1,13 @@
+# Cusp: continue in h for r = 1 (hysteresis loop), then follow both folds in
+# (h, r) to the cusp point.   make continue PARAMS=examples/params/cusp.toml
+model = "../models/cusp.yaml"
+
+[continuation]
+param1 = "h"
+range1 = [-2.0, 2.0]
+param2 = "r"
+range2 = [-1.0, 2.0]
+n_seeds = 5
+ds = 0.005
+dsmax = 0.02        # small steps: the whole range is only a few units wide
+periodic_orbits = false

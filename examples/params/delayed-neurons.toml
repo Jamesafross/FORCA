@@ -1,0 +1,18 @@
+# Two delay-coupled neurons: Hopf points in the self-feedback delay taus,
+# continued in the coupling a21.
+model = "../models/delayed-neurons.yaml"
+
+[parameters]
+a21 = 0.5
+
+[continuation]
+param1 = "taus"
+range1 = [0.0, 5.0]
+param2 = "a21"
+range2 = [-1.0, 3.0]
+n_seeds = 1
+periodic_orbits = false
+
+[simulate]
+t_end = 400.0
+t_plot = 60.0

@@ -1,0 +1,162 @@
+# Shared parameter file: every command (continuation AND simulation, field
+# analysis, sampling, pipeline) reads the model and its parameters from here,
+# so a simulation always uses exactly the parameters of the diagram it checks.
+#
+# It holds a small general model, the Brusselator (a chemical oscillator), and
+# explains every setting. Copy it for a model of your own, or choose another
+# file with `forca use`. The commands on neural fields (make field, make sim
+# MODE=field, compare, onset, regions) need a model with a `field` section.
+#
+# Override single values on the command line, e.g.
+#   make sim SET="b=2.5"
+#   make continue SET="continuation.range1=[1.0,3.0]"
+#   make field PARAMS=examples/params/delayed-neural-field.toml SET="field.kernel=gaussian c=inf"
+
+model = "brusselator"  # an example model name (make models) or a path to a .yaml file
+
+[parameters]         # replace the model file's defaults; any model parameter
+a = 1.0
+b = 1.5
+
+[steady_states]      # automatic steady-state search (multi-start Newton, exact Jacobian)
+n_starts = 200       # starting points spread over each variable's range
+seed = 1
+
+[continuation]       # make continue (BifurcationKit)
+param1 = "b"         # main parameter
+range1 = [1.0, 3.5]
+param2 = "a"         # second parameter for fold / Hopf curves (leave out for 1-parameter only)
+range2 = [0.5, 1.5]
+n_seeds = 9          # values of param1 at which all steady states are searched for
+periodic_orbits = true
+max_steps = 2000
+max_steps_codim2 = 2000
+max_steps_po = 300
+
+[diagram]            # XPP-style diagram, drawn by make continue and redrawn by make diagram
+# y = "x"            # variable on the vertical axis (default: the model's first `record` variable)
+orbits = "maxmin"    # limit cycles: "maxmin" (max and min over the orbit), "amplitude" (max − min) or "none"
+panels = "both"      # "1" (one-parameter), "2" (two-parameter) or "both"
+# xlims = [1.0, 3.0]        # axis limits of the one-parameter panel (default: automatic)
+# ylims = [0.0, 3.0]
+labels = true        # label HB, LP, BP, LPC, PD, NS and codim-2 points
+format = "png"       # png, pdf or svg
+
+[simulate]           # make sim (point model)
+t_end = 2000.0
+t_plot = 200.0       # length of the final window shown in the plot
+save_every = 0.05
+initial = "steady_state"   # "steady_state" (+ perturbation), a list of numbers, or { x = 0.1, ... }
+which_state = 1            # number (1 = lowest first record variable), "stable", "unstable", "lowest", "highest"
+perturb = "eigenvector"    # "eigenvector" (leading mode), "relative", "random" or "none"
+amplitude = 1e-3
+
+[field]              # field analysis (make field, level = "field" elsewhere)
+# kernel = "gaussian"      # set every input's kernel (exponential, gaussian, wizard_hat or local); one input: kernel_psi = "..."
+dimension = 1        # space dimensions of the field: 1 (line or ring) or 2 (sheet)
+k_max = 5.0          # largest wavenumber tested
+n_k = 200            # wavenumbers in [0, k_max]
+domain_length = 0.0  # > 0: only the modes 2πn/L of a ring of length L
+
+[field_scan]         # make field
+n1 = 150             # grid along param1 (events are then refined by bisection)
+n2 = 30              # values of param2 for the onset map (0 = skip)
+
+[simulate_field]     # make sim MODE=field: the field on a ring
+t_end = 500.0
+save_every = 0.5
+n_x = "auto"         # grid points (even; per side of a sheet), or "auto": from the kernels and the wavelength
+domain_length = 0.0  # 0 = fit n_wavelengths of the target k exactly
+n_wavelengths = 6
+k = "critical"       # target wavenumber: "critical" (fastest growing) or a number
+perturb = "eigenvector"    # "eigenvector" (exact linear mode at k), "cos", "random" or "none"
+amplitude = 1e-3
+seed = 1
+noise_length = 0.0   # perturb = "random": 0 = every grid point its own noise, or smooth noise over about this length
+independent_noise = false   # perturb = "random": true = other random numbers for every variable, false = the same for all
+# start = "x=0"        # starting values of some variables ("x=0,y=2"); the others start at the steady state
+# patch_state = 3      # start a front: the middle of the domain begins in this steady state (chosen like which_state)
+patch_width = 0.2      # the part of the domain that does, as a fraction of its length (2D: a disc this wide)
+boundary = "periodic"  # or "absorbing": activity that reaches an edge leaves instead of coming back on the other side
+edge_width = "auto"    # absorbing: length of the hidden strip outside each edge that damps it ("auto" = 5 × the longest kernel scale)
+# set = "turing_hopf:3"   # simulate set 3 of that label from sets_by_regime.toml (make explore MODE=sample),
+#                         # starting from the steady state that gave it the label
+# sets_file = ""          # default: the newest results/<this file>*/sample/sets_by_regime.toml
+t_plot = inf         # plot only the last t_plot time units (redraw a finished run: make sim MODE=replot)
+gif = false          # also write spacetime.gif: the activity along the ring over time
+gif_frames = 150
+gif_fps = 15
+# show = ["x"]         # variables to draw, the first one also as the space-time map (default: the first two the model records)
+
+[compare]            # make sim MODE=compare: one set at a few values of one parameter, side by side
+# vary = "b"             # the parameter to change; several ("b,a") or "all" are changed one at a time, a figure each
+# values = [1.5, 2.5]    # its values: one simulation each, all on the same domain and colour scale
+# factors = [0.5, 0.75, 1.0, 1.25, 1.5]   # instead of values: the set's own value times each of these (the default)
+# values_for = {b = [1.5, 2.5]}      # with several parameters: values for some of them, instead of the factors
+# show = ["x", "y"]      # variables to draw (default: show of [simulate_field], else the ones the model records)
+# the rest (t_end, n_x, domain_length, gif, …) comes from [simulate_field]
+
+[sensitivity]        # make explore MODE=sensitivity
+level = "mass"       # "mass" or "field"
+parameters = "all"   # or a list, e.g. ["a", "b"]
+rel_step = 0.01
+n_grid = 300
+
+[sample]             # make explore MODE=sample
+n = 500
+method = "lhs"       # "lhs" (Latin hypercube) or "random"
+seed = 1
+decimals = 3         # round drawn values to this many decimal places (-1 = no rounding)
+level = "mass"       # "mass", or "field" for a model with a field section (labels include turing, turing_hopf)
+# keep = ["turing", "turing_hopf"]   # labels saved in sets_by_regime.toml (default: all); a label is kept
+#                                     # if it or any of its "+" parts is listed (hopf+turing_hopf too).
+#                                     # Change it and rebuild without screening: make explore MODE=regroup
+static = false       # sheets (field.dimension = 2): then simulate the turing sets, and save those that stand still as "static"
+n_static = 20        # how many turing sets to simulate (the first ones in sets_by_regime.toml)
+static_t_max = 10000.0   # longest run per set; runs stop by themselves once a set has settled, and slower sets are skipped
+
+[sample.ranges]      # any model parameter: name = [lo, hi]
+a = [0.5, 1.5]
+b = [0.5, 4.0]
+
+[sim_sample]         # make explore MODE=simulate: simulate random sets, classify the end of each run
+n = 100              # parameter sets (each is one field simulation on a ring; runs on all threads)
+method = "lhs"       # "lhs" (Latin hypercube) or "random"
+seed = 1
+t_end = 1000.0       # length of each run
+window = 300.0       # classify the last `window` time units: steady, hopf, turing, turing_hopf or irregular
+save_every = 0.25
+perturb = "random"   # start from the steady state plus noise ("random"), or "eigenvector", "cos"
+amplitude = 0.01
+tol = 1e-4           # spatial / temporal variation below tol × (1 + |mean|) counts as none
+variable = ""        # variable to classify (default: the model's first record variable)
+examples = 2         # runs per outcome saved with space-time and dispersion plots
+keep = ["turing", "turing_hopf"]   # screen with the dispersion relation first and simulate only sets
+                                   # with these linear labels (exact match; e.g. "hopf" and "local"
+                                   # are dropped). keep = [] simulates every random set
+n_screen = 1000      # sets screened first (default 10 × n)
+# good bounds: projects/example-neural-field/params/neural-field-turing.toml (turing)
+# ring settings (n_x, domain_length, n_wavelengths, k, which_state) come from [simulate_field]
+
+[sim_sample.ranges]  # any model parameter: name = [lo, hi]  (default: [sample.ranges])
+a = [0.5, 1.5]
+b = [0.5, 4.0]
+
+[sweep]              # make explore MODE=sweep (continuation for each value)
+param3 = "a"
+values = [0.8, 0.9, 1.0, 1.1, 1.2]   # or: range = [0.8, 1.2] and n = 5
+periodic_orbits = false
+
+[pipeline]           # make pipeline: select → events → simpast
+source = "sample"    # "sample" (pick sets from [sample]) or "current" (this file only)
+level = "mass"       # "mass" (simulate the point model) or "field" (simulate the field)
+labels = ["hopf", "stable"]   # regimes to keep from the sample
+per_label = 2        # sets kept per label (nearest onset first)
+window = 0.25        # search param1 within ± window × width of continuation.range1
+n_events = 150       # grid for locating bifurcations (then bisection)
+types = ["hopf", "turing", "turing_hopf"]    # bifurcations to simulate past
+offset = 0.03        # how far past each bifurcation, × width of continuation.range1
+max_sims = 20
+events_file = ""     # simpast: events.csv to use (default: this file's results)
+simulate_set = true  # also simulate the set itself if it is already unstable
+continuation = false # also run the continuation for each set (slower)

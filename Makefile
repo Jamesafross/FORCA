@@ -1,0 +1,97 @@
+# Forca: every command runs scripts/run.jl; `make help` lists commands and modes.
+#
+#   PARAMS=file.toml     the shared parameter file (default params/default.toml)
+#   MODEL=name|path      a model: an example name (make models) or a .yaml file
+#   SET="k=v k2=v2"      override parameters (b=2.5) or settings (continuation.range1=[1.0,3.0])
+#   MODE=...             mode of sim / explore / bank;  STAGE=... stage of pipeline
+#   NAME=, FROM=, NOTE=  make bank MODE=add: the set's name, the sampled set to save (label:n), a note
+#   FROM=, VARY=         make onset / continue: the set (label:n or bank:name) and the parameter(s) to move (a,b or all)
+#   THREADS=auto         Julia threads (sampling runs in parallel)
+#   ROOT=folder          make app: the folder whose model and parameter files the app lists
+PARAMS ?= params/default.toml
+MODEL ?=
+SET ?=
+MODE ?=
+STAGE ?=
+NAME ?=
+FROM ?=
+NOTE ?=
+FILE ?=
+THREADS ?= auto
+VARY ?=
+ARGS = $(PARAMS) $(if $(MODEL),model=$(MODEL)) $(SET)
+JULIA ?= julia
+# make app: python3 only creates the virtual environment app/.venv, which holds the app's packages
+PYTHON3 ?= python3
+VENV ?= $(CURDIR)/app/.venv
+PYTHON = $(VENV)/bin/python
+ROOT ?= .
+RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
+
+# make install: the folder on your PATH that gets the forca command
+BIN ?= $(HOME)/.local/bin
+
+.PHONY: help setup install test docs check continue diagram field onset sim explore pipeline bank models app app-setup clean
+
+help:       ## list commands and modes
+	@$(RUN) help
+
+setup:      ## install packages (first time only)
+	$(JULIA) --project=cli -e 'using Pkg; Pkg.develop(path="."); Pkg.add("Plots"); Pkg.instantiate(); Pkg.precompile()'
+	$(JULIA) --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+
+install:    ## put the forca command on your PATH (a link in ~/.local/bin; BIN=folder for another)
+	@mkdir -p "$(BIN)" && ln -sf "$(CURDIR)/bin/forca" "$(BIN)/forca" && echo "Installed $(BIN)/forca"
+	@case ":$$PATH:" in *":$(BIN):"*) echo "Try:  forca help";; \
+	  *) echo "$(BIN) is not on your PATH yet: add this line to ~/.bashrc (or ~/.zshrc) and open a new terminal:"; \
+	     echo "  export PATH=\"$(BIN):\$$PATH\"";; esac
+
+test:       ## run the test suite
+	$(JULIA) --project=. -e 'using Pkg; Pkg.test()'
+
+docs:       ## build the documentation site in docs/build
+	$(JULIA) --project=docs docs/make.jl
+
+check:      ## steady states and their stability (instant)
+	$(RUN) check $(ARGS)
+
+continue:   ## follow steady states and what branches off them: MODE=steady-state|pattern|cycle|wave|all|two-par  FROM=turing:1 | bank:name  VARY=a (two-par: a,b)
+	$(RUN) continue $(MODE) $(ARGS) $(if $(FROM),continuation.set=$(FROM)) $(if $(VARY),continuation.vary=$(VARY))
+
+diagram:    ## redraw the XPP-style bifurcation diagram of the last `continue` (same PARAMS/SET)
+	$(RUN) diagram $(ARGS)
+
+field:      ## field instabilities (Hopf / Turing / Turing–Hopf) and onset map
+	$(RUN) field $(ARGS)
+
+onset:      ## exact bifurcations around one set: FROM=turing_hopf:3 | bank:name  VARY=a (default: every sampled parameter)
+	$(RUN) onset $(ARGS) $(if $(FROM),onset.set=$(FROM)) $(if $(VARY),onset.vary=$(VARY))
+
+sim:        ## MODE=mass (default) | field | replot | space
+	$(RUN) sim $(MODE) $(ARGS)
+
+explore:    ## MODE=sample (default) | static | regroup | simulate | sweep | sensitivity
+	$(RUN) explore $(MODE) $(ARGS)
+
+pipeline:   ## all stages, or STAGE=select | events | simpast
+	$(RUN) pipeline $(STAGE) $(ARGS)
+
+bank:       ## MODE=list (default) | add NAME=… [FROM=turing:1] [NOTE="…"] | import FILE=…: saved parameter sets
+	$(RUN) bank $(MODE) $(ARGS) $(if $(NAME),bank.name=$(NAME)) $(if $(FROM),bank.from=$(FROM)) $(if $(NOTE),"bank.note=$(NOTE)") $(if $(FILE),bank.import=$(FILE))
+
+models:     ## list the example models
+	@$(RUN) models
+
+app-setup:  ## install the browser app (first time only): Python packages and its Julia environment
+	test -x $(PYTHON) || $(PYTHON3) -m venv $(VENV) || { echo "Could not create a virtual environment: on Ubuntu/Debian run  sudo apt install python3-venv  and try again"; exit 1; }
+	$(PYTHON) -m pip install --upgrade pip
+	$(PYTHON) -m pip install -r app/requirements.txt
+	$(JULIA) --project=app/julia -e 'using Pkg; Pkg.develop(path="."); Pkg.add("Plots"); Pkg.instantiate()'
+	cd app && JULIA=$(JULIA) $(PYTHON) -c 'import forca_bridge; forca_bridge.start(); print("The app is ready: make app, or forca app")'
+
+app:        ## the browser app: choose a project, file and set, move parameters, run forca commands, see the results
+	@test -x $(PYTHON) || { echo "Run  make app-setup  first"; exit 1; }
+	FORCA_APP_ROOT="$(abspath $(ROOT))" JULIA=$(JULIA) $(PYTHON) -m streamlit run app/forca_app.py --browser.gatherUsageStats false --client.toolbarMode minimal
+
+clean:      ## delete all results
+	rm -rf results
