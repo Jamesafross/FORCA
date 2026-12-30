@@ -17,12 +17,13 @@
 </div>
 ```
 
-![Bifurcation diagram of the Morris–Lecar neuron: steady states, two Hopf points, and limit cycles with their folds](assets/tutorials/morris_lecar.png)
+![Bifurcation diagram of the Wilson–Cowan model: steady states with two folds and a Hopf point, limit cycles that end on a homoclinic orbit, and the fold and Hopf curves in two parameters](assets/wilson_cowan.png)
 
-The Morris–Lecar neuron, one of the examples. This diagram takes two commands:
+The Wilson–Cowan model of excitatory and inhibitory cells, one of the examples.
+This diagram takes two commands:
 
 ```
-forca use morris-lecar
+forca use wilson-cowan
 forca continue
 ```
 

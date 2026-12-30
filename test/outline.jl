@@ -1,4 +1,4 @@
-# Map-shaped domains, releases during a PDE run, and the squirrel example built on them
+# Map-shaped domains, releases during a PDE run, and the squirrel example
 using SparseArrays: nnz
 
 @testset "region: outline to grid cells" begin
@@ -43,20 +43,48 @@ end
     res = explore(m, p; param1 = e["param1"], range1 = Tuple(e["range1"]), settings = Forca.continuation_settings(cfg))
     @test any(sp -> sp.type == :bp && isapprox(sp.param, p.K_R / p.K_G; atol = 1e-4), sp for br in res.equilibria for sp in br.specialpoint)
     @test simulate(m, p, Forca.initial_state(m, p, cfg["simulate"]), (0.0, 100.0)).u[end] ≈ [0.0, p.K_G] atol = 1e-3
+end
 
-    # the map, on a coarse grid
-    cfg = load_config(params("squirrels-uk"))
-    m, p = cfg["_model"], model_params(cfg)
-    run = Forca.space_run_settings(cfg)
-    G = grid_model(m, space_grid(m, p; points = 80))
+# the two squirrels of the example, spreading over an outline
+const SPREADING_SQUIRRELS = """
+name: spreading-squirrels
+parameters: {r_R: 0.6, r_G: 0.8, K_R: 2.4, K_G: 3.2, c_G: 1.65, c_R: 0.61, D: 5.0}
+variables:
+  red: [0.0, 4.0]
+  grey: [0.0, 4.0]
+equations:
+  red: r_R*red*(1 - (red + c_G*grey)/K_R)
+  grey: r_G*grey*(1 - (grey + c_R*red)/K_G)
+diffusion:
+  red: D
+  grey: D
+space:
+  region: outline.csv
+  points: 60
+  boundary: neumann
+"""
+
+@testset "releases and a front on an outline" begin
+    outline_model(rings) = mktempdir() do dir
+        rows = ["$i,$x,$y" for (i, ring) in enumerate(rings) for (x, y) in ring]
+        write(joinpath(dir, "outline.csv"), join(["ring,x,y"; rows], "\n") * "\n")
+        write(joinpath(dir, "model.yaml"), SPREADING_SQUIRRELS)
+        load_model(joinpath(dir, "model.yaml"))
+    end
+
+    # two islands
+    m = outline_model([[(0, 0), (400, 0), (400, 300), (0, 300)], [(450, 0), (600, 0), (600, 200), (450, 200)]])
+    p = model_params(m)
+    G = grid_model(m, space_grid(m, p; points = 60))
     U = homogeneous_grid_state(G, [p.K_R, 0.0])
     area = point_sizes(G, p)
-    @test sum(area) ≈ 310_000 rtol = 0.03                               # km² of land
+    @test sum(area) ≈ 400 * 300 + 150 * 200                             # the land
     @test maximum(abs, grid_rhs(U, G, p)) < 1e-12                       # reds at capacity: a steady state
     total() = sum(area .* grid_values(G, U, :grey))
-    foreach(r -> Forca.release!(U, r, G, p), run.releases)
-    @test total() ≈ sum(r.amount for r in run.releases)
-    @test_throws "outside the domain" Forca.release!(U, Release(:grey, [700.0, 700.0], 0.0; amount = 1), G, p)
+    releases = [Release(:grey, [100.0, 100.0], 0.0; radius = 25.0, amount = 2), Release(:grey, [500.0, 100.0], 0.0; radius = 25.0, amount = 10)]
+    foreach(r -> Forca.release!(U, r, G, p), releases)
+    @test total() ≈ 12
+    @test_throws "outside the domain" Forca.release!(U, Release(:grey, [425.0, 100.0], 0.0; amount = 1), G, p)
     x, y, V = grid_image(G, collect(1.0:G.grid.n_points), p)
     @test size(V) == (length(x), length(y)) && count(!isnan, V) == G.grid.n_points
     k = findfirst(==(7.0), V)
@@ -64,20 +92,15 @@ end
 
     # a long strip of land: the greys advance at 2 √(D r_G (1 - c_R K_R/K_G)), less the
     # slow approach 3/(2 λ t) of a front to its final speed, λ = speed/2D
-    mktempdir() do dir
-        write(joinpath(dir, "strip.csv"), "ring,x,y\n1,0,0\n1,800,0\n1,800,8\n1,0,8\n")
-        yaml = replace(read(m.file, String), "../maps/britain-ireland.csv" => "strip.csv")
-        write(joinpath(dir, "strip.yaml"), yaml)
-        strip = load_model(joinpath(dir, "strip.yaml"))
-        sc = Dict("initial" => Dict("red" => p.K_R, "grey" => 0.0), "t_end" => 2000.0, "save_every" => 10.0)
-        let_go = Release(:grey, [0.0, 4.0], 1905.0; radius = 20.0, value = 1.0)
-        sim = simulate_space(strip, p, sc; space = SpaceSettings(points = 400), run = SpaceRunSettings(t_start = 1900.0, releases = [let_go]))
-        @test sim.sol.t[1] == 1900.0 && maximum(grid_values(sim.G, sim.sol.u[1], :grey)) == 0
-        reached(i) = maximum(sim.coords[1][grid_values(sim.G, sim.sol.u[i], :grey) .> 1.0])
-        times, places = sim.sol.t[7:11] .- 1905.0, reached.(7:11)
-        speed = 2 * sqrt(p.D * p.r_G * (1 - p.c_R * p.K_R / p.K_G))
-        expected = speed - 3 * (2 * p.D / speed) / 2 * log(times[end] / times[1]) / (times[end] - times[1])
-        @test (places[end] - places[1]) / (times[end] - times[1]) ≈ expected rtol = 0.03
-        @test maximum(grid_values(sim.G, sim.sol.u[end], :red)[sim.coords[1] .< 100]) < 0.05 # and the reds are gone behind them
-    end
+    strip = outline_model([[(0, 0), (800, 0), (800, 8), (0, 8)]])
+    sc = Dict("initial" => Dict("red" => p.K_R, "grey" => 0.0), "t_end" => 2000.0, "save_every" => 10.0)
+    let_go = Release(:grey, [0.0, 4.0], 1905.0; radius = 20.0, value = 1.0)
+    sim = simulate_space(strip, p, sc; space = SpaceSettings(points = 400), run = SpaceRunSettings(t_start = 1900.0, releases = [let_go]))
+    @test sim.sol.t[1] == 1900.0 && maximum(grid_values(sim.G, sim.sol.u[1], :grey)) == 0
+    reached(i) = maximum(sim.coords[1][grid_values(sim.G, sim.sol.u[i], :grey) .> 1.0])
+    times, places = sim.sol.t[7:11] .- 1905.0, reached.(7:11)
+    speed = 2 * sqrt(p.D * p.r_G * (1 - p.c_R * p.K_R / p.K_G))
+    expected = speed - 3 * (2 * p.D / speed) / 2 * log(times[end] / times[1]) / (times[end] - times[1])
+    @test (places[end] - places[1]) / (times[end] - times[1]) ≈ expected rtol = 0.03
+    @test maximum(grid_values(sim.G, sim.sol.u[end], :red)[sim.coords[1] .< 100]) < 0.05 # and the reds are gone behind them
 end

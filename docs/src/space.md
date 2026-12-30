@@ -82,8 +82,7 @@ of cells, so choose `points` for the finest thing you want to see, on the coast
 or in the solution. From Julia, `SpaceGrid(land, h)` makes a grid from any matrix
 of `true` and `false` ([`SpaceGrid`](@ref)).
 
-`make sim MODE=space` runs on it as on a square
-([Squirrels on a map](@ref project_squirrels_map) is an example), and
+`make sim MODE=space` runs on it as on a square, and
 `make check` uses the domain's own modes, computed on a coarse grid.
 `make continue` works too, but slowly with many cells.
 

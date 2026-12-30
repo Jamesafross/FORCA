@@ -21,8 +21,8 @@
     f = only(found.followed)
     @test f.point.name == "H1" && abs(f.point.onset.param) < 1e-8
     c = f.cycle
-    @test minimum(c.values) ≈ -0.25 atol = 2e-3
-    @test count(e -> e.type == :fold, c.events) == 1 && !any(e -> e.type in (:pd, :ns), c.events)
+    @test only(e.value for e in c.events if e.type == :fold) ≈ -0.25 atol = 1e-3
+    @test !any(e -> e.type in (:pd, :ns), c.events)
     for i in eachindex(c.values)
         s = c.high[i, 1]^2
         s > 0.01 || continue
@@ -197,4 +197,17 @@ end
     along = steady_branches(L, LinkedParameters(p, ParameterLine((:etaE, :sigmaIE), (2.0, p.sigmaIE), (9.0, p.sigmaIE))), "etaE", (2.0, 9.0))
     alone = steady_branches(L, p, "etaE", (2.0, 9.0))
     @test [o.param for b in along for o in b.onsets] ≈ [o.param for b in alone for o in b.onsets]
+end
+
+@testset "limit cycles on the lower side of a Hopf point (Wilson–Cowan)" begin
+    # Small cycles there: started towards the Hopf point the branch fell back onto the steady state
+    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    e = cfg["continuation"]
+    res = explore(cfg["_model"], model_params(cfg); param1 = "P", range1 = Tuple(Float64.(e["range1"])), settings = Forca.continuation_settings(cfg))
+    c = only(res.orbits).branch
+    @test maximum(c.values) ≈ 1.8793 atol = 2e-3                        # the trace of the Jacobian is zero there
+    @test c.events[end].type == :homoclinic && 1.0675 < c.events[end].value < 1.069 # by direct integration: rest below, cycles above
+    @test all(Forca.is_stable(c))
+    i = argmin(abs.(c.values .- 1.5))
+    @test c.high[i, 1] ≈ 0.2823 atol = 1e-3                             # largest E at P = 1.5, direct integration
 end

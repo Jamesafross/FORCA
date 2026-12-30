@@ -10,7 +10,6 @@ that goes through it with the `forca` command. Start with the first one.
 | 2 | [Rabbits and foxes in space](@ref project_rabbits_foxes_space) | how large a wood do they need? | a PDE on a line |
 | 3 | [Animal coat patterns](@ref project_coat_patterns) | when do spots or stripes appear? | a PDE on a square, Turing patterns |
 | 4 | [Red and grey squirrels](@ref project_squirrels) | can they share a wood? | two competitors, one replaces the other |
-| 5 | [Squirrels on a map](@ref project_squirrels_map) | how did the greys spread across Britain and Ireland? | a PDE on a map, releases at given times, a GIF |
 
 Neural fields have a project too, `projects/example-neural-field`, described in
 [Example: neural field models](@ref).

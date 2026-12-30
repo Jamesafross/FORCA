@@ -90,7 +90,8 @@ of steady states, over `range` of parameter `name`. BifurcationKit follows the c
 """
 function cycles_from_hopf(m::Model, p, name, br, i, range; settings = ContinuationSettings(), folds = [])
     # COPBLS eliminates each mesh interval first: ten times faster than the default dense solve
-    po = continuation(br, i, opts_po(range, settings, n_variables(m)), Collocation(settings.po_mesh...; meshadapt = true);
+    options = opts_po(range, settings, n_variables(m))
+    po = continuation(br, i, ContinuationPar(options; ds = _side_of_cycles(br, i) * options.ds), Collocation(settings.po_mesh...; meshadapt = true);
                       linear_algo = BK.COPBLS(), normC = norminf, verbosity = settings.verbosity, callback_newton = _newton_stays_near)
     values, idx = Float64[s.p for s in po.sol], [variable_index(m, r) for r in m.record]
     orbits = [get_periodic_orbit(po, j) for j in eachindex(values)]
@@ -110,6 +111,13 @@ function cycles_from_hopf(m::Model, p, name, br, i, range; settings = Continuati
     events = _cycle_events(values, period, low, high, μ)
     isnothing(ending) || push!(events, CycleEvent(ending..., low[end, :], high[end, :]))
     return CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events)
+end
+
+# The side of a Hopf point its cycles are on: 1 for larger parameter values, -1 for smaller. The branch has to be started that way:
+# started towards the Hopf point the cycles shrink, and can end up on the steady state.
+function _side_of_cycles(br, i)
+    nf = BK.get_normal_form(br, i).nf
+    return real(nf.a) * real(nf.b) > 0 ? -1 : 1
 end
 
 # Stop a Newton iteration that runs away, before the equations overflow: the step is then tried again, shorter

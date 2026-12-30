@@ -2,8 +2,7 @@
 
 Red squirrels are native to Britain. Grey squirrels were brought from North
 America from 1876 on, and in most places the reds are now gone. This page has
-the two in one wood; [the next one](@ref project_squirrels_map) puts them on a
-map. If Forca is new to you, start with
+the two in one wood. If Forca is new to you, start with
 [rabbits and foxes](@ref project_rabbits_foxes), which explains the files and
 the commands.
 
@@ -116,5 +115,3 @@ there are, and from ``c_G = 0.75`` on there are none. The value from the field i
 By hand: a few reds in a wood full of greys grow at the rate
 ``r_R (1 - c_G K_G/K_R)``, which is positive only for
 ``c_G < K_R/K_G = 0.75``.
-
-Next: [the squirrels on a map](@ref project_squirrels_map).

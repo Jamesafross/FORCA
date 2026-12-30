@@ -101,15 +101,15 @@ and its predator, [tutorial](docs/src/projects/rabbits_foxes.md)) and
 simple PDE, [tutorial](docs/src/projects/rabbits_foxes_space.md)),
 `projects/example-coat-patterns/` (spots and stripes, a PDE in 2D,
 [tutorial](docs/src/projects/coat_patterns.md)) and
-`projects/example-squirrels/` (grey squirrels replace the red ones, on a map of
-Britain and Ireland, [tutorial](docs/src/projects/squirrels_map.md)). Copy one to
-begin a project of your own.
+`projects/example-squirrels/` (grey squirrels replace the red ones in a wood,
+[tutorial](docs/src/projects/squirrels.md)). Copy one to begin a project of your own.
 
 Classic models, each with a parameter file in `examples/params/` and a
 step-by-step tutorial in the docs (from YAML to the diagram), simplest
 first: `fold`, `pitchfork`, `hopf` and `cusp` (normal forms),
 `brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar` and
-`lorenz`. Try `make continue PARAMS=examples/params/morris-lecar.toml`.
+`lorenz`. `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
+tutorial yet. Try `make continue PARAMS=examples/params/morris-lecar.toml`.
 
 `projects/example-neural-field/` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
 Nicks & Coombes 2022, *Brain Topography* 35:36–53): `nogap`, `gap-ii`, `gap-all` and `gap-ii-conductance`. They
@@ -146,4 +146,4 @@ equations:
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The coastline in `projects/example-squirrels/maps/` is made from Natural Earth data (public domain).
+MIT, see [LICENSE](LICENSE).
