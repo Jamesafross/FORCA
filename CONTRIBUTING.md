@@ -26,16 +26,17 @@ make setup        # installs the packages; the first time takes 10 minutes or mo
 make test         # the whole test suite
 ```
 
-While you work, one test file is quicker than all of them. For example, `test/two_par.jl`:
+While you work, one test file is quicker than all of them. For example, `test/outline.jl`:
 
 ```
 julia --project=cli -e '
     using Forca, Test, LinearAlgebra
     const ROOT = pkgdir(Forca)
-    include("test/two_par.jl")'
+    include("test/outline.jl")'
 ```
 
-Some files use helpers defined at the top of `test/runtests.jl`; copy the ones you need.
+Some files use helpers from the top of `test/runtests.jl`, or `check_results` from
+`test/results.jl`: paste the ones you need before the `include`.
 
 ## Where things are
 
