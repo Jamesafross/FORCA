@@ -54,11 +54,12 @@ const CYCLE_POINTS = Dict(
     :homoclinic => ("HOM", "homoclinic"),
 )
 
-function _add_cycle!(d, m::Model, c::CycleBranch, from)
-    rec, name = recorded_variables(m), "cycle_$from"
+# `q` is one of `named_cycles`
+function _add_cycle!(d, m::Model, q)
+    rec, name, c = recorded_variables(m), "cycle_$(q.name)", q.cycle
     d["branches"][name] = _Dict(
         "type" => "cycle",
-        "from" => from,
+        "from" => q.name,
         "param" => copy(c.values),
         "max" => _by_name(rec, eachcol(c.high)),
         "min" => _by_name(rec, eachcol(c.low)),
@@ -68,18 +69,15 @@ function _add_cycle!(d, m::Model, c::CycleBranch, from)
             has_delays(m) ? fill(NaN, length(c.values)) : copy(c.multiplier),
         "stable" => collect(Bool, is_stable(c)),
     )
-    for e in c.events
-        letters, type = CYCLE_POINTS[e.type]
-        _add_numbered!(
-            d["points"],
-            letters,
-            [
-                "type" => type,
-                "branch" => name,
-                "param" => e.value,
-                "max" => _Dict(String(r) => x for (r, x) in zip(rec, e.high)),
-                "min" => _Dict(String(r) => x for (r, x) in zip(rec, e.low)),
-            ],
+    for (i, e) in enumerate(c.events)
+        d["points"][q.points[i]] = _Dict(
+            "type" => CYCLE_POINTS[e.type][2],
+            "branch" => name,
+            "param" => e.value,
+            "max" => _Dict(String(r) => x for (r, x) in zip(rec, e.high)),
+            "min" => _Dict(String(r) => x for (r, x) in zip(rec, e.low)),
+            # a period doubling whose cycles of twice the period were not followed
+            (haskey(c.notes, i) ? ["note" => c.notes[i]] : [])...,
         )
     end
 end
@@ -98,7 +96,8 @@ for all of them:
 - `"points"`: every bifurcation by name, such as `"H1"`, each with its `"type"`, the
   `"branch"` it is on, `"param"`, and its `"state"`, or `"max"` and `"min"`;
 - `"branches"`: every branch by name, such as `"steady_1"` or `"cycle_H1"`, the cycles that
-  start at `H1`. Each has a `"type"` (`"steady"`, `"cycle"`, `"pattern"`
+  start at `H1` (`"cycle_PD1"`: those of twice the period that start at the period doubling
+  `PD1`). Each has a `"type"` (`"steady"`, `"cycle"`, `"pattern"`
   or `"wave"`), and, point by point along it, `"param"` and `"stable"`. A steady branch has the state of every variable in `"values"`; the others have `"max"`
   and `"min"`, and `"from"`, the point they start at. Cycles also have their `"period"`, patterns and waves their `"wavenumber"` and a `"profile"`;
 - `"curves"`: two-parameter curves by name, with `"type"`, `"param"` and `"param2"`. For
@@ -164,12 +163,7 @@ function _steady_state_dict(res)
         end
         d["points"][name] = q
     end
-    for o in res.orbits
-        from = only(
-            name for ((b, i), name) in names if res.equilibria[b].specialpoint[i] === o.from
-        )
-        _add_cycle!(d, m, o.branch, from)
-    end
+    foreach(q -> _add_cycle!(d, m, q), _named_orbits(res))
     two || return d
     p2 = Float64(getproperty(p, res.param2))
     for (type, curves) in (("fold", res.folds), ("hopf", res.hopfs))
@@ -320,8 +314,8 @@ function results_dict(found::BranchMap)
     end
     for f in found.followed
         isnothing(f.pattern) || _add_pattern!(d, m, f.pattern, found.set, f.point.name)
-        isnothing(f.cycle) || _add_cycle!(d, m, f.cycle, f.point.name)
     end
+    foreach(q -> _add_cycle!(d, m, q), named_cycles(found))
     foreach(w -> _add_wave!(d, m, found.params, w.second, found.set, w.first), found.waves)
     isnothing(l) ||
         foreach(q -> q["param2"] = second_value(l, q["param"]), values(d["points"]))

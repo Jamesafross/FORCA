@@ -121,6 +121,8 @@ them is stable.
 
 ## Where next
 
+- [The Rössler system](@ref tutorial_roessler) follows a cycle through one period doubling after
+  another into chaos.
 - [Model files](../model_files.md) has the full format of a model file.
 - [The parameter file](../parameters.md) lists every setting.
 - [Continuation](../continuation.md) explains the method and every option of the diagram.

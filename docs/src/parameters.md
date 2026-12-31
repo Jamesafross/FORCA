@@ -8,9 +8,9 @@ commented example for a small model, the Brusselator; the sections are:
 | `model = "..."` | everything | an example model name or a path (relative to the file) |
 | `[parameters]` | everything | values that replace the model's defaults |
 | `[steady_states]` | everything | `n_starts` (200), `max_iter`, `tol`, `seed` |
-| `[continuation]` | `continue`, `field`, `explore`, `pipeline` | `param1`, `range1`, `param2`, `range2`, `n_seeds`, `ds`, `dsmax`, `max_steps`, `max_steps_codim2`, `periodic_orbits`, `po_mesh`, `max_steps_po`, `dsmax_po`, `switch_at_codim2`, `verbosity`; `set`, `vary`, `range`, `which_state`; for patterns and cycles `from`, `k`, `n_wavelengths`, `n_harmonics`, `max_steps_pattern`; for `two-par` `both`, `patterns`, `curve_step`, `max_points` |
+| `[continuation]` | `continue`, `field`, `explore`, `pipeline` | `param1`, `range1`, `param2`, `range2`, `n_seeds`, `ds`, `dsmax`, `max_steps`, `max_steps_codim2`, `periodic_orbits`, `po_mesh`, `max_steps_po`, `dsmax_po`, `period_doublings`, `switch_at_codim2`, `verbosity`; `set`, `vary`, `range`, `which_state`; for patterns and cycles `from`, `k`, `n_wavelengths`, `n_harmonics`, `max_steps_pattern`; for `two-par` `both`, `patterns`, `curve_step`, `max_points` |
 | `[diagram]` | `continue`, `diagram` | `y`, `orbits`, `panels`, `xlims`, `ylims`, `xlims2`, `ylims2`, `labels`, `format` |
-| `[simulate]` | `sim` | `t_end`, `t_plot`, `save_every`, `initial`, `which_state`, `perturb`, `amplitude` |
+| `[simulate]` | `sim` | `t_end`, `t_plot`, `save_every`, `initial`, `which_state`, `perturb`, `amplitude`, `lyapunov` |
 | `[field]` | `field`, field levels | `kernel`, `kernel_<input>`, `dimension` (1 or 2), `k_max`, `n_k`, `domain_length` |
 | `[field_scan]` | `field` | `n1` (grid along param1), `n2` (values of param2 for the onset map) |
 | `[onset]`, `[onset.ranges]` | `onset` | `set` (`label:n` or `bank:name`), `vary`, `range`, `n_steps`, `which_state`, `show`; `name = [lo, hi]` |

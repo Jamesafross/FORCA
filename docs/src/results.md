@@ -76,12 +76,12 @@ d = load_results("morris-lecar.json")                  # or the folder of a forc
 In a `steady-state` diagram the curve `H1` is the one that goes through the point `H1`, and its `points` lists every point it goes through:
 a curve that turns round can pass through two. The curves of `two-par` have the names in its figure; with `--both` they end in `_1d` or `_2d`.
 
-A branch that starts at a bifurcation is named after it: `cycle_H1`, `pattern_T1`, `wave_TH1`. Each branch has a `type`, and lists with one entry per point along it, in order: `param`, `stable`, and
+A branch that starts at a bifurcation is named after it: `cycle_H1`, `cycle_PD1` (cycles of twice the period), `pattern_T1`, `wave_TH1`. Each branch has a `type`, and lists with one entry per point along it, in order: `param`, `stable`, and
 
 | `type` | lists | besides |
 |---|---|---|
 | `steady` | `values`, by variable (`max`, `min` and `mean` over space for a PDE) | |
-| `cycle` | `max` and `min` by variable, `period`, `largest_multiplier` | `from`, the Hopf point |
+| `cycle` | `max` and `min` by variable, `period`, `largest_multiplier` | `from`, the Hopf point or period doubling |
 | `pattern` | `max` and `min` by variable, `growth` | `from`, `wavenumber`, `profile` of one stable pattern |
 | `wave` | `max` and `min` by variable, `speed`, `growth`, `local_growth` | `from`, `wavenumber`, `profile` of one wave |
 

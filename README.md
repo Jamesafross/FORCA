@@ -7,7 +7,7 @@ automatic bifurcation exploration on top of
 [BifurcationKit.jl](https://github.com/bifurcationkit/BifurcationKit.jl):
 
 - every steady state, without a starting guess (multi-start Newton, exact Jacobians from Symbolics)
-- 1- and 2-parameter continuation: folds, Hopf points, codim-2 points (BT, cusp, Bautin, zero-Hopf, Hopf–Hopf), periodic orbits
+- 1- and 2-parameter continuation: folds, Hopf points, codim-2 points (BT, cusp, Bautin, zero-Hopf, Hopf–Hopf), periodic orbits and their period doublings
 - neural field instabilities (bulk Hopf, Turing, Turing–Hopf), exact with conduction delays as extra linear states
 - sensitivity scans, Latin-hypercube sampling labelled by regime, sweeps
 - a staged pipeline: select → events → simulate just past each bifurcation with the matching mode
@@ -115,8 +115,8 @@ epidemic that spreads and comes back, travelling waves in a PDE,
 Classic models, each with a parameter file in `examples/params/` and a
 step-by-step tutorial in the docs (from YAML to the diagram), simplest
 first: `fold`, `pitchfork`, `hopf` and `cusp` (normal forms),
-`brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar` and
-`lorenz`. `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
+`brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar`,
+`lorenz` and `roessler` (period doublings to chaos). `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
 tutorial yet. Try `make continue PARAMS=examples/params/morris-lecar.toml`.
 
 `projects/example-neural-field/` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
