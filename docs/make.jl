@@ -36,6 +36,7 @@ makedocs(;
             "Tutorial 8: The Lorenz system" => "tutorials/lorenz.md",
             "Tutorial 9: From a sweep to bifurcations" => "tutorials/sweep_to_bifurcations.md",
             "Tutorial 10: Your own figure from a diagram" => "tutorials/own_figures.md",
+            "Tutorial 11: The Rössler system" => "tutorials/roessler.md",
         ],
         "Guide" => [
             "The forca command" => "command.md",

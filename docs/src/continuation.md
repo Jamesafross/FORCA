@@ -22,7 +22,9 @@ the bifurcation diagram automatically:
    1-parameter diagram only.
 4. **Periodic orbits** are continued from every Hopf point by orthogonal
    collocation (`po_mesh = [intervals, degree]`), detecting folds of cycles,
-   period doublings and Neimark–Sacker points.
+   period doublings and Neimark–Sacker points. From each period doubling
+   the cycles of twice the period are followed too, see
+   [Period doubling](@ref period_doubling).
 5. **Switching**: from BT, ZH and HH points Forca follows the curves that
    start there.
 
@@ -35,6 +37,23 @@ on screen), `results.json` (every branch and bifurcation in one file, see
 `special_points.csv`, `periodic_orbits.csv`, `orbit_points.csv`,
 `codim2_curves.csv`, `codim2_points.csv`), `params_used.toml` and, with
 Plots, the XPP-style `diagram.png`.
+
+## [Period doubling](@id period_doubling)
+
+At a period doubling (PD1, PD2, …) a cycle loses or gains stability, and cycles that close only after two
+turns branch off. Every mode of `forca continue` that follows limit cycles follows these as well, and then the ones that branch
+off them, up to `period_doublings = 3` in a row (periods 2, 4 and 8). `--period-doublings 0` only marks the points.
+
+- Each branch is named after the point where it starts: `cycle_PD1` in `results.json`, and `cycle_PD1.csv` from
+  `continue all` and `cycle`.
+- Where cycles of twice the period shrink back onto the first ones, the branch ends, and the summary says so at the other PD point.
+- Each doubling takes twice as many mesh intervals as the one before (from `po_mesh`), so it takes more than twice as long, and four times the memory.
+  Branches with more than 8000 unknowns (variables × intervals × degree) are not followed, and the summary says so.
+- The doublings follow each other ever faster. If one is missed, take smaller steps with `--dsmax-po`: two that fall
+  within one step cannot be told apart.
+- Not followed: tori (from NS points), and period doublings in delay and PDE models. Curves of PD points in two parameters are not computed.
+
+[The Rössler system](@ref tutorial_roessler) follows such a cascade into chaos.
 
 ## XPP-style diagrams: `make diagram`
 

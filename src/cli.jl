@@ -383,6 +383,12 @@ const EXTRA_SETTINGS = Dict(
             false,
         ),
         Setting("dsmax_po", "the same for periodic orbits", false, false),
+        Setting(
+            "period_doublings",
+            "how many period doublings in a row to follow (default 3; 0: only mark them)",
+            false,
+            false,
+        ),
         Setting("ds", "first step", false, false),
         Setting(
             "switch_at_codim2",
@@ -402,6 +408,12 @@ const EXTRA_SETTINGS = Dict(
     "simulate" => [
         Setting("mode", "PDE models: the mode to perturb", false, false),
         Setting("seed", "for --perturb random", false, false),
+        Setting(
+            "lyapunov",
+            "also measure the largest Lyapunov exponent (positive: chaos)",
+            true,
+            false,
+        ),
     ],
     "simulate_space" => [
         Setting("t_start", "time at the start of the run", false, false),

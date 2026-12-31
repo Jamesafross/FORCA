@@ -12,6 +12,12 @@ also be a list of numbers (just the number for one variable) or a table
 Saves `timeseries.csv` (and `timeseries.png`) and prints whether the run
 settled or oscillates, with the period.
 
+`lyapunov = true` (`--lyapunov`) also measures the largest Lyapunov exponent
+([`lyapunov_exponent`](@ref)): the rate at which two runs that start very close
+together move apart. It is positive for chaos, zero for a limit cycle and
+negative for a steady state. It is measured over another `t_end` time units from
+the end of the run, so `t_end` should be long enough for the transient to be over.
+
 ## Field on a ring: `make sim MODE=field`
 
 Simulates the field on a periodic domain with the same kernels, delays and
