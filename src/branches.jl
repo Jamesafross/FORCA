@@ -644,6 +644,12 @@ function _describe_pattern(io, br::PatternBranch, m::Model, v0)
             hi
         )
     end
+    !isempty(ranges) &&
+        field_dimension(m) == 1 &&
+        println(
+            io,
+            "  (Stable to perturbations of the pattern's own period. Longer ones, which can change the number of stripes, are tested by continue pattern.)",
+        )
     q = _stable_pattern_near(br, v0)
     if isnothing(q)
         println(

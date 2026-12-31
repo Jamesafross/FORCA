@@ -141,15 +141,14 @@ function _peak_indices(g; tol=1e-9)
     return out
 end
 
-# The peaks of one of the mode_curves of `λs`. The mode at k = 0 counts as one also where a
-# complex pair grows faster away from k = 0 until it becomes two real eigenvalues: those have
-# peaks of their own, so nothing else would show the bulk oscillation.
-function _curve_peaks(curve, ks, λs)
+# The peaks of one of the mode_curves. The mode at k = 0 counts as one also where a complex
+# pair grows faster away from k = 0 and its curve ends before it has a peak, as it does where
+# the pair becomes two real eigenvalues: those have peaks of their own, so nothing else would
+# show the bulk oscillation.
+function _curve_peaks(curve, ks)
     peaks = _peak_indices(real.(curve))
     if isempty(peaks) && ks[1] == 0 && !isnan(curve[1]) && _is_complex(curve[1])
-        i = something(findfirst(isnan, curve), length(ks) + 1)
-        pairs_at(j) = count(_is_complex, λs[j])
-        i <= length(ks) && pairs_at(i) < pairs_at(i - 1) && return [1]
+        any(isnan, curve) && return [1]
     end
     return peaks
 end
@@ -196,7 +195,7 @@ function ranked_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only
     peaks_of_fastest = _peak_indices(real.(fastest))
     function add_peaks!(curve, lead)
         g = real.(curve)
-        for i in (lead ? peaks_of_fastest : _curve_peaks(curve, ks, λs))
+        for i in (lead ? peaks_of_fastest : _curve_peaks(curve, ks))
             !lead && i in peaks_of_fastest && curve[i] == fastest[i] && continue
             k, λ = ks[i], curve[i]
             inside =
@@ -255,7 +254,7 @@ function unstable_modes(ks, λs::AbstractVector{<:AbstractVector}; at=nothing)
             i = argmax(g)
             push!(hidden, Probe(g[i], :local, abs(imag(curve[i])), ks[i]))
         else
-            for i in _curve_peaks(curve, ks, λs)
+            for i in _curve_peaks(curve, ks)
                 # the end of the fastest curve, which is called local already
                 is_local && i == length(ks) && curve[i] == fastest[i] && continue
                 g[i] > 0 && push!(

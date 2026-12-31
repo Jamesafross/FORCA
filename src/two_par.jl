@@ -598,8 +598,13 @@ function _line_newton(Lp::_PatternLine, U, v, c, d; max_iter=12, tol=1e-11)
         all(isfinite, δ) || return nothing
         U .-= reshape(view(δ, 1:N), size(U))
         v -= δ[N + 1]
-        maximum(abs, δ) <= tol * (1 + maximum(abs, U)) &&
+        if maximum(abs, δ) <= tol * (1 + maximum(abs, U))
+            all(
+                !var.positive || minimum(view(U, :, i)) > 0 for
+                (i, var) in enumerate(m.variables)
+            ) || return nothing
             return U, v, it, LU \ [zeros(N); 1.0]
+        end
     end
     return nothing
 end
@@ -633,16 +638,12 @@ function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
             r = arc(q, t, h)
             isnothing(r) && break
             if t[end] * r.t[end] <= 0
-                # between q and r: false position on the distance along the branch
-                a, b, lo, hi, best = t[end], r.t[end], 0.0, h, r
-                for _ in 1:40
-                    x = (lo * b - hi * a) / (b - a)
+                # between q and r
+                best = _find_fold(t[end], h, r.t[end]) do x
                     sx = arc(q, t, x)
-                    isnothing(sx) && break
-                    best, d = sx, sx.t[end]
-                    (abs(d) < 1e-10 || hi - lo < 1e-10) && break
-                    d * a > 0 ? ((lo, a) = (x, d)) : ((hi, b) = (x, d))
+                    return isnothing(sx) ? nothing : (sx, 0, sx.t)
                 end
+                isnothing(best) && break
                 return best.U, best.s, vcat(best.t[1:N] ./ w[1:N], 0.0)
             end
             abs(r.t[end]) > abs(t[end]) && q !== q0 && break      # going away from the fold
