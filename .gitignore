@@ -10,3 +10,4 @@ app/julia/pyjuliapkg/
 app/.venv/
 # your own bank sets and run records (make bank); bank.toml holds the shared examples
 bank.local.toml
+test/auto/auto-07p/

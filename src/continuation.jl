@@ -102,7 +102,9 @@ function opts_eq(prange, s, n)
         dsmax=s.dsmax,
         max_steps=s.max_steps,
         detect_bifurcation=3,
-        n_inversion=8,
+        # halvings of the step round a bifurcation: puts Hopf points within about 1e-8
+        n_inversion=16,
+        max_bisection_steps=40,
         nev=n,
         tol_stability=1e-8,
     )

@@ -1180,6 +1180,7 @@ equations:
     include("delays_space.jl")
     include("outline.jl")
     include("sheet.jl")
+    include("auto/run.jl")
     include("cli.jl")
     include("quality.jl")
 end

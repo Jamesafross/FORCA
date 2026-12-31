@@ -165,6 +165,15 @@ those within 92 characters by hand, apart from tables and long messages.
 An assignment goes in an `if` block, not after `&&` or `||`
 (`cond && return x` and `cond || continue` are fine).
 
+`make hooks`, once per clone, makes git check the format at every commit: it
+formats the Julia files you changed and stops the commit if there was
+something to change, so you can look and commit again.
+
+## Tests
+
+`make test` runs all of them. `make test-auto` runs only the comparisons with
+AUTO-07p, in [test/auto](test/auto), where the README says how to add one.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).

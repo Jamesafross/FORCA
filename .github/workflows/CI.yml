@@ -17,6 +17,13 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v2
+      # the tests then compare Forca with what AUTO finds now, not with the saved numbers
+      - name: Run AUTO-07p (test/auto)
+        run: |
+          command -v gfortran || { sudo apt-get update -qq && sudo apt-get install -y -qq gfortran; }
+          test/auto/setup_auto.sh
+          julia test/auto/save_reference.jl
+          git diff --stat test/auto
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
   format:

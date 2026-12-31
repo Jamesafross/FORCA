@@ -1,0 +1,20 @@
+#!/bin/sh
+# Format the Julia files of a commit (Blue style, as `make format` and the CI check do). If
+# that changes one, the commit stops: look at the change, git add it and commit again.
+# Turn on with  make hooks ;  skip once with  git commit --no-verify
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.jl')
+[ -z "$files" ] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "$files" | julia --startup-file=no --project=@forca-format -e '
+    try
+        @eval using JuliaFormatter
+    catch
+        println("JuliaFormatter is not installed: run  make format  once.")
+        exit(1)
+    end
+    changed = [file for file in readlines(stdin) if !Base.invokelatest(format, file)]
+    isempty(changed) && exit(0)
+    println("Formatted, not committed yet. Look at the changes, then git add these files:")
+    foreach(file -> println("  ", file), changed)
+    exit(1)
+'
