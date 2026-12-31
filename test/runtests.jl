@@ -539,6 +539,16 @@ equations:
         @test cl(
             (x, t) -> 0.1 * sum(cos(j * 2π / g.L * x + sqrt(j) * t + j^2) for j in 1:12)
         ).label == "irregular"
+        # the label of a single run says the same as that of a sampled one
+        single(f) =
+            Forca.classify_field_run(fake((x, t) -> f(x, t) * min(1, 1e-3 + t / 20)))[1]
+        @test single((x, t) -> 0.1 * cos(k * x)) == "static pattern"
+        @test single((x, t) -> 0.1 * cos(k * x) + 0.2 * sin(0.7t)) ==
+            "pattern with bulk oscillation"
+        @test single((x, t) -> 0.1 * (1 + 0.3sin(0.7t)) * cos(k * x)) ==
+            "pattern with bulk oscillation"
+        @test single((x, t) -> 0.2 * sin(0.7t)) == "bulk oscillation"
+        @test single((x, t) -> 0.1 * cos(k * x - 0.5t)) == "waves"
         @test linear_label([0.0, 1.0, 2.0], ComplexF64[-1, 0.5, -1]) == "turing"
         @test linear_label([0.0, 1.0], ComplexF64[-1, -0.5]) == "stable"
     end
