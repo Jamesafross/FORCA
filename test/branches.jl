@@ -420,3 +420,37 @@ end
     # largest E at P = 1.5, direct integration
     @test c.high[i, 1] ≈ 0.2823 atol = 1e-3
 end
+
+@testset "steady-state branches do not jump at a fold (Wilson–Cowan)" begin
+    # Near the lower fold a step could converge to the upper steady state: the branch then
+    # crossed the gap and reported Hopf points that are not there
+    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    m, settings = cfg["_model"], Forca.continuation_settings(cfg)
+    kinds(b) = [s.type for s in b.specialpoint if s.type != :endpoint]
+    # how often a branch passes the parameter value P
+    passes(b, P) =
+        count(i -> (b.param[i] - P) * (b.param[i + 1] - P) < 0, 1:(length(b) - 1))
+    for (change, bifurcations) in (
+        (Q=0.0,) => [:fold, :fold, :hopf],
+        (Q=-0.5,) => [:fold, :fold, :hopf],
+        (Q=-0.2,) => [:fold, :fold, :hopf],
+        (Q=0.2,) => [:fold, :fold, :hopf, :hopf],
+        (Q=-1.0,) => [:fold, :fold, :hopf],
+        (c2=11.0,) => [:fold, :fold, :hopf],
+        (c1=15.0,) => [:fold, :fold, :hopf, :hopf],
+    )
+        p = model_params(m; change...)
+        b = only(Forca.equilibrium_branches(m, p, "P", (0.0, 2.5); settings))
+        @test kinds(b) == bifurcations
+        steps = [
+            Forca._step_length([b.sol[i + 1].x; b.sol[i + 1].p], [b.sol[i].x; b.sol[i].p])
+            for i in 1:(length(b.sol) - 1)
+        ]
+        @test maximum(steps) < 3 * settings.dsmax
+        # as many steady states as a search without continuation finds
+        for P in (0.3, 0.95, 1.06, 1.3, 2.2)
+            found = find_steady_states(m, Forca.set_param(p, "P", P))
+            @test passes(b, P) == length(found)
+        end
+    end
+end
