@@ -15,8 +15,12 @@
 # Without conduction delays Ŵ is a number for each k and field.jl does it all.
 
 "Whether `m` is a neural field on a sheet with a finite conduction speed at parameters `p`."
-delayed_sheet(m::Model, p) = field_dimension(m) == 2 &&
-    any(inp -> !(inp.kernel in (:local, :gaussian)) && isfinite(input_speed(inp, p)), m.inputs)
+function delayed_sheet(m::Model, p)
+    return field_dimension(m) == 2 && any(
+        inp -> !(inp.kernel in (:local, :gaussian)) && isfinite(input_speed(inp, p)),
+        m.inputs,
+    )
+end
 
 """
     SheetCharacteristic(u, m, p)
@@ -39,20 +43,31 @@ end
 
 function SheetCharacteristic(u, m::Model, p)
     n, ψ, dl, τs = n_variables(m), homogeneous_inputs(m, u, p), m.delays, delay_values(m, p)
-    lags(M) = [Matrix{Float64}(M[:, (d-1)*n+1:d*n]) for d in eachindex(τs)]
+    lags(M) = [Matrix{Float64}(M[:, ((d - 1) * n + 1):(d * n)]) for d in eachindex(τs)]
     return SheetCharacteristic(
         isnothing(dl) ? m.local_jac_oop(u, ψ, p) : dl.local_jac_now(u, ψ, p),
         isnothing(dl) ? Matrix{Float64}[] : lags(dl.local_jac_lag(u, ψ, p)),
         isnothing(dl) ? m.input_jac_oop(u, ψ, p) : dl.input_jac(u, ψ, p),
         isnothing(dl) ? m.source_jac_oop(u, p) : dl.source_jac_now(u, p),
         isnothing(dl) ? Matrix{Float64}[] : lags(dl.source_jac_lag(u, p)),
-        diffusion_coefficients(m, p), τs, [inp.kernel for inp in m.inputs],
-        [getproperty(p, inp.scale) for inp in m.inputs], [input_speed(inp, p) for inp in m.inputs])
+        diffusion_coefficients(m, p),
+        τs,
+        [inp.kernel for inp in m.inputs],
+        [getproperty(p, inp.scale) for inp in m.inputs],
+        [input_speed(inp, p) for inp in m.inputs],
+    )
 end
 
-"Rightmost real part of the continuous spectrum, -c/σ: characteristic roots are only defined to its right."
-continuum_edge(C::SheetCharacteristic) =
-    maximum(-C.c[j] / C.σ[j] for j in eachindex(C.c) if isfinite(C.c[j]) && !(C.kernels[j] in (:local, :gaussian)))
+"""
+Rightmost real part of the continuous spectrum, -c/σ: characteristic roots are only defined
+to its right.
+"""
+function continuum_edge(C::SheetCharacteristic)
+    return maximum(
+        -C.c[j] / C.σ[j] for
+        j in eachindex(C.c) if isfinite(C.c[j]) && !(C.kernels[j] in (:local, :gaussian))
+    )
+end
 
 """
     characteristic(C::SheetCharacteristic, k, λ)
@@ -100,12 +115,14 @@ function sheet_root(C::SheetCharacteristic, k, λ; kw...)
     return isnothing(off) || real(off) < real(root) ? root : off
 end
 
-function _newton_root(C::SheetCharacteristic, k, λ; iters = 40, tol = 1e-11)
+function _newton_root(C::SheetCharacteristic, k, λ; iters=40, tol=1e-11)
     λ, edge = ComplexF64(λ), continuum_edge(C)
-    real(λ) <= edge && (λ = complex(0.95edge, imag(λ)))
+    if real(λ) <= edge
+        λ = complex(0.95edge, imag(λ))
+    end
     for _ in 1:iters
         G, dG = characteristic(C, k, λ)
-        F = lu!(G; check = false)
+        F = lu!(G; check=false)
         issuccess(F) || return λ                    # exactly singular: a root
         step = 1 / tr(F \ dG)
         isfinite(step) || return nothing
@@ -116,17 +133,30 @@ function _newton_root(C::SheetCharacteristic, k, λ; iters = 40, tol = 1e-11)
         end
         λ -= step
         real(λ) - edge <= 1e-6 * abs(edge) && return nothing
-        abs(step) <= tol * (1 + abs(λ)) && return abs(imag(λ)) < 1e-9 * (1 + abs(λ)) ? complex(real(λ)) : λ
+        abs(step) <= tol * (1 + abs(λ)) &&
+            return abs(imag(λ)) < 1e-9 * (1 + abs(λ)) ? complex(real(λ)) : λ
     end
     return nothing
 end
 
-"First guesses of the rightmost roots at `k`: the approximate matrix and the uncoupled local dynamics."
-function sheet_guesses(C::SheetCharacteristic, u, m::Model, p, k; delay_settings = DelaySpectrumSettings(), n_guess = 6)
+"""
+First guesses of the rightmost roots at `k`: the approximate matrix and the uncoupled local
+dynamics.
+"""
+function sheet_guesses(
+    C::SheetCharacteristic,
+    u,
+    m::Model,
+    p,
+    k;
+    delay_settings=DelaySpectrumSettings(),
+    n_guess=6,
+)
     M, Ms, τs = field_system(u, m, p, k)
-    μ = isempty(τs) ? eigvals(M) : delay_eigen(M, Ms, τs; settings = delay_settings)[1]
+    μ = isempty(τs) ? eigvals(M) : delay_eigen(M, Ms, τs; settings=delay_settings)[1]
     ν = eigvals(C.Jloc)
-    rightmost(x, n) = sort(filter(z -> imag(z) >= 0, ComplexF64.(x)), by = real, rev = true)[1:min(end, n)]
+    rightmost(x, n) =
+        sort(filter(z -> imag(z) >= 0, ComplexF64.(x)); by=real, rev=true)[1:min(end, n)]
     # conjugate pairs share a root, so guesses in the upper half plane are enough
     return [rightmost(μ, n_guess); rightmost(ν, 2)]
 end
@@ -138,7 +168,9 @@ Rightmost characteristic roots (decreasing real part, conjugates included)
 and their eigenvectors in the model variables, for a sheet with conduction
 delays: what [`field_eigen`](@ref) returns there.
 """
-function sheet_eigen(u, m::Model, p, k; C = SheetCharacteristic(u, m, p), guesses = ComplexF64[], kw...)
+function sheet_eigen(
+    u, m::Model, p, k; C=SheetCharacteristic(u, m, p), guesses=ComplexF64[], kw...
+)
     λs = ComplexF64[]
     for g in [guesses; sheet_guesses(C, u, m, p, k; kw...)]
         λ = sheet_root(C, k, g)
@@ -148,26 +180,42 @@ function sheet_eigen(u, m::Model, p, k; C = SheetCharacteristic(u, m, p), guesse
     end
     # no root right of the continuous spectrum: its edge is the slowest decay
     isempty(λs) && push!(λs, complex(continuum_edge(C)))
-    sort!(λs, by = real, rev = true)
+    sort!(λs; by=real, rev=true)
     λs = reduce(vcat, [imag(λ) == 0 ? [λ] : [λ, conj(λ)] for λ in λs])
-    V = reduce(hcat, [svd(characteristic(C, k, real(λ) > continuum_edge(C) ? λ : λ + 1e-9)[1]).V[:, end] for λ in λs])
+    V = reduce(
+        hcat,
+        [
+            svd(characteristic(C, k, real(λ) > continuum_edge(C) ? λ : λ + 1e-9)[1]).V[
+                :, end
+            ] for λ in λs
+        ],
+    )
     return λs, V
 end
 
-"Dispersion curve on a sheet with conduction delays; each k also starts from the roots of the previous one."
+"""
+Dispersion curve on a sheet with conduction delays; each k also starts from the roots of the
+previous one.
+"""
 function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
     C = SheetCharacteristic(u, m, p)
-    settings = DelaySpectrumSettings(n_nodes = DELAY_SCAN_NODES[], n_polish = 4)
+    settings = DelaySpectrumSettings(; n_nodes=DELAY_SCAN_NODES[], n_polish=4)
     previous = ComplexF64[]
-    return [begin
-        best, found = complex(continuum_edge(C)), ComplexF64[]
-        for g in [previous; sheet_guesses(C, u, m, p, k; delay_settings = settings)]
-            λ = sheet_root(C, k, g)
-            isnothing(λ) && continue
-            push!(found, λ)
-            real(λ) > real(best) && (best = λ)
-        end
-        previous = unique(z -> round(z, sigdigits = 6), sort(found, by = real, rev = true))[1:min(end, 3)]
-        best
-    end for k in fs.ks]
+    return [
+        begin
+            best, found = complex(continuum_edge(C)), ComplexF64[]
+            for g in [previous; sheet_guesses(C, u, m, p, k; delay_settings=settings)]
+                λ = sheet_root(C, k, g)
+                isnothing(λ) && continue
+                push!(found, λ)
+                if real(λ) > real(best)
+                    best = λ
+                end
+            end
+            previous = unique(z -> round(z; sigdigits=6), sort(found; by=real, rev=true))[1:min(
+                end, 3
+            )]
+            best
+        end for k in fs.ks
+    ]
 end

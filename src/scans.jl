@@ -12,7 +12,14 @@ _range_of(sec, key) = Tuple(Float64.(sec[key]))
 function _print_events(events, name)
     isempty(events) && println("  none")
     for ev in events
-        @printf("  %-30s at %s = %.6g   k_c = %.4g   ω_c = %.4g\n", get(TYPE_NAMES, ev.type, string(ev.type)), name, ev.param, ev.k, ev.ω)
+        @printf(
+            "  %-30s at %s = %.6g   k_c = %.4g   ω_c = %.4g\n",
+            get(TYPE_NAMES, ev.type, string(ev.type)),
+            name,
+            ev.param,
+            ev.k,
+            ev.ω
+        )
     end
 end
 
@@ -26,10 +33,10 @@ For `n2` values of `param2`, locate every instability along `param1` (with
 [`locate_events`](@ref)). Returns a vector of `(value of param2, event)`;
 plotted, these trace the onset curve of each instability type.
 """
-function field_onset_map(L::Level, p, param1, range1, param2, range2; n1 = 150, n2 = 30)
+function field_onset_map(L::Level, p, param1, range1, param2, range2; n1=150, n2=30)
     out = Tuple{Float64,Event}[]
-    for v in range(range2[1], range2[2], length = n2)
-        for e in locate_events(L, set_param(p, param2, v), param1, range1; n = n1)
+    for v in range(range2[1], range2[2]; length=n2)
+        for e in locate_events(L, set_param(p, param2, v), param1, range1; n=n1)
             push!(out, (v, e))
         end
     end
@@ -53,9 +60,15 @@ function run_field(cfg)
     n1, n2 = Int(get(sc, "n1", 150)), Int(get(sc, "n2", 30))
     s1, range1 = e["param1"], _range_of(e, "range1")
     dir = results_dir(cfg, "field")
-    println(isempty(m.inputs) ? "" : "Kernels: " * join(("$(i.name) $(i.kernel)" for i in m.inputs), ", ") * "; ",
-            "k ∈ [0, $(round(maximum(L.field.ks), sigdigits = 3))]")
-    events = locate_events(L, p, s1, range1; n = n1)
+    println(
+        if isempty(m.inputs)
+            ""
+        else
+            "Kernels: " * join(("$(i.name) $(i.kernel)" for i in m.inputs), ", ") * "; "
+        end,
+        "k ∈ [0, $(round(maximum(L.field.ks), sigdigits = 3))]",
+    )
+    events = locate_events(L, p, s1, range1; n=n1)
     println("\nInstabilities of the homogeneous state along $s1:")
     _print_events(events, s1)
     write_events(joinpath(dir, "events.csv"), s1, events, m)
@@ -68,15 +81,26 @@ function run_field(cfg)
         pv = set_param(p, s1, ev.param + side * δ)
         u, ok = newton(m, pv, ev.state)
         ok || continue
-        push!(curves, (event = ev, side, λ = dispersion(u, m, pv, L.field)))
+        push!(curves, (event=ev, side, λ=dispersion(u, m, pv, L.field)))
     end
     open(joinpath(dir, "dispersion.csv"), "w") do io
         println(io, "event,type,$s1,k,re_lambda,im_lambda")
         for (i, c) in enumerate(curves), (k, λ) in zip(L.field.ks, c.λ)
-            @printf(io, "%d,%s,%.10g,%.6g,%.8g,%.8g\n", i, c.event.type, c.event.param + c.side * δ, k, real(λ), imag(λ))
+            @printf(
+                io,
+                "%d,%s,%.10g,%.6g,%.8g,%.8g\n",
+                i,
+                c.event.type,
+                c.event.param + c.side * δ,
+                k,
+                real(λ),
+                imag(λ)
+            )
         end
     end
-    save_plot(:dispersion, (; ks = L.field.ks, curves, param = s1), joinpath(dir, "dispersion.png"))
+    save_plot(
+        :dispersion, (; ks=L.field.ks, curves, param=s1), joinpath(dir, "dispersion.png")
+    )
 
     om = Tuple{Float64,Event}[]
     if n2 > 0 && haskey(e, "param2")
@@ -89,7 +113,11 @@ function run_field(cfg)
                 @printf(io, "%.10g,%s,%.10g,%.6g,%.6g\n", v, ev.type, ev.param, ev.k, ev.ω)
             end
         end
-        save_plot(:onset_map, (; om, param1 = s1, param2 = s2, range1, range2), joinpath(dir, "onset_map.png"))
+        save_plot(
+            :onset_map,
+            (; om, param1=s1, param2=s2, range1, range2),
+            joinpath(dir, "onset_map.png"),
+        )
     end
     println("Saved results in ", dir)
     return events, om
@@ -108,11 +136,16 @@ Returns `(events, table)`; `table` rows are `(event, parameter, value,
 dparam, shift_per_percent)`: d(event location)/dθ and how far the event
 moves in `param1` units when θ increases by 1 % (θ = 0: by +0.01).
 """
-function sensitivity(L::Level, p, param1, range1; parameters = nothing, rel_step = 0.01, n_grid = 300)
+function sensitivity(
+    L::Level, p, param1, range1; parameters=nothing, rel_step=0.01, n_grid=300
+)
     m = L.model
-    names = isnothing(parameters) ? [k for k in user_parameters(m) if k != Symbol(param1)] :
-            [Symbol(x) for x in parameters if Symbol(x) != Symbol(param1)]
-    events = locate_events(L, p, param1, range1; n = n_grid)
+    names = if isnothing(parameters)
+        [k for k in user_parameters(m) if k != Symbol(param1)]
+    else
+        [Symbol(x) for x in parameters if Symbol(x) != Symbol(param1)]
+    end
+    events = locate_events(L, p, param1, range1; n=n_grid)
     width = 5 * (range1[2] - range1[1]) / n_grid
     table = NamedTuple[]
     for (ie, e) in enumerate(events), θ in names
@@ -123,9 +156,14 @@ function sensitivity(L::Level, p, param1, range1; parameters = nothing, rel_step
         xm = relocate_event(L, set_param(p, θ, θ0 - δ), param1, e, width)
         d = (xp - xm) / (2δ)
         unit = iszero(θ0) ? 0.01 : 0.01 * abs(θ0)
-        push!(table, (event = ie, parameter = θ, value = θ0, dparam = d, shift_per_percent = d * unit))
+        push!(
+            table, (event=ie, parameter=θ, value=θ0, dparam=d, shift_per_percent=d * unit)
+        )
     end
-    sort!(table, by = r -> (r.event, -abs(isnan(r.shift_per_percent) ? Inf : r.shift_per_percent)))
+    sort!(
+        table;
+        by=r -> (r.event, -abs(isnan(r.shift_per_percent) ? Inf : r.shift_per_percent)),
+    )
     return events, table
 end
 
@@ -144,26 +182,55 @@ function run_sensitivity(cfg)
     pars = get(sc, "parameters", "all")
     L = level_from_config(cfg, String(get(sc, "level", "mass")))
     s1, range1 = e["param1"], _range_of(e, "range1")
-    events, table = sensitivity(L, p, s1, range1; parameters = pars == "all" ? nothing : pars,
-                                rel_step = Float64(get(sc, "rel_step", 0.01)), n_grid = Int(get(sc, "n_grid", 300)))
+    events, table = sensitivity(
+        L,
+        p,
+        s1,
+        range1;
+        parameters=pars == "all" ? nothing : pars,
+        rel_step=Float64(get(sc, "rel_step", 0.01)),
+        n_grid=Int(get(sc, "n_grid", 300)),
+    )
     dir = results_dir(cfg, "sensitivity")
     isempty(events) && println("No bifurcations of steady states found for $s1 in $range1.")
     for (ie, ev) in enumerate(events)
-        @printf("\nEvent %d: %s at %s = %.6g  (ω ≈ %.4g, k ≈ %.4g)\n", ie, ev.type, s1, ev.param, ev.ω, ev.k)
+        @printf(
+            "\nEvent %d: %s at %s = %.6g  (ω ≈ %.4g, k ≈ %.4g)\n",
+            ie,
+            ev.type,
+            s1,
+            ev.param,
+            ev.ω,
+            ev.k
+        )
         println("  parameter      shift in $s1 per +1%")
         for r in filter(r -> r.event == ie, table)[1:min(end, 10)]
             @printf("  %-12s  %+.4g\n", r.parameter, r.shift_per_percent)
         end
     end
     open(joinpath(dir, "sensitivity.csv"), "w") do io
-        println(io, "event,type,location,omega,k,parameter,value,dlocation_dparam,shift_per_percent")
+        println(
+            io,
+            "event,type,location,omega,k,parameter,value,dlocation_dparam,shift_per_percent",
+        )
         for r in table
             ev = events[r.event]
-            @printf(io, "%d,%s,%.10g,%.6g,%.6g,%s,%.10g,%.6g,%.6g\n", r.event, ev.type, ev.param, ev.ω, ev.k,
-                    r.parameter, r.value, r.dparam, r.shift_per_percent)
+            @printf(
+                io,
+                "%d,%s,%.10g,%.6g,%.6g,%s,%.10g,%.6g,%.6g\n",
+                r.event,
+                ev.type,
+                ev.param,
+                ev.ω,
+                ev.k,
+                r.parameter,
+                r.value,
+                r.dparam,
+                r.shift_per_percent
+            )
         end
     end
-    save_plot(:sensitivity, (; events, table, param = s1), joinpath(dir, "sensitivity.png"))
+    save_plot(:sensitivity, (; events, table, param=s1), joinpath(dir, "sensitivity.png"))
     println("\nSaved results in ", dir)
     return events, table
 end
@@ -182,7 +249,7 @@ duplicates are dropped, so `X` can have fewer than `n` rows. Returns
 happens before anything is classified, so a label belongs to exactly the
 values saved.
 """
-function draw_sets(ranges; n, method = "lhs", seed = 1, decimals = 3)
+function draw_sets(ranges; n, method="lhs", seed=1, decimals=3)
     names = sort(collect(String.(keys(ranges))))
     d = length(names)
     rng = Random.MersenneTwister(seed)
@@ -191,7 +258,9 @@ function draw_sets(ranges; n, method = "lhs", seed = 1, decimals = 3)
     for (j, nm) in enumerate(names)
         lo, hi = ranges[nm]
         X[:, j] .= lo .+ U[:, j] .* (hi - lo)
-        decimals >= 0 && (X[:, j] .= clamp.(round.(X[:, j]; digits = decimals), min(lo, hi), max(lo, hi)))
+        if decimals >= 0
+            X[:, j] .= clamp.(round.(X[:, j]; digits=decimals), min(lo, hi), max(lo, hi))
+        end
     end
     # rounding can make two sets equal: keep the first of each
     keep = unique(i -> X[i, :], 1:size(X, 1))
@@ -202,7 +271,7 @@ function draw_sets(ranges; n, method = "lhs", seed = 1, decimals = 3)
     return names, X
 end
 
-_decimals(sc, fallback = Dict()) = Int(get(sc, "decimals", get(fallback, "decimals", 3)))
+_decimals(sc, fallback=Dict()) = Int(get(sc, "decimals", get(fallback, "decimals", 3)))
 
 # Progress of a long threaded loop: done/total, elapsed, time left and a
 # running count of labels, printed at most every `every` seconds (and at the end).
@@ -216,7 +285,9 @@ mutable struct Progress
     every::Float64
     lock::ReentrantLock
 end
-Progress(n, what; every = 10.0) = Progress(n, what, 0, Dict{String,Int}(), time(), time(), every, ReentrantLock())
+function Progress(n, what; every=10.0)
+    return Progress(n, what, 0, Dict{String,Int}(), time(), time(), every, ReentrantLock())
+end
 
 function _hms(seconds)
     s = round(Int, seconds)
@@ -233,21 +304,36 @@ done/total, percentage, elapsed, estimated time left and the label counts
 (for each entry of `show`, the sets whose label contains it, if given;
 else the 6 commonest labels).
 """
-function tick!(pr::Progress, label = nothing; show = nothing)
+function tick!(pr::Progress, label=nothing; show=nothing)
     lock(pr.lock) do
         pr.done += 1
-        isnothing(label) || (pr.counts[label] = get(pr.counts, label, 0) + 1)
+        if !isnothing(label)
+            pr.counts[label] = get(pr.counts, label, 0) + 1
+        end
         now = time()
-        (now - pr.last >= pr.every || pr.done == pr.n) || return
+        (now - pr.last >= pr.every || pr.done == pr.n) || return nothing
         pr.last = now
         el = now - pr.t0
         left = el / pr.done * (pr.n - pr.done)
-        labs = isnothing(show) ? first(sort(collect(pr.counts), by = x -> -x[2]), 6) :
-               [(l, sum((c for (lab, c) in pr.counts if keeps_label(lab, [l])); init = 0)) for l in show]
+        labs = if isnothing(show)
+            first(sort(collect(pr.counts); by=x -> -x[2]), 6)
+        else
+            [
+                (l, sum((c for (lab, c) in pr.counts if keeps_label(lab, [l])); init=0)) for l in show
+            ]
+        end
         cnt = isempty(labs) ? "" : "  |  " * join(("$l $c" for (l, c) in labs), ", ")
-        @printf("  %d/%d %s (%.1f%%), %s elapsed, ~%s left%s\n", pr.done, pr.n, pr.what, 100pr.done / pr.n, _hms(el),
-                _hms(left), cnt)
-        flush(stdout)
+        @printf(
+            "  %d/%d %s (%.1f%%), %s elapsed, ~%s left%s\n",
+            pr.done,
+            pr.n,
+            pr.what,
+            100pr.done / pr.n,
+            _hms(el),
+            _hms(left),
+            cnt
+        )
+        return flush(stdout)
     end
 end
 
@@ -261,8 +347,17 @@ each label, or only of the labels in `show`) and return
 `(names, X, results)` with `X` the n×d matrix of values. Runs on all
 threads Julia was started with.
 """
-function sample_regimes(L::Level, p, ranges; n = 500, method = "lhs", seed = 1, decimals = 3, show = nothing,
-                        progress = n >= 200)
+function sample_regimes(
+    L::Level,
+    p,
+    ranges;
+    n=500,
+    method="lhs",
+    seed=1,
+    decimals=3,
+    show=nothing,
+    progress=n >= 200,
+)
     names, X = draw_sets(ranges; n, method, seed, decimals)
     n = size(X, 1)
     results = Vector{Any}(undef, n)
@@ -275,7 +370,7 @@ function sample_regimes(L::Level, p, ranges; n = 500, method = "lhs", seed = 1, 
         results[i] = try
             regime(L, pi_)
         catch
-            (n_states = -1, n_stable = -1, label = "error", growth = NaN, ω = NaN, k = NaN)
+            (n_states=-1, n_stable=-1, label="error", growth=NaN, ω=NaN, k=NaN)
         end
         progress && tick!(pr, results[i].label; show)
     end
@@ -290,8 +385,12 @@ always when `keep` is empty, else when the label is in `keep` or any of its
 `+`-separated parts is, so `keep = ["turing"]` also keeps "hopf+turing" and
 "short_wave+turing".
 """
-keeps_label(label, keep) = isnothing(keep) || isempty(keep) || label in keep ||
-                           any(part -> part in keep, split(label, '+'))
+function keeps_label(label, keep)
+    return isnothing(keep) ||
+           isempty(keep) ||
+           label in keep ||
+           any(part -> part in keep, split(label, '+'))
+end
 
 """
     group_by_regime(names, X, results; keep = nothing)
@@ -301,11 +400,14 @@ Dict `label => [Dict(name => value, …), …]`. With `keep` (a list of
 labels, e.g. `["turing", "turing_hopf"]`) only labels matching it are kept
 ([`keeps_label`](@ref)): `"hopf+turing_hopf"` is kept by `"turing_hopf"`.
 """
-function group_by_regime(names, X, results; keep = nothing)
+function group_by_regime(names, X, results; keep=nothing)
     groups = Dict{String,Vector{Dict{String,Float64}}}()
     for (i, r) in enumerate(results)
         keeps_label(r.label, keep) || continue
-        push!(get!(groups, r.label, Dict{String,Float64}[]), Dict(String(nm) => X[i, j] for (j, nm) in enumerate(names)))
+        push!(
+            get!(groups, r.label, Dict{String,Float64}[]),
+            Dict(String(nm) => X[i, j] for (j, nm) in enumerate(names)),
+        )
     end
     return groups
 end
@@ -320,21 +422,39 @@ with one array of tables per label (`[[turing]]`, `[[turing_hopf]]`, …).
 function save_regime_sets(path, groups)
     mkpath(dirname(path))
     open(path, "w") do io
-        println(io, "# Parameter sets by regime label (simulate one: simulate_field.set = \"label:n\", n from 1 in file order)")
+        println(
+            io,
+            "# Parameter sets by regime label (simulate one: simulate_field.set = \"label:n\", n from 1 in file order)",
+        )
         for l in sort(collect(keys(groups)))
-            @printf(io, "#   %-36s %6d%s\n", l, length(groups[l]),
-                    occursin("short_wave", l) ? "   short waves grow too: likely grid-dependent" :
-                    l == "static" ? "   turing sets that stood still when simulated on a sheet" :
-                    l == "local" ? "   not wavelength-selected: grid-dependent" : "")
+            @printf(
+                io,
+                "#   %-36s %6d%s\n",
+                l,
+                length(groups[l]),
+                if occursin("short_wave", l)
+                    "   short waves grow too: likely grid-dependent"
+                elseif l == "static"
+                    "   turing sets that stood still when simulated on a sheet"
+                elseif l == "local"
+                    "   not wavelength-selected: grid-dependent"
+                else
+                    ""
+                end
+            )
         end
-        TOML.print(io, groups; sorted = true)
+        return TOML.print(io, groups; sorted=true)
     end
     return path
 end
 
 "The groups of a `sets_by_regime.toml`: label => list of parameter sets."
-load_regime_sets(path) = Dict(String(k) => [Dict(String(a) => Float64(b) for (a, b) in d) for d in v]
-                              for (k, v) in TOML.parsefile(path))
+function load_regime_sets(path)
+    return Dict(
+        String(k) => [Dict(String(a) => Float64(b) for (a, b) in d) for d in v] for
+        (k, v) in TOML.parsefile(path)
+    )
+end
 
 """
     run_sample(cfg)
@@ -357,21 +477,33 @@ function run_sample(cfg)
     static = Bool(get(sc, "static", false))
     if static
         require_sheet(cfg)
-        level == "field" && keeps_label("turing", get(sc, "keep", String[])) ||
-            error("sample.static needs sample.level = \"field\" and \"turing\" in sample.keep")
+        level == "field" && keeps_label("turing", get(sc, "keep", String[])) || error(
+            "sample.static needs sample.level = \"field\" and \"turing\" in sample.keep"
+        )
     end
     ranges = Dict(String(k) => Tuple(Float64.(v)) for (k, v) in sc["ranges"])
     for nm in keys(ranges)
-        is_parameter(m, nm) || error("[sample.ranges] '$nm' is not a parameter of model \"$(m.name)\"")
+        is_parameter(m, nm) ||
+            error("[sample.ranges] '$nm' is not a parameter of model \"$(m.name)\"")
     end
     n = Int(get(sc, "n", 500))
-    println("Sampling $n parameter sets over $(join(sort(collect(keys(ranges))), ", ")) at $level level …")
+    println(
+        "Sampling $n parameter sets over $(join(sort(collect(keys(ranges))), ", ")) at $level level …",
+    )
     keep = String.(get(sc, "keep", String[]))
-    names, X, res = sample_regimes(L, p, ranges; n, method = get(sc, "method", "lhs"), seed = Int(get(sc, "seed", 1)),
-                                   decimals = _decimals(sc), show = isempty(keep) ? nothing : keep)
+    names, X, res = sample_regimes(
+        L,
+        p,
+        ranges;
+        n,
+        method=get(sc, "method", "lhs"),
+        seed=Int(get(sc, "seed", 1)),
+        decimals=_decimals(sc),
+        show=isempty(keep) ? nothing : keep,
+    )
     n = size(X, 1)
     labels = [r.label for r in res]
-    counts = sort([(l, count(==(l), labels)) for l in unique(labels)], by = x -> -x[2])
+    counts = sort([(l, count(==(l), labels)) for l in unique(labels)]; by=x -> -x[2])
     println("\nRegimes found:")
     for (l, c) in counts
         @printf("  %-24s %5d  (%.1f%%)\n", l, c, 100c / n)
@@ -381,8 +513,18 @@ function run_sample(cfg)
         println(io, join(names, ","), ",label,n_states,n_stable,growth,omega,k")
         for i in 1:n
             r = res[i]
-            println(io, join((@sprintf("%.8g", x) for x in X[i, :]), ","), ",", r.label, ",",
-                    r.n_states, ",", r.n_stable, ",", @sprintf("%.6g,%.6g,%.6g", r.growth, r.ω, r.k))
+            println(
+                io,
+                join((@sprintf("%.8g", x) for x in X[i, :]), ","),
+                ",",
+                r.label,
+                ",",
+                r.n_states,
+                ",",
+                r.n_stable,
+                ",",
+                @sprintf("%.6g,%.6g,%.6g", r.growth, r.ω, r.k),
+            )
         end
     end
     open(joinpath(dir, "regime_counts.txt"), "w") do io
@@ -391,7 +533,9 @@ function run_sample(cfg)
         end
     end
     keep = get(sc, "keep", String[])
-    sets_file = save_regime_sets(joinpath(dir, "sets_by_regime.toml"), group_by_regime(names, X, res; keep))
+    sets_file = save_regime_sets(
+        joinpath(dir, "sets_by_regime.toml"), group_by_regime(names, X, res; keep)
+    )
     save_plot(:regimes, (; names, X, labels, counts), joinpath(dir, "regimes.png"))
     static && find_static_sets(cfg, sets_file)
     println("Saved results in ", dir)
@@ -407,8 +551,19 @@ end
 Values of the swept parameter from `[sweep]`: `values = [...]`, or
 `range = [lo, hi]` with `n` points.
 """
-sweep_values(sw) = haskey(sw, "values") ? Float64.(sw["values"]) :
-    collect(range(Float64(sw["range"][1]), Float64(sw["range"][2]), length = Int(get(sw, "n", 5))))
+function sweep_values(sw)
+    return if haskey(sw, "values")
+        Float64.(sw["values"])
+    else
+        collect(
+            range(
+                Float64(sw["range"][1]),
+                Float64(sw["range"][2]);
+                length=Int(get(sw, "n", 5)),
+            ),
+        )
+    end
+end
 
 """
     run_sweep(cfg)
@@ -428,21 +583,42 @@ function run_sweep(cfg)
     e = cfg["continuation"]
     s1, s2 = e["param1"], e["param2"]
     settings = continuation_settings(cfg)
-    settings = setproperties(settings, periodic_orbits = Bool(get(sw, "periodic_orbits", false)))
+    settings = setproperties(
+        settings; periodic_orbits=Bool(get(sw, "periodic_orbits", false))
+    )
     runs = Any[]
     for (i, v) in enumerate(vals)
         @printf("[%d/%d] %s = %.6g\n", i, length(vals), name3, v)
-        res = explore(m, set_param(p0, name3, v); param1 = s1, range1 = _range_of(e, "range1"),
-                      param2 = s2, range2 = _range_of(e, "range2"), settings, steady = steady_state_settings(cfg))
-        push!(runs, (value = v, res = res))
-        @printf("        %d fold curve(s), %d Hopf curve(s), codim-2 points: %s\n", length(res.folds), length(res.hopfs),
-                isempty(res.codim2_points) ? "none" : join(string.(getfield.(res.codim2_points, :type)), ", "))
+        res = explore(
+            m,
+            set_param(p0, name3, v);
+            param1=s1,
+            range1=_range_of(e, "range1"),
+            param2=s2,
+            range2=_range_of(e, "range2"),
+            settings,
+            steady=steady_state_settings(cfg),
+        )
+        push!(runs, (value=v, res=res))
+        @printf(
+            "        %d fold curve(s), %d Hopf curve(s), codim-2 points: %s\n",
+            length(res.folds),
+            length(res.hopfs),
+            if isempty(res.codim2_points)
+                "none"
+            else
+                join(string.(getfield.(res.codim2_points, :type)), ", ")
+            end
+        )
     end
     dir = results_dir(cfg, "sweep")
     sym1 = Symbol(s1)
     open(joinpath(dir, "curves.csv"), "w") do io
         println(io, "$name3,kind,curve,$s1,$s2")
-        for r in runs, (kind, curves) in ((:fold, r.res.folds), (:hopf, r.res.hopfs)), (ic, c) in enumerate(curves)
+        for r in runs,
+            (kind, curves) in ((:fold, r.res.folds), (:hopf, r.res.hopfs)),
+            (ic, c) in enumerate(curves)
+
             x, y = getproperty(c, sym1), c.param
             for j in eachindex(x)
                 @printf(io, "%.8g,%s,%d,%.8g,%.8g\n", r.value, kind, ic, x[j], y[j])
@@ -455,8 +631,18 @@ function run_sweep(cfg)
             @printf(io, "%.8g,%s,%s,%.8g,%.8g\n", r.value, q.type, q.on, q.p1, q.p2)
         end
     end
-    save_plot(:sweep, (; runs, name3, param1 = s1, param2 = s2, range1 = _range_of(e, "range1"),
-                       range2 = _range_of(e, "range2")), joinpath(dir, "curves.png"))
+    save_plot(
+        :sweep,
+        (;
+            runs,
+            name3,
+            param1=s1,
+            param2=s2,
+            range1=_range_of(e, "range1"),
+            range2=_range_of(e, "range2"),
+        ),
+        joinpath(dir, "curves.png"),
+    )
     println("Saved results in ", dir)
     return runs
 end
@@ -474,26 +660,41 @@ function run_regroup(cfg)
     if isempty(file)
         base = splitext(basename(cfg["_source"]))[1]
         root = cfg["_results_root"]
-        found = isdir(root) ? [joinpath(root, d, "sample", "samples.csv") for d in readdir(root)
-                               if (d == base || startswith(d, base * "__")) && isfile(joinpath(root, d, "sample", "samples.csv"))] : String[]
-        isempty(found) && error("No samples.csv for this parameter file under $root: run make explore MODE=sample first, or give sample.file=path")
-        file = first(sort(found, by = mtime, rev = true))
+        found = if isdir(root)
+            [
+                joinpath(root, d, "sample", "samples.csv") for
+                d in readdir(root) if (d == base || startswith(d, base * "__")) &&
+                    isfile(joinpath(root, d, "sample", "samples.csv"))
+            ]
+        else
+            String[]
+        end
+        isempty(found) && error(
+            "No samples.csv for this parameter file under $root: run make explore MODE=sample first, or give sample.file=path",
+        )
+        file = first(sort(found; by=mtime, rev=true))
     end
     lines = readlines(file)
     header = split(lines[1], ',')
     li = findfirst(==("label"), header)
-    names = String.(header[1:li-1])
+    names = String.(header[1:(li - 1)])
     rows = [split(l, ',') for l in lines[2:end] if !isempty(l)]
-    X = [parse(Float64, r[j]) for r in rows, j in 1:li-1]
-    res = [(; label = String(r[li])) for r in rows]
+    X = [parse(Float64, r[j]) for r in rows, j in 1:(li - 1)]
+    res = [(; label=String(r[li])) for r in rows]
     keep = String.(get(sc, "keep", String[]))
     groups = group_by_regime(names, X, res; keep)
     out = joinpath(dirname(file), "sets_by_regime.toml")
     # sets that a simulation has shown to be static are not in samples.csv
     known = isfile(out) ? load_regime_sets(out) : groups
-    haskey(known, "static") && (groups["static"] = known["static"])
+    if haskey(known, "static")
+        groups["static"] = known["static"]
+    end
     save_regime_sets(out, groups)
-    println("Regrouped $(length(rows)) sets from $file", isempty(keep) ? "" : " keeping $(join(keep, ", "))", ":")
+    println(
+        "Regrouped $(length(rows)) sets from $file",
+        isempty(keep) ? "" : " keeping $(join(keep, ", "))",
+        ":",
+    )
     for l in sort(collect(keys(groups)))
         @printf("  %-36s %6d\n", l, length(groups[l]))
     end

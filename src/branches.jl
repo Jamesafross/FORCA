@@ -9,8 +9,19 @@
 #      the limit cycle; from a Turing–Hopf onset the travelling wave (waves.jl), with continue wave only;
 #      anything else is listed but not followed.
 
-"The letter of each kind of bifurcation in its name; the number counts them in order of the parameter."
-const POINT_LETTERS = Dict(:turing => "T", :hopf => "H", :turing_hopf => "TH", :fold => "F", :real => "B", :short_wave => "SW", :local => "L")
+"""
+The letter of each kind of bifurcation in its name; the number counts them in order of the
+parameter.
+"""
+const POINT_LETTERS = Dict(
+    :turing => "T",
+    :hopf => "H",
+    :turing_hopf => "TH",
+    :fold => "F",
+    :real => "B",
+    :short_wave => "SW",
+    :local => "L",
+)
 
 """
     SteadyBranch
@@ -29,7 +40,8 @@ end
 """
     NamedPoint
 
-A bifurcation with its `name` (such as `T1`), the number of the steady `branch` it is on, and the `onset`.
+A bifurcation with its `name` (such as `T1`), the number of the steady `branch` it is on,
+and the `onset`.
 """
 struct NamedPoint
     name::String
@@ -37,19 +49,22 @@ struct NamedPoint
     onset::Onset
 end
 
-# The steps of a branch to look at: at most 1/n of the range apart and close enough for Newton to go from one to
-# the next, in stretches along which the parameter goes one way (they end at the folds)
-function _stretches(values, states, width; n = 50)
+# The steps of a branch to look at: at most 1/n of the range apart and close enough for
+# Newton to go from one to the next, in stretches along which the parameter goes one way
+# (they end at the folds)
+function _stretches(values, states, width; n=50)
     out, i = Vector{Int}[], 1
     while i < length(values)
-        dir = sign(values[i+1] - values[i])
+        dir = sign(values[i + 1] - values[i])
         j = i + 1
-        while j < length(values) && sign(values[j+1] - values[j]) == dir
+        while j < length(values) && sign(values[j + 1] - values[j]) == dir
             j += 1
         end
         kept = [i]
-        for l in i+1:j
-            far(l) = abs(values[l] - values[kept[end]]) > width / n || _state_distance(states[kept[end]], states[l]) > 0.03
+        for l in (i + 1):j
+            far(l) =
+                abs(values[l] - values[kept[end]]) > width / n ||
+                _state_distance(states[kept[end]], states[l]) > 0.03
             l == j ? push!(kept, l) : (far(l + 1) && push!(kept, l))
         end
         dir == 0 || push!(out, kept)
@@ -58,20 +73,33 @@ function _stretches(values, states, width; n = 50)
     return out
 end
 
-# Points added by Newton where neighbouring ones are further than `step` apart (BifurcationKit takes long steps on a straight
-# branch), or where the state changes too much between them: `_solve_onset` cannot follow it across a gap of 0.05
+# Points added by Newton where neighbouring ones are further than `step` apart
+# (BifurcationKit takes long steps on a straight branch), or where the state changes too
+# much between them: `_solve_onset` cannot follow it across a gap of 0.05
 function _fill_in(m, p, name, values, states, step)
     vs, us = Float64[], Vector{Float64}[]
     for i in eachindex(values)
         if i > 1
-            n = ceil(Int, max(abs(values[i] - values[i-1]) / step, _state_distance(states[i-1], states[i]) / 0.02))
-            for t in (1:n-1) ./ n
-                v = (1 - t) * values[i-1] + t * values[i]
-                u, ok = newton(m, set_param(p, name, v), (1 - t) .* states[i-1] .+ t .* states[i])
-                ok && _state_distance(u, states[i]) <= 2 * _state_distance(states[i-1], states[i]) + 1e-6 && (push!(vs, v); push!(us, u))
+            n = ceil(
+                Int,
+                max(
+                    abs(values[i] - values[i - 1]) / step,
+                    _state_distance(states[i - 1], states[i]) / 0.02,
+                ),
+            )
+            for t in (1:(n - 1)) ./ n
+                v = (1 - t) * values[i - 1] + t * values[i]
+                u, ok = newton(
+                    m, set_param(p, name, v), (1 - t) .* states[i - 1] .+ t .* states[i]
+                )
+                ok &&
+                    _state_distance(u, states[i]) <=
+                    2 * _state_distance(states[i - 1], states[i]) + 1e-6 &&
+                    (push!(vs, v); push!(us, u))
             end
         end
-        push!(vs, values[i]); push!(us, states[i])
+        push!(vs, values[i])
+        push!(us, states[i])
     end
     return vs, us
 end
@@ -83,48 +111,94 @@ Every branch of steady states of `level`'s model over `range` of parameter `name
 ([`equilibrium_branches`](@ref)), with the exact values where a mode of any
 wavenumber starts or stops growing. Returns [`SteadyBranch`](@ref)es.
 """
-function steady_branches(L::Level, p, name, range; settings = ContinuationSettings(), steady = L.settings, continuous_k = true)
+function steady_branches(
+    L::Level,
+    p,
+    name,
+    range;
+    settings=ContinuationSettings(),
+    steady=L.settings,
+    continuous_k=true,
+)
     m, (lo, hi) = L.model, minmax(range...)
     v0 = clamp(Float64(getproperty(p, Symbol(name))), lo, hi)
     at(v) = set_param(p, name, v)
     return map(equilibrium_branches(m, p, name, (lo, hi); settings, steady)) do br
         sols = filter(s -> lo <= s.p <= hi && _is_admissible(m, s.x), br.sol)
-        values, states = _fill_in(m, p, name, Float64[s.p for s in sols], [Vector{Float64}(s.x) for s in sols], (hi - lo) / 50)
+        values, states = _fill_in(
+            m,
+            p,
+            name,
+            Float64[s.p for s in sols],
+            [Vector{Float64}(s.x) for s in sols],
+            (hi - lo) / 50,
+        )
         kept, growths, onsets = Int[], Float64[], Onset[]
         for stretch in _stretches(values, states, hi - lo)
             peaks = Vector{Dict{Symbol,Probe}}(undef, length(stretch))
             Threads.@threads :dynamic for i in eachindex(stretch)
-                peaks[i] = mode_peaks(L, states[stretch[i]], at(values[stretch[i]]); continuous_k, sign_only = true)
+                peaks[i] = mode_peaks(
+                    L,
+                    states[stretch[i]],
+                    at(values[stretch[i]]);
+                    continuous_k,
+                    sign_only=true,
+                )
             end
             append!(kept, stretch)
-            append!(growths, [maximum(q.growth for q in Base.values(pk); init = -Inf) for pk in peaks])
-            for i in 1:length(stretch)-1
-                a, b = stretch[i], stretch[i+1]
-                _crossings!(onsets, nothing, L, p, name, v0, (values[a], states[a], peaks[i]), (values[b], states[b], peaks[i+1]); continuous_k)
+            append!(
+                growths,
+                [maximum(q.growth for q in Base.values(pk); init=-Inf) for pk in peaks],
+            )
+            for i in 1:(length(stretch) - 1)
+                a, b = stretch[i], stretch[i + 1]
+                _crossings!(
+                    onsets,
+                    nothing,
+                    L,
+                    p,
+                    name,
+                    v0,
+                    (values[a], states[a], peaks[i]),
+                    (values[b], states[b], peaks[i + 1]);
+                    continuous_k,
+                )
             end
         end
         for sp in br.specialpoint
             sp.type == :fold && lo < sp.param < hi || continue
-            top = count(<(sp.param), values) > count(>(sp.param), values)      # the branch lies below its fold
-            push!(onsets, _onset_at(L, p, name, v0, sp.param, Vector{Float64}(sp.x), :fold, 0.0, 0.0, !top))
+            # the branch lies below its fold
+            top = count(<(sp.param), values) > count(>(sp.param), values)
+            push!(
+                onsets,
+                _onset_at(
+                    L, p, name, v0, sp.param, Vector{Float64}(sp.x), :fold, 0.0, 0.0, !top
+                ),
+            )
         end
-        SteadyBranch(values[kept], states[kept], growths, onsets, br)
+        return SteadyBranch(values[kept], states[kept], growths, onsets, br)
     end
 end
 
 """
     named_points(branches)
 
-The bifurcations of all [`SteadyBranch`](@ref)es as [`NamedPoint`](@ref)s: letters for the kind (T: static Turing,
-H: bulk Hopf, TH: Turing–Hopf, F: fold, B: branch point, SW: short waves) and a number in order of the parameter.
+The bifurcations of all [`SteadyBranch`](@ref)es as [`NamedPoint`](@ref)s: letters for the
+kind (T: static Turing, H: bulk Hopf, TH: Turing–Hopf, F: fold, B: branch point, SW: short
+waves) and a number in order of the parameter.
 """
 function named_points(branches)
-    points = sort([(b, o) for (b, br) in enumerate(branches) for o in br.onsets], by = q -> (q[2].param, q[1]))
+    points = sort(
+        [(b, o) for (b, br) in enumerate(branches) for o in br.onsets];
+        by=q -> (q[2].param, q[1]),
+    )
     counts = Dict{Symbol,Int}()
-    return [begin
-        counts[o.type] = get(counts, o.type, 0) + 1
-        NamedPoint(string(POINT_LETTERS[o.type], counts[o.type]), b, o)
-    end for (b, o) in points]
+    return [
+        begin
+            counts[o.type] = get(counts, o.type, 0) + 1
+            NamedPoint(string(POINT_LETTERS[o.type], counts[o.type]), b, o)
+        end for (b, o) in points
+    ]
 end
 
 # --------------------------------------------------------------------------
@@ -133,18 +207,28 @@ end
 """
     bulk_model(m, p)
 
-Neural field `m` for states that are the same at every point: an ordinary model without inputs whose extra
-variables hold the conduction delays, so its Hopf points are those of the field at k = 0. Without finite conduction speeds
-it is the point model `m` itself.
+Neural field `m` for states that are the same at every point: an ordinary model without
+inputs whose extra variables hold the conduction delays, so its Hopf points are those of the
+field at k = 0. Without finite conduction speeds it is the point model `m` itself.
 """
 function bulk_model(m::Model, p)
     isempty(m.inputs) && return m
     moving(q) = Tuple((getproperty(q, inp.scale), input_speed(inp, q)) for inp in m.inputs)
-    parts(q) = [tf isa Number ? tf : tf isa StateSpace ? realize(tf) : realize(tf...) for tf in input_transfers(m, q, 0.0; directions = 1)]
+    parts(q) = [
+        if tf isa Number
+            tf
+        elseif tf isa StateSpace
+            realize(tf)
+        else
+            realize(tf...)
+        end for tf in input_transfers(m, q, 0.0; directions=1)
+    ]
     kept = Ref((moving(p), parts(p)))
-    function current(q)          # only made again when a scale or speed is the parameter that moves
+    # only made again when a scale or speed is the parameter that moves
+    function current(q)
         key = moving(q)
-        key isa typeof(kept[][1]) || return parts(q)         # dual numbers: the derivative with respect to that parameter
+        # dual numbers: the derivative with respect to that parameter
+        key isa typeof(kept[][1]) || return parts(q)
         now = kept[]
         now[1] == key && return now[2]
         kept[] = (key, parts(q))
@@ -153,9 +237,10 @@ function bulk_model(m::Model, p)
     sizes = [tf isa Number ? 0 : length(tf[2]) for tf in parts(p)]
     all(iszero, sizes) && return m
     n, ni = n_variables(m), length(sizes)
-    own = [n+sum(sizes[1:j-1]; init = 0)+1:n+sum(sizes[1:j]) for j in 1:ni]
+    own = [(n + sum(sizes[1:(j - 1)]; init=0) + 1):(n + sum(sizes[1:j])) for j in 1:ni]
     N = n + sum(sizes)
-    inputs(x, s, tfs) = [tfs[j] isa Number ? tfs[j] * s[j] : dot(tfs[j][3], view(x, own[j])) for j in 1:ni]
+    inputs(x, s, tfs) =
+        [tfs[j] isa Number ? tfs[j] * s[j] : dot(tfs[j][3], view(x, own[j])) for j in 1:ni]
     function rhs!(dx, x, q)
         tfs, u = current(q), x[1:n]
         s = m.source_oop(u, q)
@@ -163,7 +248,9 @@ function bulk_model(m::Model, p)
         m.local_rhs_iip(du, u, inputs(x, s, tfs), q)
         dx[1:n] .= du
         for j in 1:ni
-            tfs[j] isa Number || (dx[own[j]] .= tfs[j][1] * x[own[j]] .+ tfs[j][2] .* s[j])
+            if !(tfs[j] isa Number)
+                dx[own[j]] .= tfs[j][1] * x[own[j]] .+ tfs[j][2] .* s[j]
+            end
         end
         return dx
     end
@@ -185,17 +272,42 @@ function bulk_model(m::Model, p)
         end
         return J
     end
-    extra = [StateVariable(Symbol("delay_", i), (-1.0, 1.0), false, false) for i in 1:N-n]
-    return Model(m.name, m.description, m.file, [m.variables; extra], m.parameter_names, m.defaults, FieldInput[], Dict{Symbol,String}(),
-                 false, Quantity[], recorded_variables(m), m.equations, (x, q) -> rhs!(similar(x), x, q), rhs!, jac, nothing, nothing, nothing,
-                 nothing, nothing, nothing, q -> zeros(N), nothing, nothing)
+    extra = [
+        StateVariable(Symbol("delay_", i), (-1.0, 1.0), false, false) for i in 1:(N - n)
+    ]
+    return Model(
+        m.name,
+        m.description,
+        m.file,
+        [m.variables; extra],
+        m.parameter_names,
+        m.defaults,
+        FieldInput[],
+        Dict{Symbol,String}(),
+        false,
+        Quantity[],
+        recorded_variables(m),
+        m.equations,
+        (x, q) -> rhs!(similar(x), x, q),
+        rhs!,
+        jac,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        q -> zeros(N),
+        nothing,
+        nothing,
+    )
 end
 
 # The steady state u of m as one of its bulk model
 function _bulk_state(m::Model, p, u)
     s = m.source_oop(u, p)
     x = copy(u)
-    for (j, tf) in enumerate(input_transfers(m, p, 0.0; directions = 1))
+    for (j, tf) in enumerate(input_transfers(m, p, 0.0; directions=1))
         tf isa Number && continue
         A, b, _ = tf isa StateSpace ? realize(tf) : realize(tf...)
         append!(x, -(A \ (b .* s[j])))
@@ -206,12 +318,22 @@ end
 """
     follow_cycle(level, p, name, range, point, branch; settings, folds = [])
 
-The limit cycles that start at the bulk Hopf `point` ([`NamedPoint`](@ref)) of a [`SteadyBranch`](@ref), the same at every place in
-space, conduction delays included ([`bulk_model`](@ref)): a [`CycleBranch`](@ref). Their stability is for
-perturbations that are the same everywhere too. `folds` are the folds of the steady states, `(value, state)`, where the cycles
-may end in a SNIC ([`cycle_end`](@ref)).
+The limit cycles that start at the bulk Hopf `point` ([`NamedPoint`](@ref)) of a
+[`SteadyBranch`](@ref), the same at every place in space, conduction delays included
+([`bulk_model`](@ref)): a [`CycleBranch`](@ref). Their stability is for perturbations that
+are the same everywhere too. `folds` are the folds of the steady states, `(value, state)`,
+where the cycles may end in a SNIC ([`cycle_end`](@ref)).
 """
-function follow_cycle(L::Level, p, name, range, point::NamedPoint, branch::SteadyBranch; settings = ContinuationSettings(), folds = [])
+function follow_cycle(
+    L::Level,
+    p,
+    name,
+    range,
+    point::NamedPoint,
+    branch::SteadyBranch;
+    settings=ContinuationSettings(),
+    folds=[],
+)
     m, o = L.model, point.onset
     if has_delays(m)
         isempty(m.inputs) || error("a field with delays x(t - tau): not supported")
@@ -224,14 +346,26 @@ function follow_cycle(L::Level, p, name, range, point::NamedPoint, branch::Stead
     end
     b = bulk_model(m, p)
     n = n_variables(b)
-    # a short piece of the steady branch across the Hopf point, for BifurcationKit to start from
+    # a short piece of the steady branch across the Hopf point, for BifurcationKit to start
+    # from
     d = 0.01 * (range[2] - range[1])
     start = o.param - d / 2
     q = set_param(p, name, start)
     u, ok = newton(m, q, o.state)
     ok || error("no steady state next to the Hopf point")
-    short = opts_eq((o.param - d, o.param + d), ContinuationSettings(ds = d / 20, dsmax = d / 5, max_steps = 200), n)
-    br = continuation(bifurcation_problem(b, b === m || n == n_variables(m) ? u : _bulk_state(m, q, u), q, name), PALC(), short; normC = norminf)
+    short = opts_eq(
+        (o.param - d, o.param + d),
+        ContinuationSettings(; ds=d / 20, dsmax=d / 5, max_steps=200),
+        n,
+    )
+    br = continuation(
+        bifurcation_problem(
+            b, b === m || n == n_variables(m) ? u : _bulk_state(m, q, u), q, name
+        ),
+        PALC(),
+        short;
+        normC=norminf,
+    )
     hopfs = [j for (j, sp) in pairs(br.specialpoint) if sp.type == :hopf]
     isempty(hopfs) && error("BifurcationKit does not find the Hopf point")
     j = argmin(j -> abs(br.specialpoint[j].param - o.param), hopfs)
@@ -241,7 +375,10 @@ end
 # --------------------------------------------------------------------------
 # Following what was found
 
-"What became of a [`NamedPoint`](@ref): the pattern or cycle that starts there (or `nothing`), and `note`, why there is none."
+"""
+What became of a [`NamedPoint`](@ref): the pattern or cycle that starts there (or
+`nothing`), and `note`, why there is none.
+"""
 struct Followed
     point::NamedPoint
     pattern::Union{Nothing,PatternBranch}
@@ -249,16 +386,23 @@ struct Followed
     note::String
 end
 
-const NOT_FOLLOWED = Dict(:turing_hopf => "travelling waves: forca continue wave", :short_wave => "short waves: not followed", :local => "not followed",
-                          :fold => "the steady state turns round here", :real => "another steady state crosses here")
+const NOT_FOLLOWED = Dict(
+    :turing_hopf => "travelling waves: forca continue wave",
+    :short_wave => "short waves: not followed",
+    :local => "not followed",
+    :fold => "the steady state turns round here",
+    :real => "another steady state crosses here",
+)
 
 """
     BranchMap
 
-All that [`continue_all`](@ref) found along parameter `name`: the steady `branches`, and every bifurcation with what was `followed`.
-`set` is the parameter's value in the set, and `line` the [`ParameterLine`](@ref) if a second parameter moves with it (then `set` is
-the point of the line nearest the set, on it if `set_on_line`), or `nothing`. `waves` holds the travelling waves that were followed
-([`WaveBranch`](@ref)), each with the name of the point it starts from, or `"set"`. `params` are the parameter values of the set.
+All that [`continue_all`](@ref) found along parameter `name`: the steady `branches`, and
+every bifurcation with what was `followed`. `set` is the parameter's value in the set, and
+`line` the [`ParameterLine`](@ref) if a second parameter moves with it (then `set` is the
+point of the line nearest the set, on it if `set_on_line`), or `nothing`. `waves` holds the
+travelling waves that were followed ([`WaveBranch`](@ref)), each with the name of the point
+it starts from, or `"set"`. `params` are the parameter values of the set.
 """
 struct BranchMap
     model::Model
@@ -278,41 +422,99 @@ end
                  continuous_k = true, settings, max_steps_pattern = 400, n_harmonics = 16, set_on_line = true)
 
 Find every bifurcation of the steady states over `range` of parameter `name`, name it
-([`named_points`](@ref)) and follow the static pattern or limit cycle that starts there, for the `kinds` asked for and,
-if given, only for the names in `from`. `choose` picks among those that are left. With [`LinkedParameters`](@ref) `p` a second
-parameter moves with `name`. Returns a [`BranchMap`](@ref).
+([`named_points`](@ref)) and follow the static pattern or limit cycle that starts there, for
+the `kinds` asked for and, if given, only for the names in `from`. `choose` picks among
+those that are left. With [`LinkedParameters`](@ref) `p` a second parameter moves with
+`name`. Returns a [`BranchMap`](@ref).
 """
-function continue_all(L::Level, p, name, range; kinds = (:turing, :hopf), from = String[], choose = identity, continuous_k = true,
-                      settings = ContinuationSettings(), max_steps_pattern = 400, n_harmonics = 16, set_on_line = true)
+function continue_all(
+    L::Level,
+    p,
+    name,
+    range;
+    kinds=(:turing, :hopf),
+    from=String[],
+    choose=identity,
+    continuous_k=true,
+    settings=ContinuationSettings(),
+    max_steps_pattern=400,
+    n_harmonics=16,
+    set_on_line=true,
+)
     m = L.model
     lo, hi = Float64.(minmax(range...))
-    continuous_k && (L = _few_wavenumbers(L, 64))
+    if continuous_k
+        L = _few_wavenumbers(L, 64)
+    end
     branches = steady_branches(L, p, name, (lo, hi); settings, continuous_k)
     points = named_points(branches)
-    listed() = isempty(points) ? "nothing was found" : "found: " * join((q.name for q in points), ", ")
+    listed() =
+        if isempty(points)
+            "nothing was found"
+        else
+            "found: " * join((q.name for q in points), ", ")
+        end
     for f in from
         i = findfirst(q -> q.name == f, points)
         isnothing(i) && error("There is no $f along $name from $lo to $hi ($(listed()))")
-        points[i].onset.type in kinds || error("$f cannot be followed here: " * get(NOT_FOLLOWED, points[i].onset.type, "a $(TYPE_NAMES[points[i].onset.type])"))
+        points[i].onset.type in kinds || error(
+            "$f cannot be followed here: " * get(
+                NOT_FOLLOWED,
+                points[i].onset.type,
+                "a $(TYPE_NAMES[points[i].onset.type])",
+            ),
+        )
     end
-    wanted = choose(filter(q -> q.onset.type in kinds && (isempty(from) || q.name in from), points))
+    wanted = choose(
+        filter(q -> q.onset.type in kinds && (isempty(from) || q.name in from), points)
+    )
     result = Dict{String,Followed}()
 
-    for (b, br) in enumerate(branches)          # patterns, all from one branch together: one can end where another starts
+    # patterns, all from one branch together: one can end where another starts
+    for (b, br) in enumerate(branches)
         ours = filter(q -> q.branch == b && q.onset.type == :turing, wanted)
         isempty(ours) && continue
         if isempty(m.inputs) || has_delays(m)
-            foreach(q -> result[q.name] = Followed(q, nothing, nothing, "patterns of this kind of model are not followed"), ours)
+            foreach(
+                q ->
+                    result[q.name] = Followed(
+                        q,
+                        nothing,
+                        nothing,
+                        "patterns of this kind of model are not followed",
+                    ),
+                ours,
+            )
             continue
         end
-        edges = [o.param for o in br.onsets if isempty(o.others)]       # the uniform state is stable on one side
-        for (q, f) in zip(ours, follow_patterns(m, p, name, [q.onset for q in ours], (lo, hi); edges, n_harmonics, max_steps = max_steps_pattern))
+        # the uniform state is stable on one side
+        edges = [o.param for o in br.onsets if isempty(o.others)]
+        for (q, f) in zip(
+            ours,
+            follow_patterns(
+                m,
+                p,
+                name,
+                [q.onset for q in ours],
+                (lo, hi);
+                edges,
+                n_harmonics,
+                max_steps=max_steps_pattern,
+            ),
+        )
             note = f.note
             if !isnothing(f.branch)
-                pattern_stability!(f.branch, L, field_dimension(m) == 2 ? without_delays(m, p) : p; n_points = 30)
+                pattern_stability!(
+                    f.branch,
+                    L,
+                    field_dimension(m) == 2 ? without_delays(m, p) : p;
+                    n_points=30,
+                )
                 _uniform_growth!(f.branch, branches)
             elseif !isnan(f.ends_at)
-                note = "the other end of the pattern from " * ours[findfirst(r -> r.onset.param == f.ends_at, ours)].name
+                note =
+                    "the other end of the pattern from " *
+                    ours[findfirst(r -> r.onset.param == f.ends_at, ours)].name
             end
             result[q.name] = Followed(q, f.branch, nothing, note)
         end
@@ -323,39 +525,64 @@ function continue_all(L::Level, p, name, range; kinds = (:turing, :hopf), from =
             follow_cycle(L, p, name, (lo, hi), q, branches[q.branch]; settings, folds), ""
         catch err
             err isa InterruptException && rethrow()
-            nothing, "the limit cycle could not be followed: " * first(sprint(showerror, err), 100)
+            nothing,
+            "the limit cycle could not be followed: " * first(sprint(showerror, err), 100)
         end
         result[q.name] = Followed(q, nothing, cycle, note)
     end
-    rest(q) = Followed(q, nothing, nothing, get(NOT_FOLLOWED, q.onset.type, "not followed in this run"))
+    rest(q) = Followed(
+        q, nothing, nothing, get(NOT_FOLLOWED, q.onset.type, "not followed in this run")
+    )
     followed = [get(() -> rest(q), result, q.name) for q in points]
     v0 = Float64(getproperty(p, Symbol(name)))
-    return BranchMap(m, String(name), (lo, hi), v0, branches, followed,
-                     p isa LinkedParameters ? getfield(p, :line) : nothing, set_on_line, Pair{String,WaveBranch}[], p)
+    return BranchMap(
+        m,
+        String(name),
+        (lo, hi),
+        v0,
+        branches,
+        followed,
+        p isa LinkedParameters ? getfield(p, :line) : nothing,
+        set_on_line,
+        Pair{String,WaveBranch}[],
+        p,
+    )
 end
 
-# Whether a uniform state is stable at each point of a pattern's branch, whichever steady branch it is on (the one that the pattern
-# starts from can end at a fold): the smallest growth of the steady branches there. The branch's edges become the values where that changes sign.
+# Whether a uniform state is stable at each point of a pattern's branch, whichever steady
+# branch it is on (the one that the pattern starts from can end at a fold): the smallest
+# growth of the steady branches there. The branch's edges become the values where that
+# changes sign.
 function _uniform_growth!(br::PatternBranch, branches)
-    lines = map(branches) do b          # (value, growth), with the exact onsets, where the growth is zero
+    # (value, growth), with the exact onsets, where the growth is zero
+    lines = map(branches) do b
         out = Tuple{Float64,Float64}[]
         for i in eachindex(b.values)
-            if i > 1 && b.growths[i-1] * b.growths[i] < 0
-                x, y = minmax(b.values[i-1], b.values[i])
-                between = [o.param for o in b.onsets if x <= o.param <= y && o.type != :fold]
-                isempty(between) || push!(out, (between[argmin(abs.(between .- b.values[i-1]))], 0.0))
+            if i > 1 && b.growths[i - 1] * b.growths[i] < 0
+                x, y = minmax(b.values[i - 1], b.values[i])
+                between = [
+                    o.param for o in b.onsets if x <= o.param <= y && o.type != :fold
+                ]
+                isempty(between) ||
+                    push!(out, (between[argmin(abs.(between .- b.values[i - 1]))], 0.0))
             end
             push!(out, (b.values[i], b.growths[i]))
         end
-        out
+        return out
     end
     function growth(x)
-        found = [y1 + (x2 == x1 ? 0.0 : (x - x1) / (x2 - x1)) * (y2 - y1) for l in lines for ((x1, y1), (x2, y2)) in zip(l[1:end-1], l[2:end]) if min(x1, x2) <= x <= max(x1, x2)]
+        found = [
+            y1 + (x2 == x1 ? 0.0 : (x - x1) / (x2 - x1)) * (y2 - y1) for l in lines for
+            ((x1, y1), (x2, y2)) in zip(l[1:(end - 1)], l[2:end]) if
+            min(x1, x2) <= x <= max(x1, x2)
+        ]
         return isempty(found) ? NaN : minimum(found)
     end
     for q in br.points
         g = growth(q.param)
-        isnan(g) || (q.uniform_growth = g)
+        if !isnan(g)
+            q.uniform_growth = g
+        end
     end
     ends = sort(unique(o.param for b in branches for o in b.onsets))
     values = [b.values for b in branches]
@@ -377,33 +604,81 @@ end
 function _describe_pattern(io, br::PatternBranch, m::Model, v0)
     r = variable_index(m, m.record[1])
     nm = br.name
-    @printf(io, "  Static pattern with wavenumber k = %.6g (wavelength %.4g). ", br.k, 2π / br.k)
-    println(io, br.subcritical ? "Subcritical: small patterns are unstable, so it appears with a jump." :
-                                 "Supercritical: it grows gradually from zero.")
+    @printf(
+        io, "  Static pattern with wavenumber k = %.6g (wavelength %.4g). ", br.k, 2π / br.k
+    )
+    println(
+        io,
+        if br.subcritical
+            "Subcritical: small patterns are unstable, so it appears with a jump."
+        else
+            "Supercritical: it grows gradually from zero."
+        end,
+    )
     for f in br.folds
         @printf(io, "  Fold (two patterns meet and vanish) at %s = %.10g\n", nm, f)
     end
     ranges = bistable_ranges(br)
-    isempty(ranges) && println(io, isempty(br.warning) ? "  No hysteresis: no stable static pattern where the uniform state is stable." :
-                                         "  No hysteresis found, but see the warning.")
+    isempty(ranges) && println(
+        io,
+        if isempty(br.warning)
+            "  No hysteresis: no stable static pattern where the uniform state is stable."
+        else
+            "  No hysteresis found, but see the warning."
+        end,
+    )
     for (lo, hi) in ranges
-        @printf(io, "  Hysteresis: the uniform state and the pattern are both stable for %s from %.8g to %.8g.\n", nm, lo, hi)
+        @printf(
+            io,
+            "  Hysteresis: the uniform state and the pattern are both stable for %s from %.8g to %.8g.\n",
+            nm,
+            lo,
+            hi
+        )
     end
     q = _stable_pattern_near(br, v0)
     if isnothing(q)
-        println(io, isempty(br.warning) ? "  No stable static pattern on this branch." : "  No stable static pattern found on this branch, but see the warning.")
+        println(
+            io,
+            if isempty(br.warning)
+                "  No stable static pattern on this branch."
+            else
+                "  No stable static pattern found on this branch, but see the warning."
+            end,
+        )
     else
-        @printf(io, "  Stable pattern nearest the set (%s = %.6g, set %.6g): %s from %.5g to %.5g; uniform state at the onset: %.5g.\n", nm, q.param,
-                v0, m.record[1], extrema(q.U[:, r])..., br.uniform[r])
-        bend = maximum(filter(!isnan, [x.bending for x in br.points if x.growth < 0]); init = 0.0)
-        bend > 0 && @printf(io, "  Stripes also bend slowly in places, by a factor e in %.2g time units or more; not counted as unstable.\n", 1 / bend)
+        @printf(
+            io,
+            "  Stable pattern nearest the set (%s = %.6g, set %.6g): %s from %.5g to %.5g; uniform state at the onset: %.5g.\n",
+            nm,
+            q.param,
+            v0,
+            m.record[1],
+            extrema(q.U[:, r])...,
+            br.uniform[r]
+        )
+        bend = maximum(
+            filter(!isnan, [x.bending for x in br.points if x.growth < 0]); init=0.0
+        )
+        bend > 0 && @printf(
+            io,
+            "  Stripes also bend slowly in places, by a factor e in %.2g time units or more; not counted as unstable.\n",
+            1 / bend
+        )
     end
-    println(io, "  Followed until: ", br.ended, br.ended == SHRANK ? @sprintf(" at %s = %.6g", nm, br.points[end].param) : "", ".")
+    return println(
+        io,
+        "  Followed until: ",
+        br.ended,
+        br.ended == SHRANK ? @sprintf(" at %s = %.6g", nm, br.points[end].param) : "",
+        ".",
+    )
 end
 
 # What may be missing from a branch of limit cycles because of where it stopped, or ""
 function _cycle_warning(c::CycleBranch, name, (lo, hi))
-    all(iszero, c.multiplier) && return ""             # found by simulation: only stable ones, as far as they go
+    # found by simulation: only stable ones, as far as they go
+    all(iszero, c.multiplier) && return ""
     !isempty(c.events) && c.events[end].type in (:snic, :homoclinic) && return ""
     c.shrank && return ""                              # to nothing, at another Hopf point
     at, near = c.values[end], 0.01 * (hi - lo)
@@ -415,21 +690,33 @@ function _cycle_warning(c::CycleBranch, name, (lo, hi))
     swing = c.high[:, 1] .- c.low[:, 1]
     swing[end] < 0.05 * maximum(swing) && return ""    # it shrank back to a steady state
     return "the limit cycle was followed only to $value, inside the range, so more of the branch may be missing. " *
-           (c.period[end] > 3 * c.period[1] ? "Its period grew to $(round(c.period[end], sigdigits = 3)), so it may end there, but it fits neither a SNIC nor a homoclinic orbit." : "Raise --max-steps-po.")
+           (
+        if c.period[end] > 3 * c.period[1]
+            "Its period grew to $(round(c.period[end], sigdigits = 3)), so it may end there, but it fits neither a SNIC nor a homoclinic orbit."
+        else
+            "Raise --max-steps-po."
+        end
+    )
 end
 
 """
     branch_warnings(found::BranchMap)
 
-What [`continue_all`](@ref) may have missed, one sentence or two each: branches that stopped before they turned round, at
-the edge of the range, at the step limit or because the solver stopped converging, and patterns that could not be started.
+What [`continue_all`](@ref) may have missed, one sentence or two each: branches that stopped
+before they turned round, at the edge of the range, at the step limit or because the solver
+stopped converging, and patterns that could not be started.
 """
 function branch_warnings(found::BranchMap)
     out = String[]
     for f in found.followed
         nm = f.point.name
-        isnothing(f.pattern) || isempty(f.pattern.warning) || push!(out, "$nm: " * f.pattern.warning)
-        isnothing(f.cycle) || (w = _cycle_warning(f.cycle, found.name, found.range); isempty(w) || push!(out, "$nm: " * w))
+        isnothing(f.pattern) ||
+            isempty(f.pattern.warning) ||
+            push!(out, "$nm: " * f.pattern.warning)
+        isnothing(f.cycle) || (
+            w=_cycle_warning(f.cycle, found.name, found.range);
+            isempty(w) || push!(out, "$nm: " * w)
+        )
         startswith(f.note, NOT_STARTED) && push!(out, "$nm: " * f.note)
     end
     for (nm, w) in found.waves
@@ -440,26 +727,97 @@ end
 
 function _describe_cycle(io, c::CycleBranch, m::Model, name)
     i = argmax(c.high[:, 1] .- c.low[:, 1])
-    @printf(io, "  Limit cycles for %s from %.6g to %.6g, period %.4g at the Hopf point and %.4g at the end of the branch.\n", name, extrema(c.values)..., c.period[1], c.period[end])
-    @printf(io, "  Largest swing of %s: from %.5g to %.5g, at %s = %.6g.\n", m.record[1], c.low[i, 1], c.high[i, 1], name, c.values[i])
+    @printf(
+        io,
+        "  Limit cycles for %s from %.6g to %.6g, period %.4g at the Hopf point and %.4g at the end of the branch.\n",
+        name,
+        extrema(c.values)...,
+        c.period[1],
+        c.period[end]
+    )
+    @printf(
+        io,
+        "  Largest swing of %s: from %.5g to %.5g, at %s = %.6g.\n",
+        m.record[1],
+        c.low[i, 1],
+        c.high[i, 1],
+        name,
+        c.values[i]
+    )
     s = is_stable(c)
-    println(io, all(s) ? "  Stable" : any(s) ? "  Stable on part of the branch" : "  Unstable", isempty(m.inputs) ? "." : ", for changes that are the same at every point in space; others are not tested.")
+    println(
+        io,
+        if all(s)
+            "  Stable"
+        elseif any(s)
+            "  Stable on part of the branch"
+        else
+            "  Unstable"
+        end,
+        if isempty(m.inputs)
+            "."
+        else
+            ", for changes that are the same at every point in space; others are not tested."
+        end,
+    )
     for e in c.events
-        why = e.type == :snic ? ": the cycles end on the saddle-node of the steady state there, and their period grows like 1/√distance." :
-              e.type == :homoclinic ? ": the cycles end on a saddle, and their period grows like −log(distance)." : ""
-        @printf(io, "  %s at %s = %.6g%s\n", uppercasefirst(PO_LABELS[e.type]), name, e.value, why)
+        why = if e.type == :snic
+            ": the cycles end on the saddle-node of the steady state there, and their period grows like 1/√distance."
+        elseif e.type == :homoclinic
+            ": the cycles end on a saddle, and their period grows like −log(distance)."
+        else
+            ""
+        end
+        @printf(
+            io,
+            "  %s at %s = %.6g%s\n",
+            uppercasefirst(PO_LABELS[e.type]),
+            name,
+            e.value,
+            why
+        )
     end
 end
 
 function describe_branches(io, found::BranchMap)
     m = found.model
-    where_ = isempty(m.inputs) ? "" : field_dimension(m) == 2 ? " on a sheet (2D)" : " on a line (1D)"
-    @printf(io, "Found along %s from %.6g to %.6g%s, on %d branch%s of steady states:\n", found.name, found.range..., where_, length(found.branches), length(found.branches) == 1 ? "" : "es")
+    where_ = if isempty(m.inputs)
+        ""
+    elseif field_dimension(m) == 2
+        " on a sheet (2D)"
+    else
+        " on a line (1D)"
+    end
+    @printf(
+        io,
+        "Found along %s from %.6g to %.6g%s, on %d branch%s of steady states:\n",
+        found.name,
+        found.range...,
+        where_,
+        length(found.branches),
+        length(found.branches) == 1 ? "" : "es"
+    )
     l = found.line
     if !isnothing(l)
         lo, hi = found.range
-        println(io, "Along a line: ", l.names[2], " moves with ", l.names[1], @sprintf(", from %.6g to %.6g.", second_value(l, lo), second_value(l, hi)),
-                found.set_on_line ? "" : @sprintf(" The set is not on it; the nearest point is %s = %.6g, %s.", found.name, found.set, _second_text(l, found.set)))
+        println(
+            io,
+            "Along a line: ",
+            l.names[2],
+            " moves with ",
+            l.names[1],
+            @sprintf(", from %.6g to %.6g.", second_value(l, lo), second_value(l, hi)),
+            if found.set_on_line
+                ""
+            else
+                @sprintf(
+                    " The set is not on it; the nearest point is %s = %.6g, %s.",
+                    found.name,
+                    found.set,
+                    _second_text(l, found.set)
+                )
+            end,
+        )
     end
     isempty(found.followed) && println(io, "  no bifurcation")
     for f in found.followed
@@ -468,11 +826,25 @@ function describe_branches(io, found::BranchMap)
         isnothing(l) || print(io, " ", _second_text(l, o.param))
         o.k > 0 && @printf(io, " k = %.4g", o.k)
         o.ω > 0 && @printf(io, " ω = %.4g", o.ω)
-        println(io, isnothing(f.pattern) && isnothing(f.cycle) && !any(w -> w.first == f.point.name, found.waves) ? "  ($(f.note))" : "")
+        println(
+            io,
+            if isnothing(f.pattern) &&
+                isnothing(f.cycle) &&
+                !any(w -> w.first == f.point.name, found.waves)
+                "  ($(f.note))"
+            else
+                ""
+            end,
+        )
     end
-    if !isempty(m.inputs) && isempty(found.waves) && !any(f -> f.point.onset.type == :turing, found.followed)
-        println(io, "  No Turing point here, so no pattern was followed. A stable pattern can still exist beside a stable uniform state;",
-                "\n  forca continue two-par shows where (region Bistability).")
+    if !isempty(m.inputs) &&
+        isempty(found.waves) &&
+        !any(f -> f.point.onset.type == :turing, found.followed)
+        println(
+            io,
+            "  No Turing point here, so no pattern was followed. A stable pattern can still exist beside a stable uniform state;",
+            "\n  forca continue two-par shows where (region Bistability).",
+        )
     end
     for f in found.followed
         isnothing(f.pattern) && isnothing(f.cycle) && continue
@@ -484,44 +856,86 @@ function describe_branches(io, found::BranchMap)
         println(io, "\nFrom ", nm == "set" ? "the wave at the set" : nm, ":")
         _describe_wave(io, w, m, found.set, found.range)
     end
-    _print_warnings(io, branch_warnings(found))
+    return _print_warnings(io, branch_warnings(found))
 end
 
 "The lines `Warning: …` that end a summary; the browser app shows them above the diagram."
 function _print_warnings(io, warnings)
     isempty(warnings) || println(io)
-    foreach(w -> println(io, "Warning: ", w), warnings)
+    return foreach(w -> println(io, "Warning: ", w), warnings)
 end
 
 function save_branches(found::BranchMap, dir)
     m, name, rec = found.model, found.name, found.model.record
     idx = [variable_index(m, r) for r in rec]
     open(joinpath(dir, "points.csv"), "w") do io
-        println(io, "point,type,branch,$name,k,omega,unstable_side,followed,", join(variable_names(m), ","), isnothing(found.line) ? "" : ",$(found.line.names[2])")
+        println(
+            io,
+            "point,type,branch,$name,k,omega,unstable_side,followed,",
+            join(variable_names(m), ","),
+            isnothing(found.line) ? "" : ",$(found.line.names[2])",
+        )
         for f in found.followed
             o = f.point.onset
-            @printf(io, "%s,%s,%d,%.12g,%.8g,%.8g,%s,%s,", f.point.name, o.type, f.point.branch, o.param, o.k, o.ω, o.unstable_above ? "above" : "below",
-                    !isnothing(f.pattern) ? "pattern" : !isnothing(f.cycle) ? "cycle" :
-                    any(w -> w.first == f.point.name, found.waves) ? "wave" : "no")
-            println(io, join((@sprintf("%.12g", x) for x in o.state), ","), isnothing(found.line) ? "" : @sprintf(",%.12g", second_value(found.line, o.param)))
+            @printf(
+                io,
+                "%s,%s,%d,%.12g,%.8g,%.8g,%s,%s,",
+                f.point.name,
+                o.type,
+                f.point.branch,
+                o.param,
+                o.k,
+                o.ω,
+                o.unstable_above ? "above" : "below",
+                if !isnothing(f.pattern)
+                    "pattern"
+                elseif !isnothing(f.cycle)
+                    "cycle"
+                elseif any(w -> w.first == f.point.name, found.waves)
+                    "wave"
+                else
+                    "no"
+                end
+            )
+            println(
+                io,
+                join((@sprintf("%.12g", x) for x in o.state), ","),
+                if isnothing(found.line)
+                    ""
+                else
+                    @sprintf(",%.12g", second_value(found.line, o.param))
+                end,
+            )
         end
     end
     if !isnothing(found.line)
         open(joinpath(dir, "line.csv"), "w") do io
             println(io, join(found.line.names, ","))
-            foreach(q -> println(io, join(q, ",")), (found.line.from, found.line.to))
+            return foreach(q -> println(io, join(q, ",")), (found.line.from, found.line.to))
         end
     end
     open(joinpath(dir, "steady.csv"), "w") do io
         println(io, "branch,$name,", join(rec, ","), ",growth")
-        for (b, br) in enumerate(found.branches), (v, u, g) in zip(br.values, br.states, br.growths)
+        for (b, br) in enumerate(found.branches),
+            (v, u, g) in zip(br.values, br.states, br.growths)
+
             println(io, b, ",", v, ",", join((u[i] for i in idx), ","), ",", g)
         end
     end
-    open(joinpath(dir, "limit_cycle_points.csv"), "w") do io        # folds of cycles, SNICs, ...
+    # folds of cycles, SNICs, ...
+    open(joinpath(dir, "limit_cycle_points.csv"), "w") do io
         println(io, "from,type,$name,", join(("$(r)_min,$(r)_max" for r in rec), ","))
         for f in found.followed, e in (isnothing(f.cycle) ? CycleEvent[] : f.cycle.events)
-            println(io, f.point.name, ",", e.type, ",", e.value, ",", join((x for (l, h) in zip(e.low, e.high) for x in (l, h)), ","))
+            println(
+                io,
+                f.point.name,
+                ",",
+                e.type,
+                ",",
+                e.value,
+                ",",
+                join((x for (l, h) in zip(e.low, e.high) for x in (l, h)), ","),
+            )
         end
     end
     for f in found.followed
@@ -529,46 +943,85 @@ function save_branches(found::BranchMap, dir)
             _save_pattern(m, f.pattern, found.set, dir, f.point.name)
         elseif !isnothing(f.cycle)
             open(joinpath(dir, "cycle_$(f.point.name).csv"), "w") do io
-                println(io, "$name,", join(("$(r)_min,$(r)_max" for r in rec), ","), ",period,largest_multiplier,stable")
+                println(
+                    io,
+                    "$name,",
+                    join(("$(r)_min,$(r)_max" for r in rec), ","),
+                    ",period,largest_multiplier,stable",
+                )
                 c = f.cycle
                 for i in eachindex(c.values)
-                    println(io, c.values[i], ",", join((x[i, j] for j in eachindex(rec) for x in (c.low, c.high)), ","), ",", c.period[i], ",", c.multiplier[i], ",", is_stable(c)[i])
+                    println(
+                        io,
+                        c.values[i],
+                        ",",
+                        join(
+                            (x[i, j] for j in eachindex(rec) for x in (c.low, c.high)), ","
+                        ),
+                        ",",
+                        c.period[i],
+                        ",",
+                        c.multiplier[i],
+                        ",",
+                        is_stable(c)[i],
+                    )
                 end
             end
         end
     end
 end
 
-# The half-wave of a pattern and its mirror image: x and the variables (point × variable) over one wavelength
+# The half-wave of a pattern and its mirror image: x and the variables (point × variable)
+# over one wavelength
 function _whole_wavelength(br::PatternBranch, q::PatternPoint)
     g = HalfWave(br.k, size(q.U, 1) - 1)
     return [g.x; 2π / br.k .- g.x[g.H:-1:1]], [q.U; q.U[g.H:-1:1, :]]
 end
 
-"Whether each pattern of a branch is stable. The growth rate is known at some of the points; the others take the nearest."
+"""
+Whether each pattern of a branch is stable. The growth rate is known at some of the points;
+the others take the nearest.
+"""
 function pattern_is_stable(br::PatternBranch)
     known = findall(q -> !isnan(q.growth), br.points)
     isempty(known) && return fill(false, length(br.points))
-    return [br.points[known[argmin(abs.(known .- i))]].growth < 0 || q.param in br.folds for (i, q) in enumerate(br.points)]
+    return [
+        br.points[known[argmin(abs.(known .- i))]].growth < 0 || q.param in br.folds for
+        (i, q) in enumerate(br.points)
+    ]
 end
 
 # The branch, and one whole wavelength of the stable pattern nearest the set
 function _save_pattern(m::Model, br::PatternBranch, v0, dir, point)
     r = variable_index(m, m.record[1])
     open(joinpath(dir, "pattern_$point.csv"), "w") do io
-        println(io, "$(br.name),$(m.record[1])_min,$(m.record[1])_max,amplitude,pattern_growth,bending_growth,uniform_growth,fold")
+        println(
+            io,
+            "$(br.name),$(m.record[1])_min,$(m.record[1])_max,amplitude,pattern_growth,bending_growth,uniform_growth,fold",
+        )
         for q in br.points
-            @printf(io, "%.12g,%.8g,%.8g,%.8g,%.6g,%.6g,%.6g,%s\n", q.param, extrema(q.U[:, r])..., _amplitude(q.U, r),
-                    q.growth, q.bending, q.uniform_growth, q.param in br.folds)
+            @printf(
+                io,
+                "%.12g,%.8g,%.8g,%.8g,%.6g,%.6g,%.6g,%s\n",
+                q.param,
+                extrema(q.U[:, r])...,
+                _amplitude(q.U, r),
+                q.growth,
+                q.bending,
+                q.uniform_growth,
+                q.param in br.folds
+            )
         end
     end
     near = _stable_pattern_near(br, v0)
-    isnothing(near) && return
+    isnothing(near) && return nothing
     xs, U = _whole_wavelength(br, near)
     open(joinpath(dir, "profile_$point.csv"), "w") do io
         println(io, "x,", join(variable_names(m), ","))
         for (x, row) in zip(xs, eachrow(U))
-            println(io, @sprintf("%.8g", x), ",", join((@sprintf("%.10g", w) for w in row), ","))
+            println(
+                io, @sprintf("%.8g", x), ",", join((@sprintf("%.10g", w) for w in row), ",")
+            )
         end
     end
 end
@@ -576,18 +1029,47 @@ end
 # --------------------------------------------------------------------------
 # forca continue pattern | cycle | all | wave
 
-# The stable patterns nearest the set and in the middle of every bistable range, against perturbations that
-# fit n of their wavelengths
+# The stable patterns nearest the set and in the middle of every bistable range, against
+# perturbations that fit n of their wavelengths
 function _test_wavelengths(m::Model, p, br::PatternBranch, v0, n)
     sheet = field_dimension(m) == 2
-    sheet && (p = without_delays(m, p))
+    if sheet
+        p = without_delays(m, p)
+    end
     lines = String[]
-    for q in unique(filter(!isnothing, [_stable_pattern_near(br, v) for v in vcat(v0, [(lo + hi) / 2 for (lo, hi) in bistable_ranges(br)])]))
+    for q in unique(
+        filter(
+            !isnothing,
+            [
+                _stable_pattern_near(br, v) for
+                v in vcat(v0, [(lo + hi) / 2 for (lo, hi) in bistable_ranges(br)])
+            ],
+        ),
+    )
         pq = set_param(p, br.name, q.param)
-        growth, bends = sheet ? (g = _stripe_growth(m, pq, br.k, q.U; n_wavelengths = n); (g.breaking, g.bending > 0)) :
-                                (maximum(pattern_growths(m, pq, br.k, q.U; n_wavelengths = n)), false)
-        push!(lines, @sprintf("  At %s = %.6g on a %s of %d wavelengths: %s (largest growth %.3g).", br.name, q.param, sheet ? "sheet" : "ring", n,
-                              growth < 0 ? "stable" * (bends ? " apart from slow bending" : "") : sheet ? "unstable" : "unstable, the number of stripes would change", growth))
+        growth, bends = if sheet
+            (g=_stripe_growth(m, pq, br.k, q.U; n_wavelengths=n); (g.breaking, g.bending > 0))
+        else
+            (maximum(pattern_growths(m, pq, br.k, q.U; n_wavelengths=n)), false)
+        end
+        push!(
+            lines,
+            @sprintf(
+                "  At %s = %.6g on a %s of %d wavelengths: %s (largest growth %.3g).",
+                br.name,
+                q.param,
+                sheet ? "sheet" : "ring",
+                n,
+                if growth < 0
+                    "stable" * (bends ? " apart from slow bending" : "")
+                elseif sheet
+                    "unstable"
+                else
+                    "unstable, the number of stripes would change"
+                end,
+                growth
+            ),
+        )
     end
     return lines
 end
@@ -595,70 +1077,145 @@ end
 """
     run_continue(cfg, what)
 
-`make continue MODE=all | pattern | cycle | wave` (`what` is `:all`, `:pattern`, `:cycle` or `:wave`): find and name every bifurcation
-along one parameter, and follow the static patterns and limit cycles that start there ([`continue_all`](@ref)).
-From the `[continuation]` section: `set` is "label:number" or "bank:name" as in [`run_onset`](@ref) (default: the
-file's own `[parameters]`), `vary` the parameter (default `param1`) and `range` its range (default `range1` for `param1`,
-else as in `run_onset`). `from` gives the names to continue from, such as `T1` or `H1,H2`.
-With `line = [a1, b1, a2, b2]` and `vary = "a,b"` two parameters move together along the straight line between
-those points ([`ParameterLine`](@ref)); everything is then a function of `a`, and line.csv has the two ends.
+`make continue MODE=all | pattern | cycle | wave` (`what` is `:all`, `:pattern`, `:cycle` or
+`:wave`): find and name every bifurcation along one parameter, and follow the static
+patterns and limit cycles that start there ([`continue_all`](@ref)). From the
+`[continuation]` section: `set` is "label:number" or "bank:name" as in [`run_onset`](@ref)
+(default: the file's own `[parameters]`), `vary` the parameter (default `param1`) and
+`range` its range (default `range1` for `param1`, else as in `run_onset`). `from` gives the
+names to continue from, such as `T1` or `H1,H2`. With `line = [a1, b1, a2, b2]` and `vary =
+"a,b"` two parameters move together along the straight line between those points
+([`ParameterLine`](@ref)); everything is then a function of `a`, and line.csv has the two
+ends.
 
-`pattern` follows one static pattern, from the Turing onset nearest the set unless `from` says otherwise, and tests it on
-a ring or sheet of `n_wavelengths` (6) wavelengths; `k` gives it another wavenumber than the critical one.
-`cycle` follows the limit cycle of every bulk Hopf point. `wave` follows one travelling wave on a ring, from the Turing–Hopf onset nearest the set
-unless `from` says otherwise, or, where there is none in the range or with `from = "set"`, from a wave simulated at the set
-([`follow_waves!`](@ref)); `k` and `n_wavelengths` are as for `pattern`. In a PDE model `k` is 2π divided by the length of the domain unless given.
+`pattern` follows one static pattern, from the Turing onset nearest the set unless `from`
+says otherwise, and tests it on a ring or sheet of `n_wavelengths` (6) wavelengths; `k`
+gives it another wavenumber than the critical one. `cycle` follows the limit cycle of every
+bulk Hopf point. `wave` follows one travelling wave on a ring, from the Turing–Hopf onset
+nearest the set unless `from` says otherwise, or, where there is none in the range or with
+`from = "set"`, from a wave simulated at the set ([`follow_waves!`](@ref)); `k` and
+`n_wavelengths` are as for `pattern`. In a PDE model `k` is 2π divided by the length of the
+domain unless given.
 
-Saves summary.txt, results.json (everything in one file, [`save_results`](@ref)), points.csv, steady.csv, a pattern_<name>.csv, profile_<name>.csv, cycle_<name>.csv or wave_<name>.csv for everything
-followed, and diagram.png and .pdf in results/<name>/continue-<what>/. Returns the [`BranchMap`](@ref). Except for `wave`, a PDE
+Saves summary.txt, results.json (everything in one file, [`save_results`](@ref)),
+points.csv, steady.csv, a pattern_<name>.csv, profile_<name>.csv, cycle_<name>.csv or
+wave_<name>.csv for everything followed, and diagram.png and .pdf in
+results/<name>/continue-<what>/. Returns the [`BranchMap`](@ref). Except for `wave`, a PDE
 model goes to [`run_space_continuation`](@ref), which follows its patterns.
 """
 function run_continue(cfg, what::Symbol)
     if !isnothing(cfg["_model"].space) && what != :wave
-        haskey(_section(cfg, "continuation"), "line") && error("--line does not work with PDE models yet")
+        haskey(_section(cfg, "continuation"), "line") &&
+            error("--line does not work with PDE models yet")
         return run_space_continuation(cfg)
     end
     e = _section(cfg, "continuation")
     m, p, L, u = load_set(cfg, "continuation")
-    isnothing(m.space) || haskey(e, "k") || (e = merge(e, Dict("k" => 2π / domain_length(m, p))))      # one wave on the domain
+    isnothing(m.space) ||
+        haskey(e, "k") ||
+        (e = merge(e, Dict("k" => 2π / domain_length(m, p))))      # one wave on the domain
     line, on_line = continuation_line(cfg), true
     if isnothing(line)
         name, range = continuation_parameter(cfg, p)
     else
         haskey(e, "range") && error("The line gives the range: leave out --range")
         name, range = String(line.names[1]), minmax(line.from[1], line.to[1])
-        at, on_line = _nearest_on_line(line, map(nm -> Float64(getproperty(p, nm)), line.names))
+        at, on_line = _nearest_on_line(
+            line, map(nm -> Float64(getproperty(p, nm)), line.names)
+        )
         p = set_param(LinkedParameters(p, line), name, at)
-        println("Along the line from ", join((@sprintf("%s = %.6g", nm, x) for (nm, x) in zip(line.names, line.from)), ", "),
-                " to ", join((@sprintf("%s = %.6g", nm, x) for (nm, x) in zip(line.names, line.to)), ", "), on_line ? "" : " (the set is not on it)")
+        println(
+            "Along the line from ",
+            join(
+                (@sprintf("%s = %.6g", nm, x) for (nm, x) in zip(line.names, line.from)),
+                ", ",
+            ),
+            " to ",
+            join(
+                (@sprintf("%s = %.6g", nm, x) for (nm, x) in zip(line.names, line.to)), ", "
+            ),
+            on_line ? "" : " (the set is not on it)",
+        )
     end
-    isnothing(name) && error("Which parameter? Give --vary NAME (continuation.vary), or param1 in [continuation]")
-    what == :pattern && isempty(m.inputs) && error("make continue MODE=pattern needs a neural field model (field.inputs)")
+    isnothing(name) && error(
+        "Which parameter? Give --vary NAME (continuation.vary), or param1 in [continuation]",
+    )
+    what == :pattern &&
+        isempty(m.inputs) &&
+        error("make continue MODE=pattern needs a neural field model (field.inputs)")
     what == :wave && _check_wave_model(m)
     from = _names(get(e, "from", String[]))
     v0 = Float64(getproperty(p, Symbol(name)))
     continuous_k = Float64(get(_section(cfg, "field"), "domain_length", 0.0)) <= 0
-    if what in (:pattern, :wave) && haskey(e, "k")      # the onset of this wavenumber instead
+    # the onset of this wavenumber instead
+    if what in (:pattern, :wave) && haskey(e, "k")
         Float64(e["k"]) > 0 || error("continuation.k must be positive")
-        L, continuous_k = field_level(m, FieldSettings([Float64(e["k"])]); settings = L.settings), false
+        L, continuous_k = field_level(
+            m, FieldSettings([Float64(e["k"])]); settings=L.settings
+        ),
+        false
     end
-    nearest(points) = isempty(points) ? points : [argmin(q -> (_state_distance(q.onset.state, u) > 1, abs(q.onset.param - v0)), points)]
-    field_dimension(m) == 2 && any(inp -> isfinite(input_speed(inp, p)), m.inputs) && what != :cycle &&
-        println("On a sheet, patterns are followed without conduction delays: these do not change static patterns.")
+    nearest(points) =
+        if isempty(points)
+            points
+        else
+            [
+                argmin(
+                    q -> (_state_distance(q.onset.state, u) > 1, abs(q.onset.param - v0)),
+                    points,
+                ),
+            ]
+        end
+    field_dimension(m) == 2 &&
+        any(inp -> isfinite(input_speed(inp, p)), m.inputs) &&
+        what != :cycle &&
+        println(
+            "On a sheet, patterns are followed without conduction delays: these do not change static patterns.",
+        )
     if what == :wave
-        found = continue_all(L, p, name, range; kinds = (), continuous_k, settings = continuation_settings(cfg), set_on_line = on_line)
+        found = continue_all(
+            L,
+            p,
+            name,
+            range;
+            kinds=(),
+            continuous_k,
+            settings=continuation_settings(cfg),
+            set_on_line=on_line,
+        )
         tests = follow_waves!(found, L, p, u, e; from)
         return _save_continue(cfg, found, what, tests, p)
     end
-    found = continue_all(L, p, name, range; kinds = what == :pattern ? (:turing,) : what == :cycle ? (:hopf,) : (:turing, :hopf), from,
-                       choose = what == :pattern && isempty(from) ? nearest : identity, continuous_k, settings = continuation_settings(cfg),
-                       max_steps_pattern = Int(get(e, "max_steps_pattern", 400)), n_harmonics = Int(get(e, "n_harmonics", 16)), set_on_line = on_line)
+    found = continue_all(
+        L,
+        p,
+        name,
+        range;
+        kinds=if what == :pattern
+            (:turing,)
+        elseif what == :cycle
+            (:hopf,)
+        else
+            (:turing, :hopf)
+        end,
+        from,
+        choose=what == :pattern && isempty(from) ? nearest : identity,
+        continuous_k,
+        settings=continuation_settings(cfg),
+        max_steps_pattern=Int(get(e, "max_steps_pattern", 400)),
+        n_harmonics=Int(get(e, "n_harmonics", 16)),
+        set_on_line=on_line,
+    )
     tests = String[]
     if what == :pattern
-        any(f -> f.point.onset.type == :turing, found.followed) ||
-            error("No static Turing onset when moving $name over $range (found: $(join((f.point.name for f in found.followed), ", ")))")
+        any(f -> f.point.onset.type == :turing, found.followed) || error(
+            "No static Turing onset when moving $name over $range (found: $(join((f.point.name for f in found.followed), ", ")))",
+        )
         for f in found.followed
-            isnothing(f.pattern) || append!(tests, _test_wavelengths(m, p, f.pattern, v0, Int(get(e, "n_wavelengths", 6))))
+            isnothing(f.pattern) || append!(
+                tests,
+                _test_wavelengths(m, p, f.pattern, v0, Int(get(e, "n_wavelengths", 6))),
+            )
         end
     end
     return _save_continue(cfg, found, what, tests, p)
@@ -672,7 +1229,9 @@ function _save_continue(cfg, found::BranchMap, what, tests, p)
     open(describe, joinpath(dir, "summary.txt"), "w")
     save_branches(found, dir)
     foreach(w -> _save_wave(found.model, p, w.second, found.set, dir, w.first), found.waves)
-    foreach(ext -> save_plot(:branches, found, joinpath(dir, "diagram.$ext")), ("png", "pdf"))
+    foreach(
+        ext -> save_plot(:branches, found, joinpath(dir, "diagram.$ext")), ("png", "pdf")
+    )
     _save_results_file(found, dir)
     return found
 end

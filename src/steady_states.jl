@@ -20,8 +20,12 @@ end
 
 function steady_state_settings(cfg)
     s = _section(cfg, "steady_states")
-    return SteadyStateSettings(; n_starts = Int(get(s, "n_starts", 200)), max_iter = Int(get(s, "max_iter", 60)),
-                               tol = Float64(get(s, "tol", 1e-10)), seed = Int(get(s, "seed", 1)))
+    return SteadyStateSettings(;
+        n_starts=Int(get(s, "n_starts", 200)),
+        max_iter=Int(get(s, "max_iter", 60)),
+        tol=Float64(get(s, "tol", 1e-10)),
+        seed=Int(get(s, "seed", 1)),
+    )
 end
 
 """
@@ -30,7 +34,7 @@ end
 `n` points in [0, 1]^d, one in each of n equal slices of every axis
 (spreads samples much more evenly than plain random sampling).
 """
-function latin_hypercube(n, d; rng = Random.default_rng())
+function latin_hypercube(n, d; rng=Random.default_rng())
     X = zeros(n, d)
     for j in 1:d
         X[:, j] .= (randperm(rng, n) .- 1 .+ rand(rng, n)) ./ n
@@ -44,7 +48,11 @@ function _starting_points(m::Model, n, seed)
     X = similar(U)
     for (j, v) in enumerate(m.variables)
         lo, hi = v.range
-        X[:, j] .= v.log_scale ? exp.(log(lo) .+ U[:, j] .* (log(hi) - log(lo))) : lo .+ U[:, j] .* (hi - lo)
+        X[:, j] .= if v.log_scale
+            exp.(log(lo) .+ U[:, j] .* (log(hi) - log(lo)))
+        else
+            lo .+ U[:, j] .* (hi - lo)
+        end
     end
     return X
 end
@@ -55,7 +63,7 @@ end
 Damped Newton iteration for f(u) = 0 from `u0`, with the exact Jacobian and
 a backtracking line search on |f|. Returns `(u, converged)`.
 """
-function newton(m::Model, p, u0; max_iter = 60, tol = 1e-10)
+function newton(m::Model, p, u0; max_iter=60, tol=1e-10)
     u = float.(copy(u0))
     f = rhs(u, m, p)
     nf = norm(f)
@@ -85,9 +93,12 @@ function newton(m::Model, p, u0; max_iter = 60, tol = 1e-10)
     return u, nf <= tol * (1 + norm(u, Inf))
 end
 
-_is_admissible(m::Model, u) = all(isfinite, u) && all(!v.positive || u[i] > 0 for (i, v) in enumerate(m.variables))
+function _is_admissible(m::Model, u)
+    return all(isfinite, u) &&
+           all(!v.positive || u[i] > 0 for (i, v) in enumerate(m.variables))
+end
 
-_same_state(u, w; rtol = 1e-6) = maximum(abs, u .- w) <= rtol * (1 + maximum(abs, u))
+_same_state(u, w; rtol=1e-6) = maximum(abs, u .- w) <= rtol * (1 + maximum(abs, u))
 
 """
     find_steady_states(m, p; settings = SteadyStateSettings(), hints = [])
@@ -99,13 +110,15 @@ parameter value). States with a non-positive value of a `positive` variable
 are discarded. Returns a vector of state vectors sorted by the first
 recorded variable.
 """
-function find_steady_states(m::Model, p; settings = SteadyStateSettings(), hints = Vector{Float64}[])
+function find_steady_states(
+    m::Model, p; settings=SteadyStateSettings(), hints=Vector{Float64}[]
+)
     starts = _starting_points(m, settings.n_starts, settings.seed)
     states = Vector{Vector{Float64}}()
     function try_start(u0)
-        u, ok = newton(m, p, u0; max_iter = settings.max_iter, tol = settings.tol)
-        (ok && _is_admissible(m, u)) || return
-        any(w -> _same_state(u, w), states) || push!(states, u)
+        u, ok = newton(m, p, u0; max_iter=settings.max_iter, tol=settings.tol)
+        (ok && _is_admissible(m, u)) || return nothing
+        return any(w -> _same_state(u, w), states) || push!(states, u)
     end
     for h in hints
         try_start(h)
@@ -114,7 +127,7 @@ function find_steady_states(m::Model, p; settings = SteadyStateSettings(), hints
         try_start(view(starts, i, :))
     end
     r = variable_index(m, m.record[1])
-    sort!(states, by = u -> u[r])
+    sort!(states; by=u -> u[r])
     return states
 end
 
@@ -138,7 +151,7 @@ Eigenvalue with the largest real part of the matrix `M` and its
 eigenvector, scaled so that its largest entry among the indices `normalize`
 is exactly 1. Returns `(λ, v)`.
 """
-function leading_mode(M; normalize = 1:size(M, 1))
+function leading_mode(M; normalize=1:size(M, 1))
     F = eigen(M)
     i = argmax(real.(F.values))
     v = F.vectors[:, i]

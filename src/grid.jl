@@ -65,7 +65,8 @@ function automatic_sheet_points(fs::FieldSettings, growth, k, L)
     # as many points as resolve 8 times the target wavenumber
     pattern = SHEET_POINTS_PER_WAVELENGTH * max(k * L / 2π, 1)
     wanted = max(pattern, unstable_points(fs, growth, L))
-    wanted > SHEET_POINTS[2] && @warn "The sheet would need about $(ceil(Int, wanted)) points per side; using $(SHEET_POINTS[2]). Reduce n_wavelengths, or set n_x"
+    wanted > SHEET_POINTS[2] &&
+        @warn "The sheet would need about $(ceil(Int, wanted)) points per side; using $(SHEET_POINTS[2]). Reduce n_wavelengths, or set n_x"
     return next_even(clamp(wanted, SHEET_POINTS...))
 end
 
@@ -78,12 +79,28 @@ kernel scale. `shape` is `"ring"`, `"line"` or `"sheet"`.
 """
 function describe_grid(shape, m::Model, p, sc, L, N, k)
     σ = minimum(_scales(m, p))
-    points = shape == "sheet" ? @sprintf("%d × %d points on a sheet of side %.4g", N, N, L) : @sprintf("%d points on a %s of length %.4g", N, shape, L)
+    points = if shape == "sheet"
+        @sprintf("%d × %d points on a sheet of side %.4g", N, N, L)
+    else
+        @sprintf("%d points on a %s of length %.4g", N, shape, L)
+    end
     chosen = get(sc, "n_x", "auto") isa Number ? "set by n_x" : "chosen automatically"
     per_wavelength = k > 0 ? @sprintf("%.3g points per wavelength, ", 2π / k * N / L) : ""
-    return @sprintf("Grid: %s, spacing %.3g (%s)\n      %s%.2g per shortest kernel scale (%.3g)", points, L / N, chosen, per_wavelength, σ * N / L, σ)
+    return @sprintf(
+        "Grid: %s, spacing %.3g (%s)\n      %s%.2g per shortest kernel scale (%.3g)",
+        points,
+        L / N,
+        chosen,
+        per_wavelength,
+        σ * N / L,
+        σ
+    )
 end
 
 # What is said when much of a pattern is close to the grid scale
-warn_unresolved(share) = share > 0.02 &&
-    @warn @sprintf("%.0f%% of the pattern is close to the grid scale: raise simulate_field.n_x. If it stays there, neighbouring points differ at any spacing: compare averages between grids, not the picture", 100share)
+function warn_unresolved(share)
+    return share > 0.02 && @warn @sprintf(
+        "%.0f%% of the pattern is close to the grid scale: raise simulate_field.n_x. If it stays there, neighbouring points differ at any spacing: compare averages between grids, not the picture",
+        100share
+    )
+end

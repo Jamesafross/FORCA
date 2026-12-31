@@ -36,22 +36,34 @@ function field_settings(cfg::AbstractDict)
     f = _section(cfg, "field")
     m, p = cfg["_model"], model_params(cfg)
     kw = Dict{Symbol,Any}()
-    haskey(f, "k_max") && (kw[:k_max] = Float64(f["k_max"]))
-    haskey(f, "n_k") && (kw[:n_k] = Int(f["n_k"]))
-    haskey(f, "domain_length") && (kw[:domain_length] = Float64(f["domain_length"]))
+    if haskey(f, "k_max")
+        kw[:k_max] = Float64(f["k_max"])
+    end
+    if haskey(f, "n_k")
+        kw[:n_k] = Int(f["n_k"])
+    end
+    if haskey(f, "domain_length")
+        kw[:domain_length] = Float64(f["domain_length"])
+    end
     # a PDE model: the modes its domain supports
     if !isnothing(m.space) && !haskey(kw, :domain_length)
-        ks = grid_modes(space_grid(cfg, p), domain_length(m, p); k_max = get(kw, :k_max, Inf))
+        ks = grid_modes(space_grid(cfg, p), domain_length(m, p); k_max=get(kw, :k_max, Inf))
         return FieldSettings(ks)
     end
     return field_settings(m, p; kw...)
 end
 
-function field_settings(m::Model, p; k_max = nothing, n_k = 200, domain_length = 0.0)
-    isempty(m.inputs) && isempty(m.diffusion) && error("Model \"$(m.name)\" has no field section (inputs or diffusion)")
+function field_settings(m::Model, p; k_max=nothing, n_k=200, domain_length=0.0)
+    isempty(m.inputs) &&
+        isempty(m.diffusion) &&
+        error("Model \"$(m.name)\" has no field section (inputs or diffusion)")
     kmax = something(k_max, 5.0 / minimum(_scales(m, p)))
     L = domain_length
-    ks = L > 0 ? [2π * j / L for j in 0:floor(Int, kmax * L / 2π)] : collect(range(0.0, kmax, length = n_k))
+    ks = if L > 0
+        [2π * j / L for j in 0:floor(Int, kmax * L / 2π)]
+    else
+        collect(range(0.0, kmax; length=n_k))
+    end
     return FieldSettings(ks)
 end
 
@@ -73,11 +85,17 @@ Transfer function of every field input of `m` at wavenumber `k`, for the
 field's dimension. `directions` is the accuracy of delayed kernels on a
 sheet ([`sheet_transfer`](@ref)).
 """
-function input_transfers(m::Model, p, k; directions = 0)
-    return [begin
-        σ, c = getproperty(p, inp.scale), input_speed(inp, p)
-        inp.dimension == 2 ? sheet_transfer(inp.kernel, σ, c, k; directions) : kernel_transfer(inp.kernel, σ, c, k)
-    end for inp in m.inputs]
+function input_transfers(m::Model, p, k; directions=0)
+    return [
+        begin
+            σ, c = getproperty(p, inp.scale), input_speed(inp, p)
+            if inp.dimension == 2
+                sheet_transfer(inp.kernel, σ, c, k; directions)
+            else
+                kernel_transfer(inp.kernel, σ, c, k)
+            end
+        end for inp in m.inputs
+    ]
 end
 
 "Values of the field inputs at a homogeneous state `u`: ψ_j = weight_j × s_j(u)."
@@ -97,7 +115,7 @@ for perturbations with wavenumber `k`, as a linear DDE
 states that realise the conduction delays of each input with a finite
 speed. `Ms` and `τs` are empty for a model without discrete delays.
 """
-function field_system(u, m::Model, p, k; directions = 0)
+function field_system(u, m::Model, p, k; directions=0)
     n = n_variables(m)
     ψ = homogeneous_inputs(m, u, p)
     dl = m.delays
@@ -105,7 +123,7 @@ function field_system(u, m::Model, p, k; directions = 0)
     nd = length(τs)
     Jloc = isnothing(dl) ? m.local_jac_oop(u, ψ, p) : dl.local_jac_now(u, ψ, p)
     Jlag = nd == 0 ? zeros(n, 0) : dl.local_jac_lag(u, ψ, p)
-    lagblk(j) = (j-1)*n+1:j*n
+    lagblk(j) = ((j - 1) * n + 1):(j * n)
     D = diffusion_coefficients(m, p)
     if isempty(m.inputs)
         M = Matrix{Float64}(Jloc)
@@ -138,7 +156,7 @@ function field_system(u, m::Model, p, k; directions = 0)
             end
         else
             A, b, c = tfs[j] isa StateSpace ? realize(tfs[j]) : realize(tfs[j]...)
-            z = off+1:off+nz[j]
+            z = (off + 1):(off + nz[j])
             M[z, z] .= A
             M[z, 1:n] .+= b * S[j, :]'
             for d in 1:nd
@@ -164,7 +182,7 @@ limit τ → 0; use [`field_eigen`](@ref) for the true spectrum. On a sheet
 with a finite conduction speed the delay states are an approximation, whose
 accuracy `directions` sets ([`sheet_transfer`](@ref)); `field_eigen` is exact.
 """
-function field_matrix(u, m::Model, p, k; directions = 0)
+function field_matrix(u, m::Model, p, k; directions=0)
     M, Ms, _ = field_system(u, m, p, k; directions)
     return isempty(Ms) ? M : M .+ sum(Ms)
 end
@@ -175,12 +193,14 @@ end
 Eigenvalues (decreasing real part) and eigenvectors of the field model
 linearised about `u` at wavenumber `k`, discrete delays included.
 """
-function field_eigen(u, m::Model, p, k; delay_settings = DelaySpectrumSettings(), nev = delay_settings.n_polish)
+function field_eigen(
+    u, m::Model, p, k; delay_settings=DelaySpectrumSettings(), nev=delay_settings.n_polish
+)
     delayed_sheet(m, p) && return sheet_eigen(u, m, p, k; delay_settings)
     M, Ms, τs = field_system(u, m, p, k)
-    isempty(τs) || return delay_eigen(M, Ms, τs; settings = delay_settings, nev)
+    isempty(τs) || return delay_eigen(M, Ms, τs; settings=delay_settings, nev)
     F = eigen(M)
-    o = sortperm(F.values, by = real, rev = true)
+    o = sortperm(F.values; by=real, rev=true)
     return ComplexF64.(F.values[o]), ComplexF64.(F.vectors[:, o])
 end
 
@@ -191,14 +211,19 @@ Leading eigenvalue at wavenumber `k` and its eigenvector, scaled so that
 its largest entry among the model variables is 1.
 """
 function field_mode(u, m::Model, p, k)
-    has_delays(m) || delayed_sheet(m, p) || return leading_mode(field_matrix(u, m, p, k); normalize = 1:n_variables(m))
+    has_delays(m) ||
+        delayed_sheet(m, p) ||
+        return leading_mode(field_matrix(u, m, p, k); normalize=1:n_variables(m))
     λ, V = field_eigen(u, m, p, k)
     v = V[:, 1]
     n = n_variables(m)
     return λ[1], v ./ v[argmax(abs.(v[1:n]))]
 end
 
-"Chebyshev nodes used for the delay spectrum in dispersion curves (scans evaluate it many times)."
+"""
+Chebyshev nodes used for the delay spectrum in dispersion curves (scans evaluate it many
+times).
+"""
 const DELAY_SCAN_NODES = Ref(16)
 
 """
@@ -212,13 +237,15 @@ function dispersion(u, m::Model, p, fs::FieldSettings)
     delayed_sheet(m, p) && return sheet_dispersion(u, m, p, fs)
     if has_delays(m)
         # only the leading root is needed: polish just the few rightmost candidates
-        ds = DelaySpectrumSettings(n_nodes = DELAY_SCAN_NODES[], n_polish = 4)
-        return [field_eigen(u, m, p, k; delay_settings = ds, nev = 1)[1][1] for k in fs.ks]
+        ds = DelaySpectrumSettings(; n_nodes=DELAY_SCAN_NODES[], n_polish=4)
+        return [field_eigen(u, m, p, k; delay_settings=ds, nev=1)[1][1] for k in fs.ks]
     end
-    return [begin
+    return [
+        begin
             λ = eigvals(field_matrix(u, m, p, k))
             λ[argmax(real.(λ))]
-        end for k in fs.ks]
+        end for k in fs.ks
+    ]
 end
 
 # --------------------------------------------------------------------------
@@ -251,10 +278,15 @@ struct Probe
 end
 
 "Readable names of mode types."
-const TYPE_NAMES = Dict(:real => "real (fold / branch point)", :hopf => "Hopf (bulk oscillation)",
-                        :turing => "Turing (static pattern)", :turing_hopf => "Turing–Hopf (waves)",
-                        :short_wave => "short-wave", :fold => "fold of steady states",
-                        :local => "local (same at every k, or at all short waves)")
+const TYPE_NAMES = Dict(
+    :real => "real (fold / branch point)",
+    :hopf => "Hopf (bulk oscillation)",
+    :turing => "Turing (static pattern)",
+    :turing_hopf => "Turing–Hopf (waves)",
+    :short_wave => "short-wave",
+    :fold => "fold of steady states",
+    :local => "local (same at every k, or at all short waves)",
+)
 
 _is_complex(λ) = abs(imag(λ)) > 1e-7 * (1 + abs(λ))
 
@@ -264,7 +296,7 @@ _is_complex(λ) = abs(imag(λ)) > 1e-7 * (1 + abs(λ))
 Whether a dispersion curve is the same at every k: Re λ and |Im λ| each
 vary by less than `rtol` (1 + |λ(k₁)|). Such a mode is labelled `:local`.
 """
-function is_flat(λs; rtol = 1e-3)
+function is_flat(λs; rtol=1e-3)
     length(λs) > 1 || return false
     tol = rtol * (1 + abs(λs[1]))
     spread(x) = maximum(x) - minimum(x)
@@ -282,7 +314,7 @@ field input frozen, and every short wave grows about equally: a simulation
 then forms grid-scale structure that gets finer as the grid is refined. Such
 a curve is labelled `:local`, like a flat one ([`is_flat`](@ref)).
 """
-function is_unselective(λs; frac = 0.5)
+function is_unselective(λs; frac=0.5)
     length(λs) > 1 || return false
     g = real.(λs)
     return argmax(g) < length(g) && g[end] > 0 && g[end] >= frac * maximum(g)
@@ -305,7 +337,8 @@ end
 function field_probe(u, m::Model, p, fs::FieldSettings)
     λs = dispersion(u, m, p, fs)
     i = argmax(real.(λs))
-    (is_flat(λs) || is_unselective(λs)) && return Probe(real(λs[i]), :local, abs(imag(λs[i])), fs.ks[i])
+    (is_flat(λs) || is_unselective(λs)) &&
+        return Probe(real(λs[i]), :local, abs(imag(λs[i])), fs.ks[i])
     return Probe(real(λs[i]), _mode_type(fs.ks, i, λs[i]), abs(imag(λs[i])), fs.ks[i])
 end
 
@@ -331,13 +364,14 @@ function unstable_modes(ks, λs)
     out = Probe[]
     bulk = length(g) > 1 && ks[1] == 0 && g[1] > 0 && _is_complex(λs[1]) && g[2] > g[1]
     if bulk
-        i = something(findfirst(j -> j == length(g) || g[j] >= g[j+1], 2:length(g))) + 1
-        _mode_type(ks, i, λs[i]) == :turing && push!(out, Probe(g[1], :hopf, abs(imag(λs[1])), 0.0))
+        i = something(findfirst(j -> j == length(g) || g[j] >= g[j + 1], 2:length(g))) + 1
+        _mode_type(ks, i, λs[i]) == :turing &&
+            push!(out, Probe(g[1], :hopf, abs(imag(λs[1])), 0.0))
     end
     for i in eachindex(g)
         g[i] > 0 || continue
-        left = i == 1 || g[i] >= g[i-1]
-        right = i == length(g) || g[i] >= g[i+1]
+        left = i == 1 || g[i] >= g[i - 1]
+        right = i == length(g) || g[i] >= g[i + 1]
         (left && right) || continue
         push!(out, Probe(g[i], _mode_type(ks, i, λs[i]), abs(imag(λs[i])), ks[i]))
     end
@@ -359,9 +393,11 @@ struct Level{M,S,F}
 end
 
 "Point-model level for model `m`."
-mass_level(m::Model; settings = SteadyStateSettings()) = Level(:mass, m, settings, nothing)
+mass_level(m::Model; settings=SteadyStateSettings()) = Level(:mass, m, settings, nothing)
 "Field level for model `m` with wavenumbers from `fs`."
-field_level(m::Model, fs::FieldSettings; settings = SteadyStateSettings()) = Level(:field, m, settings, fs)
+function field_level(m::Model, fs::FieldSettings; settings=SteadyStateSettings())
+    return Level(:field, m, settings, fs)
+end
 
 """
     level_from_config(cfg, name)
@@ -370,13 +406,21 @@ field_level(m::Model, fs::FieldSettings; settings = SteadyStateSettings()) = Lev
 """
 function level_from_config(cfg, name)
     m, ss = cfg["_model"], steady_state_settings(cfg)
-    name == "mass" && return mass_level(m; settings = ss)
-    name == "field" && return field_level(m, field_settings(cfg); settings = ss)
-    error("level must be \"mass\" or \"field\", got \"$name\"")
+    name == "mass" && return mass_level(m; settings=ss)
+    name == "field" && return field_level(m, field_settings(cfg); settings=ss)
+    return error("level must be \"mass\" or \"field\", got \"$name\"")
 end
 
-level_states(L::Level, p; hints = Vector{Float64}[]) = find_steady_states(L.model, p; settings = L.settings, hints)
-level_probe(L::Level, u, p) = isnothing(L.field) ? mass_probe(u, L.model, p) : field_probe(u, L.model, p, L.field)
+function level_states(L::Level, p; hints=Vector{Float64}[])
+    return find_steady_states(L.model, p; settings=L.settings, hints)
+end
+function level_probe(L::Level, u, p)
+    return if isnothing(L.field)
+        mass_probe(u, L.model, p)
+    else
+        field_probe(u, L.model, p, L.field)
+    end
+end
 
 """
     regime(level, p)
@@ -390,7 +434,8 @@ mode.
 """
 function regime(L::Level, p)
     states = level_states(L, p)
-    isempty(states) && return (n_states = 0, n_stable = 0, label = "none", growth = NaN, ω = NaN, k = NaN)
+    isempty(states) &&
+        return (n_states=0, n_stable=0, label="none", growth=NaN, ω=NaN, k=NaN)
     modes = map(states) do u
         if isnothing(L.field)
             pr = mass_probe(u, L.model, p)
@@ -410,7 +455,12 @@ function regime(L::Level, p)
     end
     allm = reduce(vcat, modes)
     top = isempty(allm) ? nothing : argmax(md -> md.growth, allm)
-    return (n_states = length(states), n_stable, label,
-            growth = isnothing(top) ? 0.0 : top.growth,
-            ω = isnothing(top) ? 0.0 : top.ω, k = isnothing(top) ? 0.0 : top.k)
+    return (
+        n_states=length(states),
+        n_stable,
+        label,
+        growth=isnothing(top) ? 0.0 : top.growth,
+        ω=isnothing(top) ? 0.0 : top.ω,
+        k=isnothing(top) ? 0.0 : top.k,
+    )
 end
