@@ -1131,6 +1131,7 @@ equations:
         )
     end
 
+    include("modes.jl")
     include("results.jl")
     include("two_par.jl")
     include("waves.jl")

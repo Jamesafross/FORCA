@@ -167,15 +167,17 @@ function polish_root(A0, As, τs, λ, v; iters=30, tol=1e-12)
 end
 
 """
-    delay_eigen(A₀, As, τs; settings = DelaySpectrumSettings(), nev = settings.n_polish)
+    delay_eigen(A₀, As, τs; settings = DelaySpectrumSettings(), nev = settings.n_polish, growing = false)
 
 Rightmost roots of det(λI - A₀ - Σⱼ Aⱼ e^{-λτⱼ}) = 0 with their
 eigenvectors (columns of `V`, length n), sorted by decreasing real part.
-Returns `(λs, V)` with at least `nev` values. Delays that are zero are
+Returns `(λs, V)` with at least `nev` values; `growing` adds every root with Re λ > 0. Delays that are zero are
 folded into A₀; with no positive delay this is the eigen-decomposition of
 A₀ + Σ Aⱼ.
 """
-function delay_eigen(A0, As, τs; settings=DelaySpectrumSettings(), nev=settings.n_polish)
+function delay_eigen(
+    A0, As, τs; settings=DelaySpectrumSettings(), nev=settings.n_polish, growing=false
+)
     n = size(A0, 1)
     A0 = Matrix{Float64}(A0)
     keep = Int[]
@@ -193,7 +195,8 @@ function delay_eigen(A0, As, τs; settings=DelaySpectrumSettings(), nev=settings
     G = generator_matrix(A0, As, τs, settings.n_nodes)
     μ = eigvals(G)
     o = sortperm(μ; by=real, rev=true)
-    npol = min(max(nev, settings.n_polish), length(o))
+    npol = max(nev, settings.n_polish) + (growing ? count(z -> real(z) > 0, μ) : 0)
+    npol = min(npol, length(o))
     λs, V = ComplexF64[], Vector{ComplexF64}[]
     for i in o[1:npol]
         λ0 = μ[i]
