@@ -1,12 +1,18 @@
 using Documenter, Forca
 
-makedocs(
-    sitename = "Forca",
-    modules = [Forca],
-    format = Documenter.HTML(prettyurls = get(ENV, "CI", "false") == "true", canonical = "https://forcabif.org/stable/", collapselevel = 1, assets = ["assets/forca.css"],
-                             size_threshold = 400_000, size_threshold_warn = 300_000,   # the API pages are long
-                             description = "Bifurcation analysis of ODEs, delay equations, PDEs and neural fields from a text file"),
-    pages = [
+makedocs(;
+    sitename="Forca",
+    modules=[Forca],
+    format=Documenter.HTML(;
+        prettyurls=get(ENV, "CI", "false") == "true",
+        canonical="https://forcabif.org/stable/",
+        collapselevel=1,
+        assets=["assets/forca.css"],
+        size_threshold=400_000,
+        size_threshold_warn=300_000,   # the API pages are long
+        description="Bifurcation analysis of ODEs, delay equations, PDEs and neural fields from a text file",
+    ),
+    pages=[
         "Home" => "index.md",
         "Getting started" => "getting_started.md",
         "Examples" => [
@@ -49,7 +55,12 @@ makedocs(
             "Delays and PDEs" => "api_space.md",
         ],
     ],
-    warnonly = [:missing_docs, :cross_references],
+    warnonly=[:missing_docs, :cross_references],
 )
 
-deploydocs(repo = "github.com/Jamesafross/FORCA.git", cname = "forcabif.org", devbranch = "main", push_preview = false)
+deploydocs(;
+    repo="github.com/Jamesafross/FORCA.git",
+    cname="forcabif.org",
+    devbranch="main",
+    push_preview=false,
+)

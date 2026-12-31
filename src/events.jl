@@ -26,15 +26,15 @@ _state_distance(u, w) = maximum(abs, u .- w) / (1 + maximum(abs, u))
 function _nearest_state(L::Level, p, name, v, u)
     pv = set_param(p, name, v)
     # follow the state by Newton from u first; search everything only if that fails
-    w, ok = newton(L.model, pv, u; max_iter = L.settings.max_iter, tol = L.settings.tol)
+    w, ok = newton(L.model, pv, u; max_iter=L.settings.max_iter, tol=L.settings.tol)
     ok && _is_admissible(L.model, w) && _state_distance(u, w) < 0.2 && return w
-    eqs = level_states(L, pv; hints = [u])
+    eqs = level_states(L, pv; hints=[u])
     isempty(eqs) && return nothing
     return eqs[argmin([_state_distance(u, w) for w in eqs])]
 end
 
 # Bisect a stability change of the state tracked from u between a and b.
-function _bisect_stability(L::Level, p, name, a, b, u; steps = 50)
+function _bisect_stability(L::Level, p, name, a, b, u; steps=50)
     ua = _nearest_state(L, p, name, a, u)
     isnothing(ua) && return nothing
     sa = sign(level_probe(L, ua, set_param(p, name, a)).growth)
@@ -57,7 +57,7 @@ function _bisect_stability(L::Level, p, name, a, b, u; steps = 50)
 end
 
 # Bisect a change in the number of steady states between a and b.
-function _bisect_count(L::Level, p, name, a, b, hints; steps = 50)
+function _bisect_count(L::Level, p, name, a, b, hints; steps=50)
     na = length(level_states(L, set_param(p, name, a); hints))
     for _ in 1:steps
         mid = (a + b) / 2
@@ -85,36 +85,38 @@ Turing–Hopf onsets are found too. Two events closer than one grid spacing
 can be missed: raise `n`. Returns a vector of [`Event`](@ref) sorted by
 parameter value.
 """
-function locate_events(L::Level, p, name, prange; n = 300, steps = 50)
-    vals = range(prange[1], prange[2], length = n)
+function locate_events(L::Level, p, name, prange; n=300, steps=50)
+    vals = range(prange[1], prange[2]; length=n)
     data = Vector{Vector{Tuple{Vector{Float64},Float64}}}(undef, n)
     prev = Vector{Float64}[]
     for (i, v) in enumerate(vals)
         pv = set_param(p, name, v)
-        sts = level_states(L, pv; hints = prev)
+        sts = level_states(L, pv; hints=prev)
         data[i] = [(u, level_probe(L, u, pv).growth) for u in sts]
         prev = sts
     end
     events = Event[]
-    for i in 1:n-1
-        if length(data[i]) != length(data[i+1])
-            hints = vcat(first.(data[i]), first.(data[i+1]))
-            push!(events, _bisect_count(L, p, name, vals[i], vals[i+1], hints; steps))
+    for i in 1:(n - 1)
+        if length(data[i]) != length(data[i + 1])
+            hints = vcat(first.(data[i]), first.(data[i + 1]))
+            push!(events, _bisect_count(L, p, name, vals[i], vals[i + 1], hints; steps))
         end
-        isempty(data[i+1]) && continue
+        isempty(data[i + 1]) && continue
         for (u, r) in data[i]
-            j = argmin([_state_distance(u, w) for (w, _) in data[i+1]])
-            w, s = data[i+1][j]
+            j = argmin([_state_distance(u, w) for (w, _) in data[i + 1]])
+            w, s = data[i + 1][j]
             _state_distance(u, w) > 0.2 && continue
             sign(r) == sign(s) && continue
-            ev = _bisect_stability(L, p, name, vals[i], vals[i+1], u; steps)
+            ev = _bisect_stability(L, p, name, vals[i], vals[i + 1], u; steps)
             isnothing(ev) || push!(events, ev)
         end
     end
-    sort!(events, by = e -> e.param)
+    sort!(events; by=e -> e.param)
     out = Event[]   # drop duplicates (same crossing seen from two tracked states)
     for e in events
-        any(f -> f.type == e.type && abs(f.param - e.param) < 1e-8 * (1 + abs(e.param)), out) || push!(out, e)
+        any(
+            f -> f.type == e.type && abs(f.param - e.param) < 1e-8 * (1 + abs(e.param)), out
+        ) || push!(out, e)
     end
     return out
 end
@@ -126,7 +128,7 @@ Find the event of the same type as `e` nearest to `e.param` within
 `e.param ± width` (for slightly changed parameters `p`). Returns its
 parameter value, or NaN if it has gone.
 """
-function relocate_event(L::Level, p, name, e::Event, width; n = 40)
+function relocate_event(L::Level, p, name, e::Event, width; n=40)
     evs = locate_events(L, p, name, (e.param - width, e.param + width); n)
     same = filter(f -> f.type == e.type, evs)
     isempty(same) && return NaN
@@ -143,8 +145,13 @@ function write_events(path, name, events, m::Model)
         println(io, "type,$name,k_c,omega_c,", join(variable_names(m), ","))
         for ev in events
             st = isempty(ev.state) ? fill(NaN, n_variables(m)) : ev.state
-            println(io, ev.type, ",", @sprintf("%.10g,%.6g,%.6g,", ev.param, ev.k, ev.ω),
-                    join((@sprintf("%.10g", x) for x in st), ","))
+            println(
+                io,
+                ev.type,
+                ",",
+                @sprintf("%.10g,%.6g,%.6g,", ev.param, ev.k, ev.ω),
+                join((@sprintf("%.10g", x) for x in st), ","),
+            )
         end
     end
     return path
@@ -157,9 +164,16 @@ Read an events CSV written by [`write_events`](@ref).
 """
 function read_events(path)
     lines = readlines(path)
-    return [begin
-        c = split(l, ',')
-        Event(Symbol(c[1]), parse(Float64, c[2]), parse(Float64, c[4]), parse(Float64, c[3]),
-              parse.(Float64, c[5:end]))
-    end for l in lines[2:end] if !isempty(strip(l))]
+    return [
+        begin
+            c = split(l, ',')
+            Event(
+                Symbol(c[1]),
+                parse(Float64, c[2]),
+                parse(Float64, c[4]),
+                parse(Float64, c[3]),
+                parse.(Float64, c[5:end]),
+            )
+        end for l in lines[2:end] if !isempty(strip(l))
+    ]
 end

@@ -16,7 +16,9 @@ mutable struct ProgressBar
     marks::Vector{Tuple{Float64,Float64}}       # (time, position) at each update
 end
 
-function ProgressBar(what, total; shown = true, io = stdout, terminal = io isa Base.TTY, wait = terminal ? 0.5 : 20.0)
+function ProgressBar(
+    what, total; shown=true, io=stdout, terminal=io isa Base.TTY, wait=terminal ? 0.5 : 20.0
+)
     now = time()
     return ProgressBar(what, total, io, terminal, shown, wait, now, now, 0.0, [(now, 0.0)])
 end
@@ -41,30 +43,37 @@ end
 
 "Tell a progress bar how far the work is; it is redrawn when an update is due."
 function advance!(bar::ProgressBar, position)
-    bar.shown || return
+    bar.shown || return nothing
     bar.position = position
     now = time()
-    now - bar.updated >= bar.wait || return
+    now - bar.updated >= bar.wait || return nothing
     bar.updated = now
     push!(bar.marks, (now, position))
     line = progress_line(bar, now)
     bar.terminal ? print(bar.io, "\r\e[K", line) : println(bar.io, line)
     flush(bar.io)
-    return
+    return nothing
 end
 
 function finish!(bar::ProgressBar)
-    length(bar.marks) > 1 || return             # nothing was shown
+    length(bar.marks) > 1 || return nothing             # nothing was shown
     bar.terminal && print(bar.io, "\r\e[K")
     println(bar.io, position_text(bar), ", took ", _hms(time() - bar.started))
     flush(bar.io)
-    return
+    return nothing
 end
 
 fraction(bar::ProgressBar) = bar.total > 0 ? clamp(bar.position / bar.total, 0.0, 1.0) : 1.0
 
-position_text(bar::ProgressBar) =
-    @sprintf("  %s %.4g of %.4g (%d%%)", bar.what, bar.position, bar.total, floor(Int, 100 * fraction(bar)))
+function position_text(bar::ProgressBar)
+    @sprintf(
+        "  %s %.4g of %.4g (%d%%)",
+        bar.what,
+        bar.position,
+        bar.total,
+        floor(Int, 100 * fraction(bar))
+    )
+end
 
 # Seconds left at the speed of the last third of the run so far: a simulation
 # slows down once a pattern has formed. `nothing` if it did not move at all.
@@ -79,7 +88,10 @@ end
 function progress_line(bar::ProgressBar, now)
     left = seconds_left(bar, now)
     text = position_text(bar)
-    times = _hms(now - bar.started) * " elapsed" * (isnothing(left) ? "" : ", ~" * _hms(left) * " left")
+    times =
+        _hms(now - bar.started) *
+        " elapsed" *
+        (isnothing(left) ? "" : ", ~" * _hms(left) * " left")
     bar.terminal || return text * ", " * times
     # a line longer than the terminal would wrap, and could not be redrawn
     columns = displaysize(bar.io)[2] - 1
@@ -91,5 +103,10 @@ end
 
 # A callback for the ODE solvers that moves the bar after every step. It never
 # triggers, so the solution is the same as without it.
-progress_callback(bar::ProgressBar, t_start = 0.0) =
-    ODE.DiscreteCallback((u, t, integrator) -> (advance!(bar, t - t_start); false), identity; save_positions = (false, false))
+function progress_callback(bar::ProgressBar, t_start=0.0)
+    return ODE.DiscreteCallback(
+        (u, t, integrator) -> (advance!(bar, t - t_start); false),
+        identity;
+        save_positions=(false, false),
+    )
+end

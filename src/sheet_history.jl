@@ -35,13 +35,15 @@ end
 
 "Points and weights of the Gauss–Legendre rule on (0, 1)."
 function gauss_legendre(n)
-    β = [i / sqrt(4i^2 - 1) for i in 1:n-1]
+    β = [i / sqrt(4i^2 - 1) for i in 1:(n - 1)]
     x, V = eigen(SymTridiagonal(zeros(n), β))
     return (x .+ 1) ./ 2, V[1, :] .^ 2
 end
 
 # 2π r w(r) of the kernels that can have delays
-ring_weight(kind, r, σ) = r / σ^2 * exp(-r / σ) * (kind == :wizard_hat ? 2 * (r / 2σ - 1) : 1.0)
+function ring_weight(kind, r, σ)
+    return r / σ^2 * exp(-r / σ) * (kind == :wizard_hat ? 2 * (r / 2σ - 1) : 1.0)
+end
 
 # G(k, τ) of one input at the points of the sum, times their weights. Short waves need more panels than long ones, so
 # every shell (value of |k|) belongs to one of a few classes, with a number of panels each.
@@ -57,14 +59,28 @@ const HISTORY_CLASSES = 8
 function RingTable(kind, σ, c, shells, points, weights)
     reach = HISTORY_REACH * σ / c
     k_max = maximum(shells)
-    panels = [ceil(Int, max(HISTORY_REACH * σ * k_max * q / HISTORY_CLASSES / PANEL_PHASE, HISTORY_REACH / 4)) for q in 1:HISTORY_CLASSES]
-    class_of = [clamp(ceil(Int, HISTORY_CLASSES * k / k_max), 1, HISTORY_CLASSES) for k in shells]
+    panels = [
+        ceil(
+            Int,
+            max(
+                HISTORY_REACH * σ * k_max * q / HISTORY_CLASSES / PANEL_PHASE,
+                HISTORY_REACH / 4,
+            ),
+        ) for q in 1:HISTORY_CLASSES
+    ]
+    class_of = [
+        clamp(ceil(Int, HISTORY_CLASSES * k / k_max), 1, HISTORY_CLASSES) for k in shells
+    ]
     G = Vector{Vector{Float64}}(undef, length(shells))
     in_blocks(length(shells), 16) do range, _
         for i in range
             panel = reach / panels[class_of[i]]
-            G[i] = [(r = c * panel * (m - 1 + x); w * panel * c * ring_weight(kind, r, σ) * bessel_j0(shells[i] * r))
-                    for (x, w) in zip(points, weights), m in 1:panels[class_of[i]]][:]
+            G[i] = [
+                (
+                    r=c * panel * (m - 1 + x);
+                    w * panel * c * ring_weight(kind, r, σ) * bessel_j0(shells[i] * r)
+                ) for (x, w) in zip(points, weights), m in 1:panels[class_of[i]]
+            ][:]
         end
     end
     return RingTable(panels, class_of, G, reach)
@@ -95,17 +111,43 @@ function PastSources(F, start, source_of, shells, shell_of)
     m, p, N = F.model, F.p, F.g.N
     points, weights = gauss_legendre(PANEL_POINTS)
     delayed = [inp.stages > 0 for inp in F.inputs]
-    tables = Union{Nothing,RingTable}[d ? RingTable(inp.kernel, getproperty(p, inp.scale), input_speed(inp, p), shells, points, weights) : nothing for (inp, d) in zip(m.inputs, delayed)]
+    tables = Union{Nothing,RingTable}[
+        if d
+            RingTable(
+                inp.kernel,
+                getproperty(p, inp.scale),
+                input_speed(inp, p),
+                shells,
+                points,
+                weights,
+            )
+        else
+            nothing
+        end for (inp, d) in zip(m.inputs, delayed)
+    ]
     from_start = zeros(N, length(m.inputs))
     for (j, inp) in enumerate(m.inputs)
         delayed[j] || continue
         σ = getproperty(p, inp.scale)
-        from_start[:, j] .= [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k] .* view(start, :, source_of[j])
+        from_start[:, j] .=
+            [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k] .* view(start, :, source_of[j])
     end
     order = sortperm(shell_of)
-    first_of = [searchsortedfirst(view(shell_of, order), i) for i in 1:length(shells)+1]
+    first_of = [searchsortedfirst(view(shell_of, order), i) for i in 1:(length(shells) + 1)]
     rows = 203
-    return PastSources(tables, copy(start), from_start, order, first_of, points, weights, zeros(rows, length(start)), zeros(rows), 1, 1)
+    return PastSources(
+        tables,
+        copy(start),
+        from_start,
+        order,
+        first_of,
+        points,
+        weights,
+        zeros(rows, length(start)),
+        zeros(rows),
+        1,
+        1,
+    )
 end
 
 "Put ŝ at the end of a step that is tried after the last stored time."
@@ -123,10 +165,11 @@ end
 function remember!(P::PastSources)
     P.newest += 1
     reach = maximum(T.reach for T in P.tables if T !== nothing)
-    while P.newest - P.oldest > 2DRIVE_HISTORY && P.times[P.oldest+DRIVE_HISTORY] < P.times[P.newest] - reach
+    while P.newest - P.oldest > 2DRIVE_HISTORY &&
+          P.times[P.oldest + DRIVE_HISTORY] < P.times[P.newest] - reach
         P.oldest += 1
     end
-    P.newest < size(P.values, 1) && return
+    P.newest < size(P.values, 1) && return nothing
     rows, used = size(P.values, 1), P.oldest:P.newest
     values = length(used) > rows ÷ 2 ? zeros(2rows + 1, size(P.values, 2)) : P.values      # a larger table, or the same one from the top
     in_blocks(size(values, 2), 1024) do columns, _
@@ -136,7 +179,7 @@ function remember!(P::PastSources)
     end
     P.times = [P.times[used]; zeros(size(values, 1) - length(used))]
     P.values, P.oldest, P.newest = values, 1, length(used)
-    return
+    return nothing
 end
 
 # How the points of a class share out among the stored times. a(t - τ) is the polynomial through the six nearest values:
@@ -149,14 +192,15 @@ struct PointShares
 end
 
 function PointShares(P::PastSources, T::RingTable, class)
-    rows, t = P.oldest:P.newest+1, P.times[P.newest+1]
+    rows, t = P.oldest:(P.newest + 1), P.times[P.newest + 1]
     panels = T.panels[class]
     panel = T.reach / panels
     count = min(length(rows), DRIVE_HISTORY)
     function nearest(at)                                     # first row and the values of the polynomials there
         after = searchsortedfirst(view(P.times, rows), at)   # times[after-1] < at ≤ times[after]
-        first_one = first(rows) - 1 + clamp(after - DRIVE_HISTORY ÷ 2, 1, length(rows) - count + 1)
-        near = first_one:first_one+count-1
+        first_one =
+            first(rows) - 1 + clamp(after - DRIVE_HISTORY ÷ 2, 1, length(rows) - count + 1)
+        near = first_one:(first_one + count - 1)
         ℓ = ntuple(DRIVE_HISTORY) do q
             q > count && return 0.0
             v = 1.0
@@ -168,7 +212,8 @@ function PointShares(P::PastSources, T::RingTable, class)
         return first_one, ℓ
     end
     whole = min(floor(Int, t / panel), panels)
-    first_row, share = zeros(Int, whole * PANEL_POINTS), zeros(DRIVE_HISTORY, whole * PANEL_POINTS)
+    first_row, share = zeros(Int, whole * PANEL_POINTS),
+    zeros(DRIVE_HISTORY, whole * PANEL_POINTS)
     for m in 1:whole, j in 1:PANEL_POINTS
         i = (m - 1) * PANEL_POINTS + j
         first_row[i], ℓ = nearest(t - panel * (m - 1 + P.points[j]))
@@ -180,8 +225,12 @@ function PointShares(P::PastSources, T::RingTable, class)
         for (x, w) in zip(P.points, P.weights)
             row, ℓ = nearest(t - panel * (whole + part * x))
             for b in 1:PANEL_POINTS
-                value = prod((part * x - P.points[c]) / (P.points[b] - P.points[c]) for c in 1:PANEL_POINTS if c != b)
-                last_panel[row-first(rows)+1:row-first(rows)+count, b] .+= ℓ[1:count] .* (part * w * value / P.weights[b])
+                value = prod(
+                    (part * x - P.points[c]) / (P.points[b] - P.points[c]) for
+                    c in 1:PANEL_POINTS if c != b
+                )
+                last_panel[(row - first(rows) + 1):(row - first(rows) + count), b] .+=
+                    ℓ[1:count] .* (part * w * value / P.weights[b])
             end
         end
     end
@@ -202,9 +251,11 @@ function sum_over_past!(ψ̂, P::PastSources, j, column)
         sum_, w = sums[task], resize!(weights[task], now)
         for i in range
             _row_weights!(sum_, w, T.G[i], shares[T.class_of[i]], P.oldest, from, now)
-            for q in P.first_of[i]:P.first_of[i+1]-1
+            for q in P.first_of[i]:(P.first_of[i + 1] - 1)
                 x = P.order[q]
-                ψ̂[x] = before[x, j] + _weighted_past(w, values, x + (column - 1) * N, from, now)
+                ψ̂[x] =
+                    before[x, j] +
+                    _weighted_past(w, values, x + (column - 1) * N, from, now)
             end
         end
     end
@@ -226,13 +277,13 @@ function _row_weights!(sum_, w, G, S::PointShares, oldest, from, now)
     @inbounds for j in eachindex(first_row)
         g, row = G[j], first_row[j] - 1
         @simd for q in 1:DRIVE_HISTORY
-            sum_[row+q] += g * share[q, j]
+            sum_[row + q] += g * share[q, j]
         end
     end
     if !isempty(S.last_panel)
         off = length(first_row)
         @inbounds for b in 1:PANEL_POINTS, m in axes(S.last_panel, 1)
-            sum_[oldest-1+m] += G[off+b] * S.last_panel[m, b]
+            sum_[oldest - 1 + m] += G[off + b] * S.last_panel[m, b]
         end
     end
     @inbounds @simd for m in from:now

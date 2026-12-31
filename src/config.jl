@@ -19,14 +19,14 @@ or `model=path/to/model.yaml`. Values use TOML syntax, e.g. `mu=-0.5`,
 Returns a `Dict` with the file's sections, plus `"_model"` (the compiled
 [`Model`](@ref)), `"_source"`, `"_overrides"` and `"_results_root"`.
 """
-function load_config(path; overrides = String[], results_root = joinpath(pwd(), "results"))
+function load_config(path; overrides=String[], results_root=joinpath(pwd(), "results"))
     isfile(path) || error("Parameter file not found: $path")
     cfg = TOML.parsefile(path)
     cfg["_source"] = abspath(path)
     cfg["_overrides"] = String[]
     cfg["_results_root"] = results_root
     haskey(cfg, "parameters") || (cfg["parameters"] = Dict{String,Any}())
-    apply_overrides!(cfg, overrides; reload = false)
+    apply_overrides!(cfg, overrides; reload=false)
     _load_model!(cfg)
     return cfg
 end
@@ -37,8 +37,12 @@ end
 A configuration in memory for an already loaded `model` (no file), e.g.
 `config_for_model(m; continuation = Dict("param1" => "mu", "range1" => [-1, 1]))`.
 """
-function config_for_model(model::Model; results_root = joinpath(pwd(), "results"), sections...)
-    cfg = Dict{String,Any}(String(k) => Dict{String,Any}(String(a) => b for (a, b) in v) for (k, v) in sections)
+function config_for_model(
+    model::Model; results_root=joinpath(pwd(), "results"), sections...
+)
+    cfg = Dict{String,Any}(
+        String(k) => Dict{String,Any}(String(a) => b for (a, b) in v) for (k, v) in sections
+    )
     haskey(cfg, "parameters") || (cfg["parameters"] = Dict{String,Any}())
     cfg["_model"] = model
     cfg["_source"] = joinpath(pwd(), model.name * ".toml")
@@ -61,12 +65,14 @@ function resolve_model_path(name, base_dir)
         push!(cands, joinpath(d, name), joinpath(d, name * ".yaml"))
     end
     i = findfirst(isfile, cands)
-    isnothing(i) && error("Model '$name' not found (looked for $(join(unique(cands), ", ")))")
+    isnothing(i) &&
+        error("Model '$name' not found (looked for $(join(unique(cands), ", ")))")
     return abspath(cands[i])
 end
 
 function _load_model!(cfg)
-    haskey(cfg, "model") || error("The parameter file has no `model = \"...\"` line naming the model file")
+    haskey(cfg, "model") ||
+        error("The parameter file has no `model = \"...\"` line naming the model file")
     path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
     f = get(cfg, "field", Dict{String,Any}())
     kernels = Dict{String,String}()
@@ -77,9 +83,10 @@ function _load_model!(cfg)
     cfg["_model"] = load_model(path; kernels)
     haskey(f, "dimension") && set_field_dimension!(cfg["_model"], f["dimension"])
     for k in keys(cfg["parameters"])
-        Symbol(k) in user_parameters(cfg["_model"]) ||
-            error("Parameter '$k' in [parameters] is not a parameter of model \"$(cfg["_model"].name)\". " *
-                  "Known: $(join(user_parameters(cfg["_model"]), ", "))")
+        Symbol(k) in user_parameters(cfg["_model"]) || error(
+            "Parameter '$k' in [parameters] is not a parameter of model \"$(cfg["_model"].name)\". " *
+            "Known: $(join(user_parameters(cfg["_model"]), ", "))",
+        )
     end
     return cfg
 end
@@ -92,22 +99,26 @@ Apply `key=value` / `section.key=value` / `sample.ranges.key=[lo,hi]` overrides 
 `record = false`). Changing
 `model` or a kernel reloads the model.
 """
-function apply_overrides!(cfg, overrides; reload = true, record = true)
+function apply_overrides!(cfg, overrides; reload=true, record=true)
     record && append!(cfg["_overrides"], String.(overrides))
     needs_reload = false
     for ov in overrides
         occursin('=', ov) || error("Override '$ov' should look like key=value")
-        key, val = strip.(split(ov, '=', limit = 2))
+        key, val = strip.(split(ov, '='; limit=2))
         if key == "model"
             cfg["model"] = String(val)
             needs_reload = true
             continue
         end
-        section, name = occursin('.', key) ? split(key, '.', limit = 2) : ("parameters", key)
+        section, name = occursin('.', key) ? split(key, '.'; limit=2) : ("parameters", key)
         haskey(cfg, section) || (cfg[section] = Dict{String,Any}())
-        section == "field" && (startswith(name, "kernel") || name == "dimension") && (needs_reload = true)
+        section == "field" &&
+            (startswith(name, "kernel") || name == "dimension") &&
+            (needs_reload = true)
         if startswith(name, "ranges.")          # one parameter of a table of ranges: sample.ranges.etaE=[0,5] or 0,5
-            get!(cfg[section], "ranges", Dict{String,Any}())[String(name[8:end])] = _parse_value(startswith(val, "[") ? val : "[$val]")
+            get!(cfg[section], "ranges", Dict{String,Any}())[String(name[8:end])] = _parse_value(
+                startswith(val, "[") ? val : "[$val]"
+            )
         else
             cfg[section][name] = _parse_value(val)
         end
@@ -115,16 +126,20 @@ function apply_overrides!(cfg, overrides; reload = true, record = true)
     reload && needs_reload && _load_model!(cfg)
     if reload && haskey(cfg, "_model")
         for k in keys(cfg["parameters"])
-            Symbol(k) in user_parameters(cfg["_model"]) || error("Unknown model parameter '$k'. Known: $(join(user_parameters(cfg["_model"]), ", "))")
+            Symbol(k) in user_parameters(cfg["_model"]) || error(
+                "Unknown model parameter '$k'. Known: $(join(user_parameters(cfg["_model"]), ", "))",
+            )
         end
     end
     return cfg
 end
 
 # the recorded overrides that set a model parameter
-_parameter_overrides(cfg) = filter(cfg["_overrides"]) do ov
-    key = strip(split(ov, '=', limit = 2)[1])
-    key != "model" && (!occursin('.', key) || startswith(key, "parameters."))
+function _parameter_overrides(cfg)
+    filter(cfg["_overrides"]) do ov
+        key = strip(split(ov, '='; limit=2)[1])
+        return key != "model" && (!occursin('.', key) || startswith(key, "parameters."))
+    end
 end
 
 # TOML syntax if it parses (numbers, booleans, lists), else a plain string
@@ -137,7 +152,10 @@ function _parse_value(val)
     end
     # a list whose quotes the shell removed: [a,b] -> ["a", "b"]
     if startswith(val, "[") && endswith(val, "]")
-        return Any[_parse_value(strip(x)) for x in split(val[2:end-1], ',') if !isempty(strip(x))]
+        return Any[
+            _parse_value(strip(x)) for
+            x in split(val[2:(end - 1)], ',') if !isempty(strip(x))
+        ]
     end
     return String(val)
 end
@@ -158,7 +176,8 @@ end
 function model_params(m::Model; values...)
     p = m.defaults
     for (k, v) in values
-        Symbol(k) in m.parameter_names || error("Unknown parameter '$k' of model \"$(m.name)\"")
+        Symbol(k) in m.parameter_names ||
+            error("Unknown parameter '$k' of model \"$(m.name)\"")
         p = merge(p, NamedTuple{(Symbol(k),)}((Float64(v),)))
     end
     return kernel_weights(m, p)
@@ -176,7 +195,9 @@ is_parameter(m::Model, name) = Symbol(name) in user_parameters(m)
 Optic that BifurcationKit uses to vary the parameter `name` of model `m`.
 """
 function param_lens(m::Model, name)
-    is_parameter(m, name) || error("Unknown parameter '$name' of model \"$(m.name)\". Known: $(join(user_parameters(m), ", "))")
+    is_parameter(m, name) || error(
+        "Unknown parameter '$name' of model \"$(m.name)\". Known: $(join(user_parameters(m), ", "))",
+    )
     return PropertyLens{Symbol(name)}()
 end
 
@@ -194,13 +215,24 @@ result when passed back in as PARAMS.
 function results_dir(cfg, kind)
     base = splitext(basename(cfg["_source"]))[1]
     # plot options only change how results are drawn, not which results they are
-    plot_only(o) = startswith(o, "diagram.") ||
-                   any(k -> startswith(o, "simulate_field.$k="), ("t_plot", "gif", "gif_frames", "gif_fps", "show")) ||
-                   any(k -> startswith(o, "simulate_space.$k="), ("gif", "gif_frames", "gif_fps", "show", "colors"))
+    plot_only(o) =
+        startswith(o, "diagram.") ||
+        any(
+            k -> startswith(o, "simulate_field.$k="),
+            ("t_plot", "gif", "gif_frames", "gif_fps", "show"),
+        ) ||
+        any(
+            k -> startswith(o, "simulate_space.$k="),
+            ("gif", "gif_frames", "gif_fps", "show", "colors"),
+        )
     ovs = filter(!plot_only, cfg["_overrides"])
-    tag = isempty(ovs) ? base : base * "__" * replace(join(ovs, "_"), "," => "_", r"[^A-Za-z0-9_.=+-]" => "")
+    tag = if isempty(ovs)
+        base
+    else
+        base * "__" * replace(join(ovs, "_"), "," => "_", r"[^A-Za-z0-9_.=+-]" => "")
+    end
     # file systems allow 255 bytes for a name
-    sizeof(tag) > 200 && (tag = first(tag, 180) * "_" * string(hash(tag), base = 16))
+    sizeof(tag) > 200 && (tag = first(tag, 180) * "_" * string(hash(tag); base=16))
     dir = joinpath(cfg["_results_root"], tag, kind)
     mkpath(dir)
     write_param_file(cfg, joinpath(dir, "params_used.toml"))
@@ -214,7 +246,7 @@ Save `cfg` as a complete parameter file, with `values` (parameter name =>
 value) written into `[parameters]`. The model path is stored as an absolute
 path so the file works from anywhere.
 """
-function write_param_file(cfg, path; values = Dict{String,Float64}())
+function write_param_file(cfg, path; values=Dict{String,Float64}())
     c = deepcopy(Dict{String,Any}(k => v for (k, v) in cfg if !startswith(k, "_")))
     if haskey(c, "model") && haskey(cfg, "_source")
         c["model"] = resolve_model_path(c["model"], dirname(cfg["_source"]))
@@ -227,7 +259,7 @@ function write_param_file(cfg, path; values = Dict{String,Float64}())
     end
     haskey(c, "pipeline") && (c["pipeline"]["source"] = "current")
     mkpath(dirname(path))
-    open(io -> TOML.print(io, c; sorted = true), path, "w")
+    open(io -> TOML.print(io, c; sorted=true), path, "w")
     return path
 end
 

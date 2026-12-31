@@ -20,13 +20,16 @@ struct ParameterLine
     function ParameterLine(names, from, to)
         names[1] == names[2] && error("A line needs two different parameters")
         all(isfinite, (from..., to...)) || error("The ends of a line must be finite")
-        from[1] == to[1] && error("$(names[1]) does not move along this line; name $(names[2]) first")
+        from[1] == to[1] &&
+            error("$(names[1]) does not move along this line; name $(names[2]) first")
         return new(Tuple(Symbol.(names)), Tuple(Float64.(from)), Tuple(Float64.(to)))
     end
 end
 
 "Value of the second parameter of a [`ParameterLine`](@ref) where the first is `v`."
-second_value(l::ParameterLine, v) = l.from[2] + (v - l.from[1]) * ((l.to[2] - l.from[2]) / (l.to[1] - l.from[1]))
+function second_value(l::ParameterLine, v)
+    return l.from[2] + (v - l.from[1]) * ((l.to[2] - l.from[2]) / (l.to[1] - l.from[1]))
+end
 
 """
     LinkedParameters(values, line)
@@ -54,7 +57,9 @@ function Base.merge(p::LinkedParameters, changes::NamedTuple)
     line = getfield(p, :line)
     first, second = line.names
     if haskey(changes, first)
-        changes = merge(changes, NamedTuple{(second,)}((second_value(line, changes[first]),)))
+        changes = merge(
+            changes, NamedTuple{(second,)}((second_value(line, changes[first]),))
+        )
     end
     return LinkedParameters(merge(_values(p), changes), line)
 end
@@ -84,11 +89,16 @@ function continuation_line(cfg)
     haskey(e, "line") || return nothing
     m = cfg["_model"]
     names = _names(get(e, "vary", ""))
-    length(names) == 2 || error("A line needs its two parameters: --vary a,b --line a1,b1,a2,b2")
+    length(names) == 2 ||
+        error("A line needs its two parameters: --vary a,b --line a1,b1,a2,b2")
     for nm in names
-        is_parameter(m, nm) || error("continuation.vary: '$nm' is not a parameter of model \"$(m.name)\" (it has $(join(user_parameters(m), ", ")))")
+        is_parameter(m, nm) || error(
+            "continuation.vary: '$nm' is not a parameter of model \"$(m.name)\" (it has $(join(user_parameters(m), ", ")))",
+        )
     end
     ends = e["line"]
-    ends isa AbstractVector && length(ends) == 4 && all(x -> x isa Real, ends) || error("The line must be four numbers: $(names[1]) and $(names[2]) at its start, then at its end")
+    ends isa AbstractVector && length(ends) == 4 && all(x -> x isa Real, ends) || error(
+        "The line must be four numbers: $(names[1]) and $(names[2]) at its start, then at its end",
+    )
     return ParameterLine(Tuple(names), (ends[1], ends[2]), (ends[3], ends[4]))
 end

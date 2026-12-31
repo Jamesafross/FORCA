@@ -26,7 +26,7 @@ function delay_system(u, m::Model, p)
     τs = delay_values(m, p)
     J0 = Matrix{Float64}(m.delays.jac_now(u, p))
     JL = Matrix{Float64}(m.delays.jac_lag(u, p))
-    return J0, [JL[:, (j-1)*n+1:j*n] for j in eachindex(τs)], τs
+    return J0, [JL[:, ((j - 1) * n + 1):(j * n)] for j in eachindex(τs)], τs
 end
 
 """
@@ -36,12 +36,12 @@ Eigenvalues (sorted by decreasing real part) and eigenvectors that decide the
 stability of the steady state `u` of the point model: those of the Jacobian
 for an ODE, the rightmost roots of the characteristic equation for a DDE.
 """
-function stability_eigen(u, m::Model, p; delay_settings = DelaySpectrumSettings())
+function stability_eigen(u, m::Model, p; delay_settings=DelaySpectrumSettings())
     if has_delays(m)
-        return delay_eigen(delay_system(u, m, p)...; settings = delay_settings)
+        return delay_eigen(delay_system(u, m, p)...; settings=delay_settings)
     end
     F = eigen(jacobian(u, m, p))
-    o = sortperm(F.values, by = real, rev = true)
+    o = sortperm(F.values; by=real, rev=true)
     return ComplexF64.(F.values[o]), ComplexF64.(F.vectors[:, o])
 end
 
@@ -55,25 +55,42 @@ Integrate the DDE model `m` from `u0` (DelayDiffEq.jl, method of steps with
 Tsit5). The history before t = 0 is `history(t)` if given, otherwise the
 constant `u0`.
 """
-function simulate_dde(m::Model, p, u0, tspan; history = nothing, save_every = 0.05, abstol = 1e-9, reltol = 1e-7, progress = false)
+function simulate_dde(
+    m::Model,
+    p,
+    u0,
+    tspan;
+    history=nothing,
+    save_every=0.05,
+    abstol=1e-9,
+    reltol=1e-7,
+    progress=false,
+)
     n = n_variables(m)
     τs = delay_values(m, p)
     any(<(0), τs) && error("Negative delay: τ = $τs")
     hist = isnothing(history) ? (t -> u0) : history
-    h(q, t; idxs = nothing) = isnothing(idxs) ? hist(t) : hist(t)[idxs]
+    h(q, t; idxs=nothing) = isnothing(idxs) ? hist(t) : hist(t)[idxs]
     dl = m.delays
     function f!(du, u, hf, q, t)
         lagged = Vector{eltype(u)}(undef, n * length(τs))
         for (j, τ) in enumerate(τs)
-            lagged[(j-1)*n+1:j*n] .= τ == 0 ? u : hf(q, t - τ)
+            lagged[((j - 1) * n + 1):(j * n)] .= τ == 0 ? u : hf(q, t - τ)
         end
         dl.rhs_iip(du, u, lagged, q)
         return du
     end
     lags = filter(>(0), τs)
-    prob = DDE.DDEProblem(f!, u0, h, tspan, p; constant_lags = lags)
-    return with_progress("t =", tspan[2]; shown = progress) do bar
-        DDE.solve(prob, DDE.MethodOfSteps(ODE.Tsit5()); saveat = save_every, abstol, reltol, callback = progress_callback(bar))
+    prob = DDE.DDEProblem(f!, u0, h, tspan, p; constant_lags=lags)
+    return with_progress("t =", tspan[2]; shown=progress) do bar
+        return DDE.solve(
+            prob,
+            DDE.MethodOfSteps(ODE.Tsit5());
+            saveat=save_every,
+            abstol,
+            reltol,
+            callback=progress_callback(bar),
+        )
     end
 end
 
@@ -99,16 +116,16 @@ struct DelayEig{F} <: BK.AbstractEigenSolver
 end
 DelayEig(system) = DelayEig(system, DelaySpectrumSettings())
 
-function (e::DelayEig)(J, nev; iter = nothing, state = nothing, kwargs...)
+function (e::DelayEig)(J, nev; iter=nothing, state=nothing, kwargs...)
     if isnothing(iter) || isnothing(state)
         # no point to evaluate the delays at (e.g. normal forms): plain eigenvalues
         F = eigen(Matrix(J))
-        o = sortperm(F.values, by = real, rev = true)
+        o = sortperm(F.values; by=real, rev=true)
         return ComplexF64.(F.values[o]), ComplexF64.(F.vectors[:, o]), true, 1
     end
     x, p = BK.getx(state), BK.getparams(iter, state)
     A0, As, τs = e.system(x, p)
-    λ, V = delay_eigen(Matrix(A0), Matrix.(As), τs; settings = e.settings, nev)
+    λ, V = delay_eigen(Matrix(A0), Matrix.(As), τs; settings=e.settings, nev)
     return λ, V, true, 1
 end
 
@@ -132,14 +149,14 @@ _taus(m::Model, q) = collect(m.delays.taus_oop(collect(promote(values(q)...))))
 
 function _fold_residual(X, q, m::Model, name1, c)
     n = n_variables(m)
-    u, v, p1 = X[1:n], X[n+1:2n], X[end]
+    u, v, p1 = X[1:n], X[(n + 1):2n], X[end]
     qq = set_param(q, name1, p1)
     return vcat(m.rhs_oop(u, qq), m.jac_oop(u, qq) * v, dot(c, v) - 1)
 end
 
 function _hopf_residual(X, q, m::Model, name1, cr, ci)
     n = n_variables(m)
-    u, vr, vi, ω, p1 = X[1:n], X[n+1:2n], X[2n+1:3n], X[3n+1], X[end]
+    u, vr, vi, ω, p1 = X[1:n], X[(n + 1):2n], X[(2n + 1):3n], X[3n + 1], X[end]
     qq = set_param(q, name1, p1)
     J0 = m.delays.jac_now(u, qq)
     JL = m.delays.jac_lag(u, qq)
@@ -148,22 +165,27 @@ function _hopf_residual(X, q, m::Model, name1, cr, ci)
     Rr = -ω .* vi .- J0 * vr
     Ri = ω .* vr .- J0 * vi
     for j in eachindex(τs)
-        Jj = JL[:, (j-1)*n+1:j*n]
+        Jj = JL[:, ((j - 1) * n + 1):(j * n)]
         cs, sn = cos(ω * τs[j]), sin(ω * τs[j])       # e^{-iωτ} = cs - i sn
         Rr = Rr .- Jj * (cs .* vr .+ sn .* vi)
         Ri = Ri .- Jj * (cs .* vi .- sn .* vr)
     end
-    return vcat(m.rhs_oop(u, qq), Rr, Ri, dot(cr, vr) + dot(ci, vi) - 1, dot(cr, vi) - dot(ci, vr))
+    return vcat(
+        m.rhs_oop(u, qq), Rr, Ri, dot(cr, vr) + dot(ci, vi) - 1, dot(cr, vi) - dot(ci, vr)
+    )
 end
 
 "Spectrum summary at a point of a DDE codim-2 curve: unstable roots (all and real), excluding the critical ones."
-function _curve_spectrum(m::Model, u, q; settings = DelaySpectrumSettings())
+function _curve_spectrum(m::Model, u, q; settings=DelaySpectrumSettings())
     # past a negative delay the curve stops (see _delays_valid); mark the point
-    any(<(0), delay_values(m, q)) && return (unstable_roots = -1, unstable_real_roots = -1)
-    λ, _ = stability_eigen(u, m, q; delay_settings = settings)
+    any(<(0), delay_values(m, q)) && return (unstable_roots=-1, unstable_real_roots=-1)
+    λ, _ = stability_eigen(u, m, q; delay_settings=settings)
     tol = 1e-6 * (1 + maximum(abs, λ[1:min(end, 4)]))
     unst = filter(x -> real(x) > tol, λ)
-    return (unstable_roots = length(unst), unstable_real_roots = count(x -> abs(imag(x)) <= tol, unst))
+    return (
+        unstable_roots=length(unst),
+        unstable_real_roots=count(x -> abs(imag(x)) <= tol, unst),
+    )
 end
 
 """
@@ -176,23 +198,37 @@ the parameter `name2` over `range2`, keeping the first parameter in
 where ω reaches 0. Returns the BifurcationKit branch: `param` is the
 second parameter, and the record holds the first one (and ω for Hopf).
 """
-function dde_fold_curve(m::Model, br, i, name2, range2; settings = ContinuationSettings(), range1 = nothing)
+function dde_fold_curve(
+    m::Model, br, i, name2, range2; settings=ContinuationSettings(), range1=nothing
+)
     sp = br.specialpoint[i]
     name1 = BK.get_lens_symbol(BK.getlens(br))
     q0 = set(getparams(br), BK.getlens(br), sp.param)
     n = n_variables(m)
     λ, V = stability_eigen(sp.x, m, q0)
     k = argmin(abs.(λ))
-    v0 = real.(V[:, k]); v0 ./= norm(v0)
+    v0 = real.(V[:, k])
+    v0 ./= norm(v0)
     X0 = vcat(sp.x, v0, sp.param)
     F(X, q) = _fold_residual(X, q, m, name1, v0)
     # record_from_solution gets the value of the continued parameter (name2)
-    rec = (X, p2; k...) -> merge(NamedTuple{(name1,)}((X[end],)),
-                                 _curve_spectrum(m, X[1:n], set_param(set_param(q0, name2, p2), name1, X[end])))
-    prob = BifurcationProblem(F, X0, q0, param_lens(m, name2); J = (X, q) -> ForwardDiff.jacobian(x -> F(x, q), X),
-                              record_from_solution = rec)
-    c = _codim2_continuation(prob, range2, settings; valid = _curve_valid(m, q0, name1, name2, range1))
-    return _trim_curve(c, name1; hopf = false)
+    rec =
+        (X, p2; k...) -> merge(
+            NamedTuple{(name1,)}((X[end],)),
+            _curve_spectrum(m, X[1:n], set_param(set_param(q0, name2, p2), name1, X[end])),
+        )
+    prob = BifurcationProblem(
+        F,
+        X0,
+        q0,
+        param_lens(m, name2);
+        J=(X, q) -> ForwardDiff.jacobian(x -> F(x, q), X),
+        record_from_solution=rec,
+    )
+    c = _codim2_continuation(
+        prob, range2, settings; valid=_curve_valid(m, q0, name1, name2, range1)
+    )
+    return _trim_curve(c, name1; hopf=false)
 end
 
 # The point at which a curve was stopped (negative delay, out of range, ω = 0)
@@ -202,26 +238,35 @@ end
 function _trim_curve(c, name1; hopf)
     ok = c.unstable_roots .>= 0
     hopf && (ok .&= c.ω .> 1e-6)
-    ends_at_bt = hopf && any(i -> !ok[i] && c.unstable_roots[i] >= 0 && c.ω[i] <= 1e-6, eachindex(ok))
+    ends_at_bt =
+        hopf &&
+        any(i -> !ok[i] && c.unstable_roots[i] >= 0 && c.ω[i] <= 1e-6, eachindex(ok))
     # keep the longest valid stretch containing the starting point
-    cols = (param = c.param[ok], unstable_roots = c.unstable_roots[ok], unstable_real_roots = c.unstable_real_roots[ok])
+    cols = (
+        param=c.param[ok],
+        unstable_roots=c.unstable_roots[ok],
+        unstable_real_roots=c.unstable_real_roots[ok],
+    )
     cols = merge(NamedTuple{(name1,)}((getproperty(c, name1)[ok],)), cols)
-    hopf && (cols = merge(cols, (ω = c.ω[ok],)))
-    return merge(cols, (specialpoint = c.specialpoint, ends_at_bt = ends_at_bt))
+    hopf && (cols = merge(cols, (ω=c.ω[ok],)))
+    return merge(cols, (specialpoint=c.specialpoint, ends_at_bt=ends_at_bt))
 end
 
 # a codim-2 curve stops where a delay would become negative, where the first
 # parameter leaves range1, and (Hopf curves) where ω reaches 0 (a Bogdanov–Takens point)
-function _curve_valid(m, q0, name1, name2, range1; iω = nothing)
+function _curve_valid(m, q0, name1, name2, range1; iω=nothing)
     return function (X, p2)
-        all(>=(0), delay_values(m, set_param(set_param(q0, name2, p2), name1, X[end]))) || return false
+        all(>=(0), delay_values(m, set_param(set_param(q0, name2, p2), name1, X[end]))) ||
+            return false
         isnothing(range1) || range1[1] <= X[end] <= range1[2] || return false
         isnothing(iω) || X[iω] > 1e-6 || return false
         return true
     end
 end
 
-function dde_hopf_curve(m::Model, br, i, name2, range2; settings = ContinuationSettings(), range1 = nothing)
+function dde_hopf_curve(
+    m::Model, br, i, name2, range2; settings=ContinuationSettings(), range1=nothing
+)
     sp = br.specialpoint[i]
     name1 = BK.get_lens_symbol(BK.getlens(br))
     q0 = set(getparams(br), BK.getlens(br), sp.param)
@@ -234,20 +279,45 @@ function dde_hopf_curve(m::Model, br, i, name2, range2; settings = ContinuationS
     X0 = vcat(sp.x, real.(v), imag.(v), imag(λ[k]), sp.param)
     cr, ci = real.(v), imag.(v)
     F(X, q) = _hopf_residual(X, q, m, name1, cr, ci)
-    rec = (X, p2; k...) -> merge(NamedTuple{(name1, :ω)}((X[end], X[3n+1])),
-                                  _curve_spectrum(m, X[1:n], set_param(set_param(q0, name2, p2), name1, X[end])))
-    prob = BifurcationProblem(F, X0, q0, param_lens(m, name2); J = (X, q) -> ForwardDiff.jacobian(x -> F(x, q), X),
-                              record_from_solution = rec)
-    c = _codim2_continuation(prob, range2, settings; valid = _curve_valid(m, q0, name1, name2, range1; iω = 3n + 1))
-    return _trim_curve(c, name1; hopf = true)
+    rec =
+        (X, p2; k...) -> merge(
+            NamedTuple{(name1, :ω)}((X[end], X[3n + 1])),
+            _curve_spectrum(m, X[1:n], set_param(set_param(q0, name2, p2), name1, X[end])),
+        )
+    prob = BifurcationProblem(
+        F,
+        X0,
+        q0,
+        param_lens(m, name2);
+        J=(X, q) -> ForwardDiff.jacobian(x -> F(x, q), X),
+        record_from_solution=rec,
+    )
+    c = _codim2_continuation(
+        prob, range2, settings; valid=_curve_valid(m, q0, name1, name2, range1; iω=3n + 1)
+    )
+    return _trim_curve(c, name1; hopf=true)
 end
 
-function _codim2_continuation(prob, range2, s; valid = (X, p2) -> true)
-    opts = ContinuationPar(p_min = range2[1], p_max = range2[2], ds = s.ds, dsmax = s.dsmax,
-                           max_steps = s.max_steps_codim2, detect_bifurcation = 0, detect_fold = false)
+function _codim2_continuation(prob, range2, s; valid=(X, p2) -> true)
+    opts = ContinuationPar(;
+        p_min=range2[1],
+        p_max=range2[2],
+        ds=s.ds,
+        dsmax=s.dsmax,
+        max_steps=s.max_steps_codim2,
+        detect_bifurcation=0,
+        detect_fold=false,
+    )
     stop_if_invalid(z, tau, step, contres; k...) = valid(z.u, z.p)
-    return continuation(prob, PALC(), opts; bothside = Val(true), normC = norminf, verbosity = s.verbosity,
-                        finalise_solution = stop_if_invalid)
+    return continuation(
+        prob,
+        PALC(),
+        opts;
+        bothside=Val(true),
+        normC=norminf,
+        verbosity=s.verbosity,
+        finalise_solution=stop_if_invalid,
+    )
 end
 
 """
@@ -262,10 +332,22 @@ function dde_codim2_points(c, kind, name1)
     p1 = getproperty(c, name1)
     nu, nr = c.unstable_roots, c.unstable_real_roots
     for i in 2:length(c.param)
-        (nu[i] < 0 || nu[i-1] < 0) && continue
-        if nu[i] != nu[i-1]
-            t = nr[i] != nr[i-1] ? (kind == :hopf ? :zh : :bt) : (kind == :hopf ? :hh : :zh)
-            push!(out, (type = t, on = kind, p1 = (p1[i] + p1[i-1]) / 2, p2 = (c.param[i] + c.param[i-1]) / 2))
+        (nu[i] < 0 || nu[i - 1] < 0) && continue
+        if nu[i] != nu[i - 1]
+            t = if nr[i] != nr[i - 1]
+                (kind == :hopf ? :zh : :bt)
+            else
+                (kind == :hopf ? :hh : :zh)
+            end
+            push!(
+                out,
+                (
+                    type=t,
+                    on=kind,
+                    p1=(p1[i] + p1[i - 1]) / 2,
+                    p2=(c.param[i] + c.param[i - 1]) / 2,
+                ),
+            )
         end
     end
     # a Hopf curve that ends with ω → 0 has reached a Bogdanov–Takens point:
@@ -275,7 +357,15 @@ function dde_codim2_points(c, kind, name1)
         a, b = ω[1] < ω[n] ? (2, 1) : (n - 1, n)
         s = ω[b]^2 / (ω[a]^2 - ω[b]^2)
         if isfinite(s) && 0 <= s < 2
-            push!(out, (type = :bt, on = kind, p1 = p1[b] + s * (p1[b] - p1[a]), p2 = c.param[b] + s * (c.param[b] - c.param[a])))
+            push!(
+                out,
+                (
+                    type=:bt,
+                    on=kind,
+                    p1=p1[b] + s * (p1[b] - p1[a]),
+                    p2=c.param[b] + s * (c.param[b] - c.param[a]),
+                ),
+            )
         end
     end
     return out
@@ -294,7 +384,7 @@ Hopf point (within `prange`), start next to the steady state, integrate to
 over the final `window` (for every record variable) and the period.
 Returns a [`CycleBranch`](@ref); values where the run settles to a steady state are left out.
 """
-function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n = 25, t_end = 400.0, window = 100.0)
+function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, window=100.0)
     r = m.record[1]
     ir = variable_index(m, r)
     # the unstable side: compare the spectrum just to each side of the Hopf point
@@ -304,10 +394,10 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n = 25, t_end = 400.
     for s in (+1, -1)
         q = set_param(p, name, sp.param + s * δ)
         u, ok = newton(m, q, us)
-        ok && real(leading_eigenvalue(u, m, q)) > 0 && (side = s; break)
+        ok && real(leading_eigenvalue(u, m, q)) > 0 && (side=s; break)
     end
     stop = side > 0 ? prange[2] : prange[1]
-    vals = range(sp.param + side * δ, stop, length = n)
+    vals = range(sp.param + side * δ, stop; length=n)
     rec = m.record
     irec = [variable_index(m, x) for x in rec]
     P, T = Float64[], Float64[]
@@ -319,7 +409,9 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n = 25, t_end = 400.
         ok && (u = u2)
         λ, w = leading_point_mode(u, m, q)
         sol = _try("simulation at $name = $v") do
-            simulate(m, q, u .+ 1e-2 .* (1 + norm(u)) .* real.(w), (0.0, t_end); save_every = 0.05)
+            return simulate(
+                m, q, u .+ 1e-2 .* (1 + norm(u)) .* real.(w), (0.0, t_end); save_every=0.05
+            )
         end
         isnothing(sol) && continue
         t = sol.t
@@ -327,9 +419,11 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n = 25, t_end = 400.
         w_ = findall(>=(t[end] - window), t)
         amp = maximum(x[w_]) - minimum(x[w_])
         amp < 1e-6 * (1 + abs(x[end])) && continue
-        push!(P, v); push!(T, estimate_period(t[w_], x[w_]))
+        push!(P, v)
+        push!(T, estimate_period(t[w_], x[w_]))
         for (k, i) in enumerate(irec)
-            push!(mx[k], maximum(sol[i, w_])); push!(mn[k], minimum(sol[i, w_]))
+            push!(mx[k], maximum(sol[i, w_]))
+            push!(mn[k], minimum(sol[i, w_]))
         end
     end
     o = sortperm(P)

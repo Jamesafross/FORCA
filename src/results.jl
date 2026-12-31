@@ -9,13 +9,23 @@ const RESULTS_FORMAT = 1            # goes up when the layout changes in a way t
 const _Dict = OrderedDict{String,Any}
 
 # name => values for each of `names`, with one column of `table` each
-_by_name(names, columns) = _Dict(String(n) => collect(Float64, c) for (n, c) in zip(names, columns))
+function _by_name(names, columns)
+    return _Dict(String(n) => collect(Float64, c) for (n, c) in zip(names, columns))
+end
 _state(m::Model, u) = _Dict(String(n) => Float64(x) for (n, x) in zip(variable_names(m), u))
-_states(m::Model, us) = _by_name(variable_names(m), [[u[i] for u in us] for i in 1:n_variables(m)])
+function _states(m::Model, us)
+    return _by_name(variable_names(m), [[u[i] for u in us] for i in 1:n_variables(m)])
+end
 
 function _header(kind, m::Model, p, parameters, ranges)
-    d = _Dict("format" => RESULTS_FORMAT, "kind" => kind, "model" => m.name, "variables" => String.(collect(variable_names(m))),
-              "parameters" => _Dict(String(n) => Float64(getproperty(p, n)) for n in user_parameters(m)))
+    d = _Dict(
+        "format" => RESULTS_FORMAT,
+        "kind" => kind,
+        "model" => m.name,
+        "variables" => String.(collect(variable_names(m))),
+        "parameters" =>
+            _Dict(String(n) => Float64(getproperty(p, n)) for n in user_parameters(m)),
+    )
     for (key, name, range) in zip(("param", "param2"), parameters, ranges)
         d[key * "_name"] = String(name)
         d[key * "_range"] = collect(Float64, range)
@@ -26,23 +36,56 @@ end
 
 # Names such as LPC1, LPC2, for points that have none, in the order they are added
 function _add_numbered!(points, letters, fields)
-    n = count(q -> startswith(q["name"], letters) && all(isdigit, chopprefix(q["name"], letters)), points) + 1
-    push!(points, _Dict("name" => "$letters$n", fields...))
+    n =
+        count(
+            q ->
+                startswith(q["name"], letters) &&
+                all(isdigit, chopprefix(q["name"], letters)),
+            points,
+        ) + 1
+    return push!(points, _Dict("name" => "$letters$n", fields...))
 end
 
-const CYCLE_POINTS = Dict(:fold => ("LPC", "fold_of_cycles"), :pd => ("PD", "period_doubling"), :ns => ("NS", "neimark_sacker"),
-                          :bp => ("BPC", "branch_point_of_cycles"), :snic => ("SNIC", "snic"), :homoclinic => ("HOM", "homoclinic"))
+const CYCLE_POINTS = Dict(
+    :fold => ("LPC", "fold_of_cycles"),
+    :pd => ("PD", "period_doubling"),
+    :ns => ("NS", "neimark_sacker"),
+    :bp => ("BPC", "branch_point_of_cycles"),
+    :snic => ("SNIC", "snic"),
+    :homoclinic => ("HOM", "homoclinic"),
+)
 
 function _add_cycle!(d, m::Model, c::CycleBranch, from)
     rec, name = recorded_variables(m), "cycle_$from"
-    push!(d["branches"], _Dict("name" => name, "type" => "cycle", "from" => from, "param" => copy(c.values),
-                               "max" => _by_name(rec, eachcol(c.high)), "min" => _by_name(rec, eachcol(c.low)), "period" => copy(c.period),
-                               # cycles found by simulation (delay equations) have no multiplier
-                               "largest_multiplier" => has_delays(m) ? fill(NaN, length(c.values)) : copy(c.multiplier), "stable" => collect(Bool, is_stable(c))))
+    push!(
+        d["branches"],
+        _Dict(
+            "name" => name,
+            "type" => "cycle",
+            "from" => from,
+            "param" => copy(c.values),
+            "max" => _by_name(rec, eachcol(c.high)),
+            "min" => _by_name(rec, eachcol(c.low)),
+            "period" => copy(c.period),
+            # cycles found by simulation (delay equations) have no multiplier
+            "largest_multiplier" =>
+                has_delays(m) ? fill(NaN, length(c.values)) : copy(c.multiplier),
+            "stable" => collect(Bool, is_stable(c)),
+        ),
+    )
     for e in c.events
         letters, type = CYCLE_POINTS[e.type]
-        _add_numbered!(d["points"], letters, ["type" => type, "branch" => name, "param" => e.value,
-                                              "max" => _Dict(String(r) => x for (r, x) in zip(rec, e.high)), "min" => _Dict(String(r) => x for (r, x) in zip(rec, e.low))])
+        _add_numbered!(
+            d["points"],
+            letters,
+            [
+                "type" => type,
+                "branch" => name,
+                "param" => e.value,
+                "max" => _Dict(String(r) => x for (r, x) in zip(rec, e.high)),
+                "min" => _Dict(String(r) => x for (r, x) in zip(rec, e.low)),
+            ],
+        )
     end
 end
 
@@ -69,43 +112,99 @@ hopf = [q["param"] for q in d["points"] if q["type"] == "hopf"]
 
 [`save_results`](@ref) writes it to a JSON file and [`load_results`](@ref) reads it back.
 """
-results_dict(res::ContinuationResult) = haskey(res, :homogeneous) ? _space_dict(res) : _steady_state_dict(res)
+function results_dict(res::ContinuationResult)
+    return haskey(res, :homogeneous) ? _space_dict(res) : _steady_state_dict(res)
+end
 
-const POINT_TYPES = Dict(:bp => "branch_point", :nd => "branch_point", :real => "branch_point")
+const POINT_TYPES = Dict(
+    :bp => "branch_point", :nd => "branch_point", :real => "branch_point"
+)
 _point_type(t::Symbol) = get(POINT_TYPES, t, String(t))
 
 function _steady_state_dict(res)
     m, p, s1 = res.model, res.params, res.param1
     two = !isnothing(res.param2)
-    d = _header("steady-state", m, p, two ? (s1, res.param2) : (s1,), two ? (res.range1, res.range2) : (res.range1,))
+    d = _header(
+        "steady-state",
+        m,
+        p,
+        two ? (s1, res.param2) : (s1,),
+        two ? (res.range1, res.range2) : (res.range1,),
+    )
     names = _point_names(res)
     for (b, br) in enumerate(res.equilibria)
-        values = length(br.sol) == length(br.param) ? _states(m, [s.x for s in br.sol]) :
-                 _by_name(recorded_variables(m), [getproperty(br, r) for r in recorded_variables(m)])
-        push!(d["branches"], _Dict("name" => "steady_$b", "type" => "steady", "param" => collect(Float64, br.param), "values" => values,
-                                   "stable" => collect(Bool, br.stable)))
+        values = if length(br.sol) == length(br.param)
+            _states(m, [s.x for s in br.sol])
+        else
+            _by_name(recorded_variables(m), [getproperty(br, r) for r in recorded_variables(m)])
+        end
+        push!(
+            d["branches"],
+            _Dict(
+                "name" => "steady_$b",
+                "type" => "steady",
+                "param" => collect(Float64, br.param),
+                "values" => values,
+                "stable" => collect(Bool, br.stable),
+            ),
+        )
     end
-    for ((b, i), name) in sort(collect(names), by = q -> (res.equilibria[q[1][1]].specialpoint[q[1][2]].param, q[2]))
+    for ((b, i), name) in sort(
+        collect(names); by=q -> (res.equilibria[q[1][1]].specialpoint[q[1][2]].param, q[2])
+    )
         br = res.equilibria[b]
         sp = br.specialpoint[i]
-        q = _Dict("name" => name, "type" => _point_type(sp.type), "branch" => "steady_$b", "param" => Float64(sp.param), "state" => _state(m, sp.x))
+        q = _Dict(
+            "name" => name,
+            "type" => _point_type(sp.type),
+            "branch" => "steady_$b",
+            "param" => Float64(sp.param),
+            "state" => _state(m, sp.x),
+        )
         sp.type == :hopf && (q["omega"] = abs(imag(_hopf_eig(m, br, sp))))
         push!(d["points"], q)
     end
     for o in res.orbits
-        from = only(name for ((b, i), name) in names if res.equilibria[b].specialpoint[i] === o.from)
+        from = only(
+            name for ((b, i), name) in names if res.equilibria[b].specialpoint[i] === o.from
+        )
         _add_cycle!(d, m, o.branch, from)
     end
     two || return d
-    for (type, letter, curves) in (("fold", "F", res.folds), ("hopf", "H", res.hopfs)), (c, cv) in enumerate(curves)
-        push!(d["curves"], _Dict("name" => "$(letter)_$c", "type" => type, "param" => collect(Float64, getproperty(cv, s1)), "param2" => collect(Float64, cv.param)))
+    for (type, letter, curves) in (("fold", "F", res.folds), ("hopf", "H", res.hopfs)),
+        (c, cv) in enumerate(curves)
+
+        push!(
+            d["curves"],
+            _Dict(
+                "name" => "$(letter)_$c",
+                "type" => type,
+                "param" => collect(Float64, getproperty(cv, s1)),
+                "param2" => collect(Float64, cv.param),
+            ),
+        )
     end
     for (c, sw) in enumerate(res.switched)
-        push!(d["curves"], _Dict("name" => "from_$(uppercase(String(sw.from)))_$c", "type" => "switched", "param" => collect(Float64, getproperty(sw.curve, s1)),
-                                 "param2" => collect(Float64, sw.curve.param)))
+        push!(
+            d["curves"],
+            _Dict(
+                "name" => "from_$(uppercase(String(sw.from)))_$c",
+                "type" => "switched",
+                "param" => collect(Float64, getproperty(sw.curve, s1)),
+                "param2" => collect(Float64, sw.curve.param),
+            ),
+        )
     end
     for q in res.codim2_points
-        push!(d["curve_points"], _Dict("type" => point_label(string(q.type)), "param" => Float64(q.p1), "param2" => Float64(q.p2), "on" => [String(q.on)]))
+        push!(
+            d["curve_points"],
+            _Dict(
+                "type" => point_label(string(q.type)),
+                "param" => Float64(q.p1),
+                "param2" => Float64(q.p2),
+                "on" => [String(q.on)],
+            ),
+        )
     end
     return d
 end
@@ -114,22 +213,56 @@ function _space_dict(res)
     m, G, r = res.model, res.G, String(res.model.record[1])
     d = _header("space", m, res.params, (res.param1,), (res.range1,))
     column(br, part) = _Dict(r => collect(Float64, getproperty(br, Symbol(r, part))))
-    start(pt) = (i = findfirst(q -> q["type"] == "branch_point" && q["param"] == pt.from.param, d["points"]); isnothing(i) ? "" : d["points"][i]["name"])
+    start(pt) = (
+        i=findfirst(
+            q -> q["type"] == "branch_point" && q["param"] == pt.from.param, d["points"]
+        );
+        isnothing(i) ? "" : d["points"][i]["name"]
+    )
     function add!(name, type, br, more...)
-        push!(d["branches"], _Dict("name" => name, "type" => type, more..., "param" => collect(Float64, br.param), "mean" => column(br, "_mean"),
-                                   "max" => column(br, "_max"), "min" => column(br, "_min"), "stable" => collect(Bool, br.stable)))
+        push!(
+            d["branches"],
+            _Dict(
+                "name" => name,
+                "type" => type,
+                more...,
+                "param" => collect(Float64, br.param),
+                "mean" => column(br, "_mean"),
+                "max" => column(br, "_max"),
+                "min" => column(br, "_min"),
+                "stable" => collect(Bool, br.stable),
+            ),
+        )
         for sp in br.specialpoint
             sp.type in (:fold, :hopf, :bp, :nd) || continue
-            _add_numbered!(d["points"], Dict(:fold => "F", :hopf => "H", :bp => "B", :nd => "B")[sp.type],
-                           ["type" => _point_type(sp.type), "branch" => name, "param" => Float64(sp.param), "double" => sp.type == :nd])
+            _add_numbered!(
+                d["points"],
+                Dict(:fold => "F", :hopf => "H", :bp => "B", :nd => "B")[sp.type],
+                [
+                    "type" => _point_type(sp.type),
+                    "branch" => name,
+                    "param" => Float64(sp.param),
+                    "double" => sp.type == :nd,
+                ],
+            )
         end
     end
     foreach(((b, br),) -> add!("steady_$b", "steady", br), enumerate(res.homogeneous))
     for (i, pt) in enumerate(res.patterns)
         sol, n = pt.branch.sol[end], G.grid.n_points
         place = grid_coordinates(G, set_param(res.params, res.param1, sol.p))
-        axes_ = G.grid.dims == 1 ? ["x" => collect(Float64, place)] : ["x" => collect(Float64, place[1]), "y" => collect(Float64, place[2])]
-        profile = _Dict("param" => Float64(sol.p), axes_..., "values" => _by_name(variable_names(m), [sol.x[(v-1)*n+1:v*n] for v in 1:G.n]))
+        axes_ = if G.grid.dims == 1
+            ["x" => collect(Float64, place)]
+        else
+            ["x" => collect(Float64, place[1]), "y" => collect(Float64, place[2])]
+        end
+        profile = _Dict(
+            "param" => Float64(sol.p),
+            axes_...,
+            "values" => _by_name(
+                variable_names(m), [sol.x[((v - 1) * n + 1):(v * n)] for v in 1:G.n]
+            ),
+        )
         add!("pattern_$i", "pattern", pt.branch, "from" => start(pt), "profile" => profile)
     end
     return d
@@ -139,15 +272,36 @@ function results_dict(found::BranchMap)
     m, nm = found.model, found.name
     d = _header("branches", m, found.params, (nm,), (found.range,))
     l = found.line
-    isnothing(l) || (d["line"] = _Dict("names" => String.(collect(l.names)), "from" => collect(l.from), "to" => collect(l.to)))
+    isnothing(l) || (
+        d["line"] = _Dict(
+            "names" => String.(collect(l.names)),
+            "from" => collect(l.from),
+            "to" => collect(l.to),
+        )
+    )
     for (b, br) in enumerate(found.branches)
-        push!(d["branches"], _Dict("name" => "steady_$b", "type" => "steady", "param" => copy(br.values), "values" => _states(m, br.states),
-                                   "growth" => copy(br.growths), "stable" => collect(Bool, br.growths .< 0)))
+        push!(
+            d["branches"],
+            _Dict(
+                "name" => "steady_$b",
+                "type" => "steady",
+                "param" => copy(br.values),
+                "values" => _states(m, br.states),
+                "growth" => copy(br.growths),
+                "stable" => collect(Bool, br.growths .< 0),
+            ),
+        )
     end
     for f in found.followed
         o = f.point.onset
-        q = _Dict("name" => f.point.name, "type" => _point_type(o.type), "branch" => "steady_$(f.point.branch)", "param" => o.param,
-                  "state" => _state(m, o.state), "unstable_side" => o.unstable_above ? "above" : "below")
+        q = _Dict(
+            "name" => f.point.name,
+            "type" => _point_type(o.type),
+            "branch" => "steady_$(f.point.branch)",
+            "param" => o.param,
+            "state" => _state(m, o.state),
+            "unstable_side" => o.unstable_above ? "above" : "below",
+        )
         o.k > 0 && (q["wavenumber"] = o.k)
         o.ω > 0 && (q["omega"] = o.ω)
         push!(d["points"], q)
@@ -158,52 +312,116 @@ function results_dict(found::BranchMap)
     end
     foreach(w -> _add_wave!(d, m, found.params, w.second, found.set, w.first), found.waves)
     isnothing(l) || foreach(q -> q["param2"] = second_value(l, q["param"]), d["points"])
-    isnothing(l) || foreach(b -> b["param2"] = second_value.(Ref(l), b["param"]), d["branches"])
+    isnothing(l) ||
+        foreach(b -> b["param2"] = second_value.(Ref(l), b["param"]), d["branches"])
     d["warnings"] = String.(branch_warnings(found))
     return d
 end
 
 function _add_pattern!(d, m::Model, br::PatternBranch, v0, from)
     names, name, pts = variable_names(m), "pattern_$from", br.points
-    extreme(f) = _by_name(names, [[f(view(q.U, :, i)) for q in pts] for i in eachindex(names)])
-    b = _Dict("name" => name, "type" => "pattern", "from" => from, "wavenumber" => br.k, "param" => [q.param for q in pts], "max" => extreme(maximum),
-              "min" => extreme(minimum), "growth" => [q.growth for q in pts], "stable" => pattern_is_stable(br))
+    extreme(f) =
+        _by_name(names, [[f(view(q.U, :, i)) for q in pts] for i in eachindex(names)])
+    b = _Dict(
+        "name" => name,
+        "type" => "pattern",
+        "from" => from,
+        "wavenumber" => br.k,
+        "param" => [q.param for q in pts],
+        "max" => extreme(maximum),
+        "min" => extreme(minimum),
+        "growth" => [q.growth for q in pts],
+        "stable" => pattern_is_stable(br),
+    )
     near = _stable_pattern_near(br, v0)
     if !isnothing(near)
         x, U = _whole_wavelength(br, near)
-        b["profile"] = _Dict("param" => near.param, "x" => x, "values" => _by_name(names, eachcol(U)))
+        b["profile"] = _Dict(
+            "param" => near.param, "x" => x, "values" => _by_name(names, eachcol(U))
+        )
     end
     push!(d["branches"], b)
     for f in br.folds
         q = pts[findfirst(q -> q.param == f, pts)]
-        _add_numbered!(d["points"], "PF", ["type" => "fold_of_patterns", "branch" => name, "param" => f,
-                                           "max" => _state(m, maximum(q.U, dims = 1)), "min" => _state(m, minimum(q.U, dims = 1))])
+        _add_numbered!(
+            d["points"],
+            "PF",
+            [
+                "type" => "fold_of_patterns",
+                "branch" => name,
+                "param" => f,
+                "max" => _state(m, maximum(q.U; dims=1)),
+                "min" => _state(m, minimum(q.U; dims=1)),
+            ],
+        )
     end
 end
 
 function _add_wave!(d, m::Model, p, br::WaveBranch, v0, from)
     name, pts = "wave_$from", br.points
-    rec = [(r, a) for r in recorded_variables(m) for a in findall(==(variable_index(m, r)), br.split.core)]
+    rec = [
+        (r, a) for r in recorded_variables(m) for
+        a in findall(==(variable_index(m, r)), br.split.core)
+    ]
     range_of(q) = [_wave_extrema(q, a) for (_, a) in rec]
     ranges = range_of.(pts)
     column(j) = _by_name(first.(rec), [[e[i][j] for e in ranges] for i in eachindex(rec)])
     at(q, j) = _Dict(String(r) => e[j] for ((r, _), e) in zip(rec, range_of(q)))
-    b = _Dict("name" => name, "type" => "wave", "from" => from, "wavenumber" => br.k, "param" => [q.param for q in pts], "speed" => [q.speed for q in pts],
-              "max" => column(2), "min" => column(1), "growth" => [q.growth for q in pts], "local_growth" => [q.lock for q in pts],
-              "stable" => collect(Bool, wave_is_stable(br)))
+    b = _Dict(
+        "name" => name,
+        "type" => "wave",
+        "from" => from,
+        "wavenumber" => br.k,
+        "param" => [q.param for q in pts],
+        "speed" => [q.speed for q in pts],
+        "max" => column(2),
+        "min" => column(1),
+        "growth" => [q.growth for q in pts],
+        "local_growth" => [q.lock for q in pts],
+        "stable" => collect(Bool, wave_is_stable(br)),
+    )
     near = _wave_near(br, v0)
     if !isnothing(near)
         U = wave_profile(m, p, br, near)
-        b["profile"] = _Dict("param" => near.param, "x" => [(i - 1) * 2π / br.k / size(U, 1) for i in axes(U, 1)], "values" => _by_name(variable_names(m), eachcol(U)))
+        b["profile"] = _Dict(
+            "param" => near.param,
+            "x" => [(i - 1) * 2π / br.k / size(U, 1) for i in axes(U, 1)],
+            "values" => _by_name(variable_names(m), eachcol(U)),
+        )
     end
     push!(d["branches"], b)
     for f in br.folds
         q = pts[findfirst(q -> q.param == f, pts)]
-        _add_numbered!(d["points"], "WF", ["type" => "fold_of_waves", "branch" => name, "param" => f, "speed" => q.speed, "max" => at(q, 2), "min" => at(q, 1)])
+        _add_numbered!(
+            d["points"],
+            "WF",
+            [
+                "type" => "fold_of_waves",
+                "branch" => name,
+                "param" => f,
+                "speed" => q.speed,
+                "max" => at(q, 2),
+                "min" => at(q, 1),
+            ],
+        )
     end
     for c in br.changes
-        q = c.kind == :unlock ? ("WU", "neighbours_unlock") : ("WS", "wave_stability_change")
-        _add_numbered!(d["points"], q[1], ["type" => q[2], "branch" => name, "param" => c.param, "speed" => c.speed, (isnan(c.ω) ? [] : ["omega" => c.ω])...])
+        q = if c.kind == :unlock
+            ("WU", "neighbours_unlock")
+        else
+            ("WS", "wave_stability_change")
+        end
+        _add_numbered!(
+            d["points"],
+            q[1],
+            [
+                "type" => q[2],
+                "branch" => name,
+                "param" => c.param,
+                "speed" => c.speed,
+                (isnan(c.ω) ? [] : ["omega" => c.ω])...,
+            ],
+        )
     end
 end
 
@@ -218,17 +436,49 @@ function results_dict(maps::AbstractVector{TwoParMap})
     for map in maps
         dim = "dimension" => map.dimension
         for c in map.curves
-            push!(d["curves"], _Dict("name" => c.name, "type" => _point_type(c.type), dim, "param" => [q.p[1] for q in c.points], "param2" => [q.p[2] for q in c.points],
-                                     "wavenumber" => [q.k for q in c.points], "omega" => [q.ω for q in c.points], "ends" => copy(c.ends)))
+            push!(
+                d["curves"],
+                _Dict(
+                    "name" => c.name,
+                    "type" => _point_type(c.type),
+                    dim,
+                    "param" => [q.p[1] for q in c.points],
+                    "param2" => [q.p[2] for q in c.points],
+                    "wavenumber" => [q.k for q in c.points],
+                    "omega" => [q.ω for q in c.points],
+                    "ends" => copy(c.ends),
+                ),
+            )
         end
         for q in map.points
-            push!(d["curve_points"], _Dict("type" => q.label, "description" => q.name, dim, "param" => q.p[1], "param2" => q.p[2], "wavenumber" => q.k, "omega" => q.ω, "on" => copy(q.curves)))
+            push!(
+                d["curve_points"],
+                _Dict(
+                    "type" => q.label,
+                    "description" => q.name,
+                    dim,
+                    "param" => q.p[1],
+                    "param2" => q.p[2],
+                    "wavenumber" => q.k,
+                    "omega" => q.ω,
+                    "on" => copy(q.curves),
+                ),
+            )
         end
         rg = map.regions
         isnothing(rg) && continue
         # the region of each cell by name: a row for each value of the second parameter
-        push!(d["regions"], _Dict(dim, "names" => String.(rg.names), "param" => collect(Float64, rg.xs), "param2" => collect(Float64, rg.ys),
-                                  "region" => [[String(rg.names[k]) for k in row] for row in eachrow(rg.index)]))
+        push!(
+            d["regions"],
+            _Dict(
+                dim,
+                "names" => String.(rg.names),
+                "param" => collect(Float64, rg.xs),
+                "param2" => collect(Float64, rg.ys),
+                "region" =>
+                    [[String(rg.names[k]) for k in row] for row in eachrow(rg.index)],
+            ),
+        )
     end
     return d
 end
@@ -237,17 +487,35 @@ end
 # JSON
 
 # JSON has no NaN or infinity: NaN becomes null, and an infinite number the string "Inf" or "-Inf"
-_to_json(x::AbstractFloat) = isnan(x) ? nothing : isinf(x) ? (x > 0 ? "Inf" : "-Inf") : x
+_to_json(x::AbstractFloat) =
+    if isnan(x)
+        nothing
+    elseif isinf(x)
+        (x > 0 ? "Inf" : "-Inf")
+    else
+        x
+    end
 _to_json(x::AbstractDict) = _Dict(k => _to_json(v) for (k, v) in x)
-_to_json(x::AbstractVector{<:AbstractFloat}) = all(isfinite, x) ? x : Any[_to_json(v) for v in x]
+function _to_json(x::AbstractVector{<:AbstractFloat})
+    return all(isfinite, x) ? x : Any[_to_json(v) for v in x]
+end
 _to_json(x::AbstractVector) = Any[_to_json(v) for v in x]
 _to_json(x) = x
 
 _from_json(x::AbstractDict) = _Dict(String(k) => _from_json(v) for (k, v) in x)
-_from_json(x::AbstractString) = x == "Inf" ? Inf : x == "-Inf" ? -Inf : String(x)
+_from_json(x::AbstractString) =
+    if x == "Inf"
+        Inf
+    elseif x == "-Inf"
+        -Inf
+    else
+        String(x)
+    end
 function _from_json(x::AbstractVector)
     v = Any[_from_json(y) for y in x]
-    !isempty(v) && all(y -> y isa Union{Nothing,Real} && !(y isa Bool), v) && return Float64[something(y, NaN) for y in v]
+    !isempty(v) &&
+        all(y -> y isa Union{Nothing,Real} && !(y isa Bool), v) &&
+        return Float64[something(y, NaN) for y in v]
     return identity.(v)
 end
 _from_json(x) = x
@@ -259,15 +527,25 @@ Write a bifurcation diagram, every branch and every bifurcation, to one JSON fil
 or such a dictionary. Returns the path. `forca continue` does this by itself, in the folder of its results.
 JSON has no NaN and no infinity: they are written as `null` and `"Inf"`, and [`load_results`](@ref) turns them back.
 """
-function save_results(d::AbstractDict, path = RESULTS_FILE)
+function save_results(d::AbstractDict, path=RESULTS_FILE)
     # a line for each entry, and for each branch, point and curve: small enough, and still readable
-    line(v) = v isa AbstractVector && !isempty(v) && all(x -> x isa AbstractDict, v) ? "[\n    " * join(JSON.json.(v), ",\n    ") * "\n  ]" : JSON.json(v)
+    line(v) =
+        if v isa AbstractVector && !isempty(v) && all(x -> x isa AbstractDict, v)
+            "[\n    " * join(JSON.json.(v), ",\n    ") * "\n  ]"
+        else
+            JSON.json(v)
+        end
     open(path, "w") do io
-        print(io, "{\n  ", join((JSON.json(k) * ": " * line(v) for (k, v) in _to_json(d)), ",\n  "), "\n}\n")
+        return print(
+            io,
+            "{\n  ",
+            join((JSON.json(k) * ": " * line(v) for (k, v) in _to_json(d)), ",\n  "),
+            "\n}\n",
+        )
     end
     return path
 end
-save_results(res, path = RESULTS_FILE) = save_results(results_dict(res), path)
+save_results(res, path=RESULTS_FILE) = save_results(results_dict(res), path)
 
 """
     load_results(path)
@@ -277,12 +555,18 @@ Returns the dictionary described at [`results_dict`](@ref).
 """
 function load_results(path)
     file = isdir(path) ? joinpath(path, RESULTS_FILE) : path
-    isfile(file) || error("No $file. Every `forca continue` writes one; run it again if these results are from an older version")
+    isfile(file) || error(
+        "No $file. Every `forca continue` writes one; run it again if these results are from an older version",
+    )
     return _from_json(JSON.parse(read(file, String)))
 end
 
 # At the end of a command: the file, and where everything is
 function _save_results_file(res, dir)
     save_results(res, joinpath(dir, RESULTS_FILE))
-    println("Saved results in ", dir, "\n($RESULTS_FILE there has every branch and bifurcation in one file)")
+    return println(
+        "Saved results in ",
+        dir,
+        "\n($RESULTS_FILE there has every branch and bifurcation in one file)",
+    )
 end

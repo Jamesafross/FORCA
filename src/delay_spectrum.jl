@@ -39,7 +39,9 @@ end
 
 function delay_spectrum_settings(cfg)
     s = _section(cfg, "delays")
-    return DelaySpectrumSettings(; n_nodes = Int(get(s, "n_nodes", 24)), n_polish = Int(get(s, "n_polish", 12)))
+    return DelaySpectrumSettings(;
+        n_nodes=Int(get(s, "n_nodes", 24)), n_polish=Int(get(s, "n_polish", 12))
+    )
 end
 
 "Chebyshev points x_i = cos(πi/N), i = 0..N, and the differentiation matrix (Trefethen, Spectral Methods in MATLAB)."
@@ -48,11 +50,11 @@ function chebyshev_differentiation(N)
     x = [cos(π * i / N) for i in 0:N]
     c = [(i == 0 || i == N ? 2.0 : 1.0) * (-1)^i for i in 0:N]
     D = zeros(N + 1, N + 1)
-    for i in 1:N+1, j in 1:N+1
+    for i in 1:(N + 1), j in 1:(N + 1)
         i == j && continue
         D[i, j] = (c[i] / c[j]) / (x[i] - x[j])
     end
-    for i in 1:N+1
+    for i in 1:(N + 1)
         D[i, i] = -sum(D[i, :])
     end
     return x, D
@@ -64,7 +66,8 @@ function chebyshev_basis(x, x̂)
     w = [(i == 0 || i == N ? 0.5 : 1.0) * (-1)^i for i in 0:N]
     j = findfirst(xi -> abs(xi - x̂) < 1e-14, x)
     if !isnothing(j)
-        ℓ = zeros(N + 1); ℓ[j] = 1.0
+        ℓ = zeros(N + 1)
+        ℓ[j] = 1.0
         return ℓ
     end
     t = w ./ (x̂ .- x)
@@ -104,19 +107,19 @@ function generator_matrix(A0, As, τs, N)
     τmax = maximum(τs)
     x, D = chebyshev_differentiation(N)
     G = zeros(n * (N + 1), n * (N + 1))
-    blk(i) = (i-1)*n+1:i*n
+    blk(i) = ((i - 1) * n + 1):(i * n)
     # rows 2..N+1: derivative of the history, d/dθ = (2/τmax) d/dx
-    for i in 2:N+1, j in 1:N+1
+    for i in 2:(N + 1), j in 1:(N + 1)
         D[i, j] == 0 && continue
         for r in 1:n
-            G[(i-1)*n+r, (j-1)*n+r] = 2 * D[i, j] / τmax
+            G[(i - 1) * n + r, (j - 1) * n + r] = 2 * D[i, j] / τmax
         end
     end
     # row 1: the DDE itself at θ = 0
     G[blk(1), blk(1)] .+= A0
     for (A, τ) in zip(As, τs)
         ℓ = chebyshev_basis(x, 1 - 2τ / τmax)
-        for j in 1:N+1
+        for j in 1:(N + 1)
             ℓ[j] == 0 && continue
             G[blk(1), blk(j)] .+= ℓ[j] .* A
         end
@@ -130,7 +133,7 @@ end
 Newton's method on Δ(λ)v = 0, cᴴv = 1 from the guess `(λ, v)`. Returns
 `(λ, v, converged)`.
 """
-function polish_root(A0, As, τs, λ, v; iters = 30, tol = 1e-12)
+function polish_root(A0, As, τs, λ, v; iters=30, tol=1e-12)
     n = size(A0, 1)
     v = ComplexF64.(v)
     nv = norm(v)
@@ -138,7 +141,7 @@ function polish_root(A0, As, τs, λ, v; iters = 30, tol = 1e-12)
     v ./= nv
     c = copy(v)
     λ = ComplexF64(λ)
-    scale = 1 + opnorm(A0, 1) + sum((opnorm(A, 1) for A in As); init = 0.0)
+    scale = 1 + opnorm(A0, 1) + sum((opnorm(A, 1) for A in As); init=0.0)
     for _ in 1:iters
         Δ = characteristic_matrix(A0, As, τs, λ)
         r = [Δ * v; dot(c, v) - 1]
@@ -166,7 +169,7 @@ Returns `(λs, V)` with at least `nev` values. Delays that are zero are
 folded into A₀; with no positive delay this is the eigen-decomposition of
 A₀ + Σ Aⱼ.
 """
-function delay_eigen(A0, As, τs; settings = DelaySpectrumSettings(), nev = settings.n_polish)
+function delay_eigen(A0, As, τs; settings=DelaySpectrumSettings(), nev=settings.n_polish)
     n = size(A0, 1)
     A0 = Matrix{Float64}(A0)
     keep = Int[]
@@ -178,12 +181,12 @@ function delay_eigen(A0, As, τs; settings = DelaySpectrumSettings(), nev = sett
     if isempty(τs) || all(A -> iszero(A), As)
         A = A0 .+ (isempty(As) ? 0.0 : sum(As))
         F = eigen(A)
-        o = sortperm(F.values, by = real, rev = true)
+        o = sortperm(F.values; by=real, rev=true)
         return ComplexF64.(F.values[o]), ComplexF64.(F.vectors[:, o])
     end
     G = generator_matrix(A0, As, τs, settings.n_nodes)
     μ = eigvals(G)
-    o = sortperm(μ, by = real, rev = true)
+    o = sortperm(μ; by=real, rev=true)
     npol = min(max(nev, settings.n_polish), length(o))
     λs, V = ComplexF64[], Vector{ComplexF64}[]
     for i in o[1:npol]
@@ -196,17 +199,20 @@ function delay_eigen(A0, As, τs; settings = DelaySpectrumSettings(), nev = sett
         any(x -> abs(x - λ) <= 1e-8 * (1 + abs(λ)), λs) && continue
         push!(λs, λ)
         push!(V, v)
-        if abs(imag(λ)) > 1e-10 * (1 + abs(λ)) && !any(x -> abs(x - conj(λ)) <= 1e-8 * (1 + abs(λ)), λs)
-            push!(λs, conj(λ)); push!(V, conj.(v))
+        if abs(imag(λ)) > 1e-10 * (1 + abs(λ)) &&
+            !any(x -> abs(x - conj(λ)) <= 1e-8 * (1 + abs(λ)), λs)
+            push!(λs, conj(λ))
+            push!(V, conj.(v))
         end
     end
     # fall back on the collocation values if polishing lost some
     for i in o
         length(λs) >= nev && break
         any(x -> abs(x - μ[i]) <= 1e-6 * (1 + abs(μ[i])), λs) && continue
-        push!(λs, μ[i]); push!(V, svd(characteristic_matrix(A0, As, τs, μ[i])).V[:, end])
+        push!(λs, μ[i])
+        push!(V, svd(characteristic_matrix(A0, As, τs, μ[i])).V[:, end])
     end
-    p = sortperm(λs, by = real, rev = true)
+    p = sortperm(λs; by=real, rev=true)
     return λs[p], reduce(hcat, V[p])
 end
 
