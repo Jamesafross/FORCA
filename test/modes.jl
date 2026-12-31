@@ -7,9 +7,9 @@ function hidden_ring(; g=nothing, delay=false, dimension=1, speed="")
         ("", "")
     else
         (
-        "  a: [-1.0, 1.0]\n  b: [-1.0, 1.0]\n",
-        "  a: $g*a - 2*b - a*(a^2 + b^2)\n  b: 2*a + $g*b - b*(a^2 + b^2)\n",
-    )
+            "  a: [-1.0, 1.0]\n  b: [-1.0, 1.0]\n",
+            "  a: $g*a - 2*b - a*(a^2 + b^2)\n  b: 2*a + $g*b - b*(a^2 + b^2)\n",
+        )
     end
     return load_model(
         tmp_model("""
