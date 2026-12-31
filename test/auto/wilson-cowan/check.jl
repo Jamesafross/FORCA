@@ -13,9 +13,7 @@ fold = sort(forca_points(forca, "fold"); by=q -> -q["param"])      # AUTO's orde
 # 3. Compare. At a fold the state changes with the square root of the distance in P, so E is
 # known less well than P.
 compare("number of folds", length(fold), length(auto_fold); rtol=0)
-# Forca jumps from the lower to the upper steady state near the first fold: it reports a Hopf
-# point at P = 0.94 that is not there, and finds the real one twice
-compare("number of Hopf points", length(hopf), length(auto_hopf); rtol=0, known=true)
+compare("number of Hopf points", length(hopf), length(auto_hopf); rtol=0)
 for i in 1:2
     compare("fold $i: P", fold[i]["param"], auto_fold[i]["P"]; rtol=1e-6)
     compare("fold $i: E", fold[i]["state"]["E"], auto_fold[i]["E"]; rtol=1e-3)
