@@ -144,8 +144,8 @@ function PastSources(F, start, source_of, shells, shell_of)
     for (j, inp) in enumerate(m.inputs)
         delayed[j] || continue
         σ = getproperty(p, inp.scale)
-        from_start[:, j] .=
-            [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k] .* view(start, :, source_of[j])
+        symbol = [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k]
+        from_start[:, j] .= symbol .* view(start, :, source_of[j])
     end
     order = sortperm(shell_of)
     first_of = [searchsortedfirst(view(shell_of, order), i) for i in 1:(length(shells) + 1)]

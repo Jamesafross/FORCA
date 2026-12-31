@@ -1109,4 +1109,5 @@ equations:
     include("outline.jl")
     include("sheet.jl")
     include("cli.jl")
+    include("quality.jl")
 end

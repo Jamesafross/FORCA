@@ -1,0 +1,8 @@
+# Commits that only reformat the code. For git blame to skip them:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub's blame view reads this file by itself.)
+
+# Format the code with JuliaFormatter: Blue style, 92 columns
+2c0f6d196d2804f6250fb114698a4e0c58cc44de
+# Wrap comments and docstrings at 92 columns; hidden assignments as if blocks
+c0fbb877b98dc36c0074ab9cfd48ba8f3118ff2a

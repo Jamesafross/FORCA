@@ -1256,7 +1256,8 @@ function _place!(
     return ((P.lo[1] + best[1] * P.span[1], P.lo[2] + best[2] * P.span[2]), best_far)
 end
 function _fraction(c, x, y)
-    return (argmin([hypot(q.p[1] - x, q.p[2] - y) for q in c.points]) - 1) / max(length(c.points) - 1, 1)
+    nearest = argmin([hypot(q.p[1] - x, q.p[2] - y) for q in c.points])
+    return (nearest - 1) / max(length(c.points) - 1, 1)
 end
 # A short line from a point to its label, stopping at the edge of the label
 function _leader(P::_LabelPlacer, (x, y), (lx, ly), label)

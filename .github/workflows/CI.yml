@@ -19,6 +19,24 @@ jobs:
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Install JuliaFormatter
+        run: julia --project=@forca-format -e 'using Pkg; Pkg.add(name="JuliaFormatter", version="2.15.0")'
+      - name: Check that the code is formatted (make format)
+        run: |
+          julia --project=@forca-format -e 'using JuliaFormatter; format(".") || exit(1)' || {
+            git diff --stat
+            echo "::error::Some files are not formatted: run make format and commit the result"
+            exit 1
+          }
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
