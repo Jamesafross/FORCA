@@ -164,6 +164,15 @@ Much of the code, tests and documentation of Forca was written with an AI coding
 Code (Anthropic), under the direction of James Ross. The tests compare results with exact
 formulas, published values and independent simulations where these exist.
 
+`make hooks`, once per clone, makes git check the format at every commit: it
+formats the Julia files you changed and stops the commit if there was
+something to change, so you can look and commit again.
+
+## Tests
+
+`make test` runs all of them. `make test-auto` runs only the comparisons with
+AUTO-07p, in [test/auto](test/auto), where the README says how to add one.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).

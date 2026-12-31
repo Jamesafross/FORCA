@@ -102,7 +102,9 @@ function opts_eq(prange, s, n)
         dsmax=s.dsmax,
         max_steps=s.max_steps,
         detect_bifurcation=3,
-        n_inversion=8,
+        # halvings of the step round a bifurcation: puts Hopf points within about 1e-8
+        n_inversion=16,
+        max_bisection_steps=40,
         nev=n,
         tol_stability=1e-8,
     )
@@ -237,6 +239,46 @@ end
 # --------------------------------------------------------------------------
 
 """
+    StaysOnBranch()
+
+A Newton callback for `continuation` that refuses a step which lands on another branch.
+
+The equations of a step only ask for a steady state in the plane at the end of the step
+along the predicted direction. Other branches cross that plane too, and near a fold Newton
+can converge to one of them. A step along the branch is corrected by little compared with
+its length, so one that is corrected by more than its length is refused. BifurcationKit then
+tries it again, shorter. A correction below a quarter of `dsmax` is always accepted: in a
+sharp bend the direction, the line through the last two points, is off however short the
+step.
+"""
+mutable struct StaysOnBranch
+    start::Vector{Float64}        # the last point: the state, then the parameter
+    predicted::Vector{Float64}    # where the direction leads
+    StaysOnBranch() = new(Float64[], Float64[])
+end
+
+function (stays::StaysOnBranch)(s; fromNewton=false, kwargs...)
+    fromNewton && return true     # at the ends of the range: the parameter is fixed
+    if s.step == 0
+        # the last call of a step does not have z0
+        if hasproperty(s, :z0)
+            stays.start, stays.predicted = [s.z0.u; s.z0.p], [s.x; s.p]
+        end
+        return true
+    end
+    s.residual <= s.contparams.newton_options.tol || return true
+    correction = _step_length([s.x; s.p], stays.predicted)
+    step = _step_length(stays.predicted, stays.start)
+    return correction <= max(step, s.contparams.dsmax / 4)
+end
+
+# Length as BifurcationKit measures a step: the mean square over the state, and the parameter
+function _step_length(a, b)
+    d = a - b
+    return sqrt(sum(abs2, @view d[1:(end - 1)]) / (length(d) - 1) + d[end]^2)
+end
+
+"""
     equilibrium_branches(m, p, name, prange; settings, steady)
 
 Continue every distinct steady state found at `settings.n_seeds` values of
@@ -264,6 +306,7 @@ function equilibrium_branches(
                     opts;
                     bothside=Val(true),
                     normC=norminf,
+                    callback_newton=StaysOnBranch(),
                     verbosity=settings.verbosity,
                 )
             end
