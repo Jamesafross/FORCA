@@ -51,9 +51,22 @@ struct SpaceGrid
     region::Union{Nothing,Region}
 end
 
-SpaceGrid(dims, L, n_side, boundary, x, y, lap, lap_boundary) =
-    SpaceGrid(dims, L, n_side, length(x), boundary, x, y, lap, lap_boundary,
-              (n_side, dims == 1 ? 1 : n_side), collect(1:length(x)), nothing)
+function SpaceGrid(dims, L, n_side, boundary, x, y, lap, lap_boundary)
+    return SpaceGrid(
+        dims,
+        L,
+        n_side,
+        length(x),
+        boundary,
+        x,
+        y,
+        lap,
+        lap_boundary,
+        (n_side, dims == 1 ? 1 : n_side),
+        collect(1:length(x)),
+        nothing,
+    )
+end
 
 "Is the grid a map-shaped part of its rectangle?"
 is_masked(g::SpaceGrid) = g.n_points < prod(g.shape) || !isnothing(g.region)
@@ -61,21 +74,25 @@ is_masked(g::SpaceGrid) = g.n_points < prod(g.shape) || !isnothing(g.region)
 function _lap1d(L, N, bc)
     if bc == :periodic
         h = L / N
-        x = collect(0:N-1) .* h
+        x = collect(0:(N - 1)) .* h
         T = spdiagm(-1 => ones(N - 1), 0 => -2 * ones(N), 1 => ones(N - 1))
-        T[1, N] = 1.0; T[N, 1] = 1.0
+        T[1, N] = 1.0
+        T[N, 1] = 1.0
         return x, T ./ h^2, zeros(N)
     elseif bc == :neumann
         h = L / (N - 1)
-        x = collect(0:N-1) .* h
+        x = collect(0:(N - 1)) .* h
         T = spdiagm(-1 => ones(N - 1), 0 => -2 * ones(N), 1 => ones(N - 1))
-        T[1, 2] = 2.0; T[N, N-1] = 2.0      # ghost points mirror the neighbours
+        T[1, 2] = 2.0
+        T[N, N - 1] = 2.0      # ghost points mirror the neighbours
         return x, T ./ h^2, zeros(N)
     else # dirichlet: interior points
         h = L / (N + 1)
         x = collect(1:N) .* h
         T = spdiagm(-1 => ones(N - 1), 0 => -2 * ones(N), 1 => ones(N - 1))
-        b = zeros(N); b[1] = 1.0; b[N] = 1.0
+        b = zeros(N)
+        b[1] = 1.0
+        b[N] = 1.0
         return x, T ./ h^2, b ./ h^2
     end
 end
@@ -85,7 +102,7 @@ end
 
 Grid of `n_side` points per side on [0, L] (or [0, L]²).
 """
-function SpaceGrid(L, n_side; boundary = :neumann, dims = 1)
+function SpaceGrid(L, n_side; boundary=:neumann, dims=1)
     boundary in BOUNDARIES || error("boundary must be one of $(join(BOUNDARIES, ", "))")
     n_side >= 3 || error("A grid needs at least 3 points per side")
     x1, T, b1 = _lap1d(Float64(L), n_side, boundary)
@@ -96,7 +113,7 @@ function SpaceGrid(L, n_side; boundary = :neumann, dims = 1)
     lap = kron(Id, T) + kron(T, Id)                # x varies fastest
     lb = kron(ones(n_side), b1) + kron(b1, ones(n_side))
     xs = repeat(x1, n_side)
-    ys = repeat(x1, inner = n_side)
+    ys = repeat(x1; inner=n_side)
     return SpaceGrid(2, L, n_side, boundary, xs, ys, lap, lb)
 end
 
@@ -114,8 +131,17 @@ there is fixed (`:dirichlet`). What leaves one cell enters the next, so with
 For a [`Region`](@ref) the cells are those of [`region_cells`](@ref),
 `n_side` along its longest side; lengths are divided by `unit`.
 """
-function SpaceGrid(land::AbstractMatrix{<:Integer}, h::Real; boundary = :neumann, x0 = 0.0, y0 = 0.0, region = nothing)
-    boundary in (:neumann, :dirichlet) || error("The boundary of a map-shaped domain must be neumann or dirichlet, got $boundary")
+function SpaceGrid(
+    land::AbstractMatrix{<:Integer},
+    h::Real;
+    boundary=:neumann,
+    x0=0.0,
+    y0=0.0,
+    region=nothing,
+)
+    boundary in (:neumann, :dirichlet) || error(
+        "The boundary of a map-shaped domain must be neumann or dirichlet, got $boundary",
+    )
     cells = findall(!iszero, land)
     isempty(cells) && error("No grid cell lies inside the domain: use more points")
     number = zeros(Int, size(land))
@@ -124,54 +150,93 @@ function SpaceGrid(land::AbstractMatrix{<:Integer}, h::Real; boundary = :neumann
     lap_boundary = zeros(length(cells))
     for (a, cell) in enumerate(cells)
         diagonal = 0.0
-        for step in (CartesianIndex(1, 0), CartesianIndex(-1, 0), CartesianIndex(0, 1), CartesianIndex(0, -1))
+        for step in (
+            CartesianIndex(1, 0),
+            CartesianIndex(-1, 0),
+            CartesianIndex(0, 1),
+            CartesianIndex(0, -1),
+        )
             next = cell + step
             if checkbounds(Bool, land, next) && land[next] == land[cell]
-                push!(rows, a); push!(cols, number[next]); push!(vals, 1 / h^2)
+                push!(rows, a)
+                push!(cols, number[next])
+                push!(vals, 1 / h^2)
                 diagonal -= 1 / h^2
             elseif boundary == :dirichlet       # the boundary is half a cell away
                 diagonal -= 2 / h^2
                 lap_boundary[a] += 2 / h^2
             end
         end
-        push!(rows, a); push!(cols, a); push!(vals, diagonal)
+        push!(rows, a)
+        push!(cols, a)
+        push!(vals, diagonal)
     end
     lap = sparse(rows, cols, vals, length(cells), length(cells))
     xs = [x0 + (c[1] - 0.5) * h for c in cells]
     ys = [y0 + (c[2] - 0.5) * h for c in cells]
     n_side = maximum(size(land))
-    return SpaceGrid(2, n_side * h, n_side, length(cells), boundary, xs, ys, lap, lap_boundary,
-                     size(land), LinearIndices(land)[cells], region)
+    return SpaceGrid(
+        2,
+        n_side * h,
+        n_side,
+        length(cells),
+        boundary,
+        xs,
+        ys,
+        lap,
+        lap_boundary,
+        size(land),
+        LinearIndices(land)[cells],
+        region,
+    )
 end
 
-function SpaceGrid(region::Region, n_side::Integer; boundary = :neumann, unit = 1.0)
+function SpaceGrid(region::Region, n_side::Integer; boundary=:neumann, unit=1.0)
     n_side >= 3 || error("A grid needs at least 3 points per side")
     h, land = region_cells(region, n_side)
-    return SpaceGrid(land, h / unit; boundary, x0 = region.x0 / unit, y0 = region.y0 / unit, region)
+    return SpaceGrid(
+        land, h / unit; boundary, x0=region.x0 / unit, y0=region.y0 / unit, region
+    )
 end
 
 """
     space_grid(m, p; points = nothing, boundary = nothing)
 
 The grid of PDE model `m` on the unit domain (the Laplacian is scaled by
-1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points` and `boundary`
-override it (from the `[space]` section of the parameter file).
+1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points`
+and `boundary` override it (from the `[space]` section of the parameter file).
 """
-function space_grid(m::Model, p; points = nothing, boundary = nothing)
+function space_grid(m::Model, p; points=nothing, boundary=nothing)
     sp = m.space
     isnothing(sp) && error("Model \"$(m.name)\" has no `space` section")
-    isnothing(sp.region) ||
-        return SpaceGrid(sp.region, something(points, sp.points); boundary = Symbol(something(boundary, sp.boundary)), unit = sp.length)
-    return SpaceGrid(1.0, something(points, sp.points); boundary = Symbol(something(boundary, sp.boundary)), dims = sp.dims)
+    isnothing(sp.region) || return SpaceGrid(
+        sp.region,
+        something(points, sp.points);
+        boundary=Symbol(something(boundary, sp.boundary)),
+        unit=sp.length,
+    )
+    return SpaceGrid(
+        1.0,
+        something(points, sp.points);
+        boundary=Symbol(something(boundary, sp.boundary)),
+        dims=sp.dims,
+    )
 end
 
-function space_grid(cfg::AbstractDict, p = model_params(cfg))
+function space_grid(cfg::AbstractDict, p=model_params(cfg))
     s = _section(cfg, "space")
-    return space_grid(cfg["_model"], p; points = get(s, "points", nothing), boundary = get(s, "boundary", nothing))
+    return space_grid(
+        cfg["_model"],
+        p;
+        points=get(s, "points", nothing),
+        boundary=get(s, "boundary", nothing),
+    )
 end
 
 "Domain length of a PDE model at parameters `p`."
-domain_length(m::Model, p) = (m.space.length isa Symbol ? getproperty(p, m.space.length) : m.space.length)
+function domain_length(m::Model, p)
+    return (m.space.length isa Symbol ? getproperty(p, m.space.length) : m.space.length)
+end
 
 """
     GridModel
@@ -195,25 +260,39 @@ nonlocal field inputs are refused: simulate those on a ring with
 `make sim MODE=field`.
 """
 function grid_model(m::Model, g::SpaceGrid)
-    isempty(m.inputs) || error("Model \"$(m.name)\" has nonlocal field inputs: grids support local reaction–diffusion " *
-                               "models; use the ring simulation (make sim MODE=field) and the field analysis for neural fields")
-    bv = [get(m.space === nothing ? Dict{Symbol,Float64}() : m.space.boundary_values, v.name, 0.0) for v in m.variables]
+    isempty(m.inputs) || error(
+        "Model \"$(m.name)\" has nonlocal field inputs: grids support local reaction–diffusion " *
+        "models; use the ring simulation (make sim MODE=field) and the field analysis for neural fields",
+    )
+    bv = [
+        get(
+            m.space === nothing ? Dict{Symbol,Float64}() : m.space.boundary_values,
+            v.name,
+            0.0,
+        ) for v in m.variables
+    ]
     return GridModel(m, g, n_variables(m), bv)
 end
 
 n_unknowns(G::GridModel) = G.n * G.grid.n_points
-_blk(G::GridModel, i) = (i-1)*G.grid.n_points+1:i*G.grid.n_points
+_blk(G::GridModel, i) = ((i - 1) * G.grid.n_points + 1):(i * G.grid.n_points)
 
 "Grid state with every variable equal to `u` (a homogeneous state)."
-homogeneous_grid_state(G::GridModel, u) = reduce(vcat, [fill(Float64(u[i]), G.grid.n_points) for i in 1:G.n])
+function homogeneous_grid_state(G::GridModel, u)
+    return reduce(vcat, [fill(Float64(u[i]), G.grid.n_points) for i in 1:G.n])
+end
 
 "Values of variable `i` (index or name) on the grid."
 grid_values(G::GridModel, U, i::Integer) = view(U, _blk(G, i))
 grid_values(G::GridModel, U, name) = grid_values(G, U, variable_index(G.model, name))
 
 "Grid coordinates scaled to the domain length at parameters `p`: `x` (1D) or `(x, y)` (2D)."
-grid_coordinates(G::GridModel, p) = (L = domain_length(G.model, p);
-    G.grid.dims == 1 ? G.grid.x .* L : (G.grid.x .* L, G.grid.y .* L))
+function grid_coordinates(G::GridModel, p)
+    return (
+        L=domain_length(G.model, p);
+        G.grid.dims == 1 ? G.grid.x .* L : (G.grid.x .* L, G.grid.y .* L)
+    )
+end
 
 """
     grid_image(G, v, p)
@@ -227,11 +306,16 @@ function grid_image(G::GridModel, v, p)
     x, y = grid_coordinates(G, p)
     V = fill(NaN, g.shape)
     V[g.cells] .= v
-    side(coords, index) = (a = argmin(index); b = argmax(index);
-        h = index[b] > index[a] ? (coords[b] - coords[a]) / (index[b] - index[a]) : 1.0;
-        (i -> coords[a] + (i - index[a]) * h))
+    side(coords, index) = (
+        a=argmin(index);
+        b=argmax(index);
+        h=index[b] > index[a] ? (coords[b] - coords[a]) / (index[b] - index[a]) : 1.0;
+        (i -> coords[a] + (i - index[a]) * h)
+    )
     at = CartesianIndices(g.shape)[g.cells]
-    return side(x, getindex.(at, 1)).(1:g.shape[1]), side(y, getindex.(at, 2)).(1:g.shape[2]), V
+    return side(x, getindex.(at, 1)).(1:g.shape[1]),
+    side(y, getindex.(at, 2)).(1:g.shape[2]),
+    V
 end
 
 function _diffuse!(dU, U, G::GridModel, p)
@@ -241,7 +325,9 @@ function _diffuse!(dU, U, G::GridModel, p)
         iszero(D[i]) && continue
         r = _blk(G, i)
         mul!(view(dU, r), g.lap, view(U, r), D[i], 1.0)
-        G.bvals[i] == 0 || (@views dU[r] .+= (D[i] * G.bvals[i]) .* g.lap_boundary)
+        if G.bvals[i] != 0
+            @views dU[r] .+= (D[i] * G.bvals[i]) .* g.lap_boundary
+        end
     end
     return dU
 end
@@ -253,27 +339,30 @@ Right-hand side of the PDE on its grid. For a model with delays,
 `lagged[j]` is the grid state a delay τⱼ ago (default: the current state,
 which is what steady states see).
 """
-function grid_rhs!(dU, U, G::GridModel, p; lagged = nothing)
+function grid_rhs!(dU, U, G::GridModel, p; lagged=nothing)
     m, P, n = G.model, G.grid.n_points, G.n
     u = zeros(eltype(U), n)
     du = zeros(eltype(dU), n)
     dl = m.delays
     nd = has_delays(m) ? length(delay_values(m, p)) : 0
-    lag = zeros(isnothing(lagged) ? eltype(U) : promote_type(eltype(U), map(eltype, lagged)...), n * nd)
+    lag = zeros(
+        isnothing(lagged) ? eltype(U) : promote_type(eltype(U), map(eltype, lagged)...),
+        n * nd,
+    )
     @inbounds for x in 1:P
         for i in 1:n
-            u[i] = U[(i-1)*P+x]
+            u[i] = U[(i - 1) * P + x]
         end
         if nd == 0
             m.rhs_iip(du, u, p)
         else
             for j in 1:nd, i in 1:n
-                lag[(j-1)*n+i] = isnothing(lagged) ? u[i] : lagged[j][(i-1)*P+x]
+                lag[(j - 1) * n + i] = isnothing(lagged) ? u[i] : lagged[j][(i - 1) * P + x]
             end
             dl.rhs_iip(du, u, lag, p)
         end
         for i in 1:n
-            dU[(i-1)*P+x] = du[i]
+            dU[(i - 1) * P + x] = du[i]
         end
     end
     return _diffuse!(dU, U, G, p)
@@ -285,19 +374,23 @@ grid_rhs(U, G::GridModel, p) = grid_rhs!(similar(U), U, G, p)
 function _pointwise(G::GridModel, blocks)
     P, n = G.grid.n_points, G.n
     I_, J_, V_ = Int[], Int[], Float64[]
-    sizehint!(I_, P * n * n); sizehint!(J_, P * n * n); sizehint!(V_, P * n * n)
+    sizehint!(I_, P * n * n)
+    sizehint!(J_, P * n * n)
+    sizehint!(V_, P * n * n)
     for x in 1:P
         B = blocks[x]
         for a in 1:n, b in 1:n
             v = B[a, b]
             v == 0 && continue
-            push!(I_, (a-1)*P+x); push!(J_, (b-1)*P+x); push!(V_, v)
+            push!(I_, (a - 1) * P + x)
+            push!(J_, (b - 1) * P + x)
+            push!(V_, v)
         end
     end
     return sparse(I_, J_, V_, n * P, n * P)
 end
 
-_point_state(G::GridModel, U, x) = [U[(i-1)*G.grid.n_points+x] for i in 1:G.n]
+_point_state(G::GridModel, U, x) = [U[(i - 1) * G.grid.n_points + x] for i in 1:G.n]
 
 """
     grid_jacobian(U, G, p)
@@ -329,7 +422,10 @@ function grid_delay_system(U, G::GridModel, p)
     states = [_point_state(G, U, x) for x in 1:P]
     J0 = _pointwise(G, [m.delays.jac_now(u, p) for u in states]) + _diffusion_matrix(G, p)
     lagjs = [m.delays.jac_lag(u, p) for u in states]
-    Js = [_pointwise(G, [L[:, (j-1)*n+1:j*n] for L in lagjs]) for j in eachindex(τs)]
+    Js = [
+        _pointwise(G, [L[:, ((j - 1) * n + 1):(j * n)] for L in lagjs]) for
+        j in eachindex(τs)
+    ]
     return J0, Js, τs
 end
 
@@ -339,7 +435,7 @@ end
 Newton's method for a steady state of the grid system from `U0`, with the
 sparse exact Jacobian and backtracking. Returns `(U, converged)`.
 """
-function grid_newton(G::GridModel, p, U0; max_iter = 50, tol = 1e-10)
+function grid_newton(G::GridModel, p, U0; max_iter=50, tol=1e-10)
     U = float.(copy(U0))
     f = grid_rhs(U, G, p)
     nf = norm(f, Inf)
@@ -374,11 +470,13 @@ Steady states of the grid system that start from the homogeneous steady
 states of the point model (exact for Neumann and periodic boundaries; for
 Dirichlet boundaries Newton then bends them to the boundary values).
 """
-function grid_steady_states(G::GridModel, p; settings = SteadyStateSettings())
+function grid_steady_states(G::GridModel, p; settings=SteadyStateSettings())
     out = Vector{Vector{Float64}}()
     for u in find_steady_states(G.model, p; settings)
         U, ok = grid_newton(G, p, homogeneous_grid_state(G, u))
-        ok && !any(W -> maximum(abs, W .- U) < 1e-6 * (1 + maximum(abs, U)), out) && push!(out, U)
+        ok &&
+            !any(W -> maximum(abs, W .- U) < 1e-6 * (1 + maximum(abs, U)), out) &&
+            push!(out, U)
     end
     return out
 end
@@ -393,13 +491,17 @@ map-shaped domain has no such formula: its lowest modes are computed on a
 coarse grid, and above those, where the modes lie close together, evenly
 spaced wavenumbers up to the shortest wave of the grid stand in for them.
 """
-function grid_modes(g::SpaceGrid, L; k_max = Inf)
+function grid_modes(g::SpaceGrid, L; k_max=Inf)
     is_masked(g) && return filter(<=(k_max), _masked_modes(g) ./ L)
     step = g.boundary == :periodic ? 2π / L : π / L
     nmax = g.boundary == :periodic ? g.n_side ÷ 2 : g.n_side - 1
     n0 = g.boundary == :dirichlet ? 1 : 0
     ks1 = [n * step for n in n0:nmax]
-    ks = g.dims == 1 ? ks1 : sort(unique(round.([hypot(a, b) for a in ks1 for b in ks1], digits = 12)))
+    ks = if g.dims == 1
+        ks1
+    else
+        sort(unique(round.([hypot(a, b) for a in ks1 for b in ks1]; digits=12)))
+    end
     return filter(<=(k_max), ks)
 end
 
@@ -407,18 +509,21 @@ end
 function _masked_modes(g::SpaceGrid)
     coarse = g
     if g.n_points > 1500
-        isnothing(g.region) && error("The modes of a mask with more than 1500 cells are not computed: give k_max and domain_length in [field]")
+        isnothing(g.region) && error(
+            "The modes of a mask with more than 1500 cells are not computed: give k_max and domain_length in [field]",
+        )
         n = max(3, floor(Int, g.n_side * sqrt(1000 / g.n_points)))
-        coarse = SpaceGrid(g.region, n; boundary = g.boundary, unit = region_size(g.region))
+        coarse = SpaceGrid(g.region, n; boundary=g.boundary, unit=region_size(g.region))
     end
     ks = sqrt.(max.(0.0, -eigvals(Symmetric(Matrix(coarse.lap)))))
     # one zero mode per island: round-off leaves them near 0
     ks[ks .< 1e-5 * maximum(ks)] .= 0.0
-    ks = sort(unique(round.(ks, digits = 9)))
+    ks = sort(unique(round.(ks; digits=9)))
     coarse === g && return ks
-    # a wave needs several cells to be right: trust the coarse grid up to a quarter of its shortest one
+    # a wave needs several cells to be right: trust the coarse grid up to a quarter of its
+    # shortest one
     trusted = filter(<=(π * coarse.n_side / 4), ks)
-    return vcat(trusted, range(last(trusted), π * g.n_side, length = 200)[2:end])
+    return vcat(trusted, range(last(trusted), π * g.n_side; length=200)[2:end])
 end
 
 """
@@ -427,12 +532,12 @@ end
 Rightmost eigenvalues of the grid system at the steady state `U` (dense
 eigenvalues for an ODE; collocation + Newton for a DDE).
 """
-function grid_spectrum(U, G::GridModel, p; nev = 10, delay_settings = DelaySpectrumSettings())
+function grid_spectrum(U, G::GridModel, p; nev=10, delay_settings=DelaySpectrumSettings())
     if has_delays(G.model)
         J0, Js, τs = grid_delay_system(U, G, p)
-        λ, _ = delay_eigen(Matrix(J0), Matrix.(Js), τs; settings = delay_settings, nev)
+        λ, _ = delay_eigen(Matrix(J0), Matrix.(Js), τs; settings=delay_settings, nev)
         return λ[1:min(nev, end)]
     end
     λ = eigvals(Matrix(grid_jacobian(U, G, p)))
-    return sort(λ, by = real, rev = true)[1:min(nev, end)]
+    return sort(λ; by=real, rev=true)[1:min(nev, end)]
 end

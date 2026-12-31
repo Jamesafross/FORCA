@@ -16,8 +16,10 @@ automatic bifurcation exploration on top of BifurcationKit.jl.
 - [`run_sim_sample`](@ref): simulate many random parameter sets and classify
   what the field does at the end (steady, Hopf, Turing, Turing–Hopf)
 - [`run_onset`](@ref): the exact bifurcations around one parameter set
-- [`run_continue`](@ref): name every bifurcation along a parameter; follow the static patterns, limit cycles and travelling waves from them
-- [`run_two_par`](@ref): onset curves of the uniform state in two parameters, with codimension-two points
+- [`run_continue`](@ref): name every bifurcation along a parameter; follow the static
+  patterns, limit cycles and travelling waves from them
+- [`run_two_par`](@ref): onset curves of the uniform state in two parameters, with
+  codimension-two points
 - [`run_pipeline`](@ref): select → events → simulate just past each bifurcation
 - [`simulate`](@ref), [`simulate_field`](@ref): time simulation with the same parameters
 - delay differential equations: write `x(t - tau)` in an equation; exact
@@ -35,9 +37,9 @@ module Forca
 
 using LinearAlgebra, Printf, Random, TOML
 using OrderedCollections: OrderedDict
-import YAML
-import JSON
-import Symbolics
+using YAML: YAML
+using JSON: JSON
+using Symbolics: Symbolics
 using Symbolics: Num
 using BifurcationKit
 import BifurcationKit: set
@@ -45,17 +47,25 @@ using Accessors: PropertyLens, setproperties, ConstructionBase
 const BK = BifurcationKit
 import OrdinaryDiffEqTsit5 as ODE
 import DelayDiffEq as DDE
-import ForwardDiff
+using ForwardDiff: ForwardDiff
 using SparseArrays
 using Logging: NullLogger, with_logger
-import FFTW
+using FFTW: FFTW
 using SIMD: Vec, VecRange, vload, vstore
 
 "Folder with the example models and parameter files shipped with Forca."
 const EXAMPLES_DIR = joinpath(dirname(@__DIR__), "examples")
 
-"Folders searched for a model given by name: examples/models, then the models/ of every project ([`Forca.CLI.project_dirs`](@ref))."
-model_dirs() = [joinpath(EXAMPLES_DIR, "models"); filter(isdir, joinpath.(CLI.project_dirs(), "models"))]
+"""
+Folders searched for a model given by name: examples/models, then the models/ of every
+project ([`Forca.CLI.project_dirs`](@ref)).
+"""
+function model_dirs()
+    return [
+        joinpath(EXAMPLES_DIR, "models");
+        filter(isdir, joinpath.(CLI.project_dirs(), "models"))
+    ]
+end
 
 # Plotting is provided by the Plots extension (ext/ForcaPlotsExt.jl).
 const PLOTTER = Ref{Any}(nothing)
@@ -69,12 +79,15 @@ once its results are computed. Used by the command line (make and forca).
 """
 function load_plots_when_needed()
     PLOTTER[] = function (kind, data, path)
-        ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")   # draw without a display
-        PLOTTER[] = nothing          # stays so if Plots is not installed: results are still written as CSV
-        Core.eval(Main, :(using Plots))                   # the extension sets PLOTTER
-        Base.invokelatest(PLOTTER[], kind, data, path)    # later figures call it directly
+        # draw without a display
+        ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")
+        # stays so if Plots is not installed: results are still written as CSV
+        PLOTTER[] = nothing
+        # the extension sets PLOTTER, and later figures call it directly
+        Core.eval(Main, :(using Plots))
+        return Base.invokelatest(PLOTTER[], kind, data, path)
     end
-    return
+    return nothing
 end
 
 """
@@ -88,7 +101,8 @@ function save_plot(kind, data, path)
     f = PLOTTER[]
     isnothing(f) && return nothing
     try
-        # invokelatest: Plots may have been loaded since the command started (load_plots_when_needed)
+        # invokelatest: Plots may have been loaded since the command started
+        # (load_plots_when_needed)
         Base.invokelatest(f, kind, data, path)
         return path
     catch err
@@ -139,38 +153,243 @@ include("commands.jl")
 include("cli.jl")
 include("precompile.jl")
 
-export load_model, Model, StateVariable, FieldInput, set_kernel!, n_variables, variable_names, variable_index,
-       user_parameters, rhs!, rhs, jacobian,
-       load_config, config_for_model, apply_overrides!, model_params, param_lens, set_param, results_dir, write_param_file,
-       SteadyStateSettings, find_steady_states, newton, latin_hypercube, leading_eigenvalue, leading_mode,
-       KERNELS, kernel_transfer, kernel_weight, realize, sheet_transfer, sheet_symbol, set_field_dimension!, field_dimension,
-       FieldSettings, field_settings, field_matrix, dispersion, Probe, unstable_modes, is_flat, is_unselective, mass_probe, field_probe,
-       Level, mass_level, field_level, regime,
-       Event, locate_events, relocate_event, write_events, read_events,
-       ContinuationSettings, explore, summarize, save_continuation, run_continuation,
-       results_dict, save_results, load_results,
-       read_diagram, DiagramSettings, diagram_data, draw_diagram, run_diagram,
-       simulate, initial_state, describe_states, run_simulation,
-       RingGrid, field_rhs, simulate_field, SheetGrid, sheet_rhs, simulate_sheet, SheetRun, wave_directions, measured_growth, classify_field_run, run_field_simulation, compare_field, run_compare,
-       find_regime_sets, pick_regime_set, bank_file, shared_bank_file, bank_import!, load_bank, save_bank, bank_add!, bank_entry, current_set_name, use_bank_entry!, list_bank, draw_sets, labelled_state, plot_field_run, read_field_run, run_field_replot,
-       field_onset_map, run_field, sensitivity, run_sensitivity, sample_regimes, group_by_regime, save_regime_sets, load_regime_sets, run_sample, run_regroup, keeps_label, run_sweep,
-       classify_dynamics, linear_label, sample_dynamics, simulate_sets, run_sim_sample,
-       StaticCheck, check_static, pattern_change, find_static_sets, run_static,
-       Onset, mode_peaks, find_onsets, use_set!, load_set, run_onset,
-       HalfWave, pattern_residual, PatternPoint, PatternBranch, follow_pattern, follow_patterns, pattern_growths, stripe_growth, without_delays, pattern_stability!, bistable_ranges,
-       SteadyBranch, steady_branches, NamedPoint, named_points, bulk_model, CycleEvent, CycleBranch, floquet_multipliers, cycles_from_hopf, cycle_end, follow_cycle, BranchMap, continue_all, ParameterLine, LinkedParameters, second_value, continuation_line, continuation_parameter, run_continue,
-       WaveGrid, WaveSplit, WaveLinear, WavePoint, WaveChange, WaveBranch, wave_residual, wave_profile, follow_wave, follow_waves!, simulated_wave, local_growth, wave_growth, wave_stability!, wave_is_stable, ring_growths,
-       OnsetWalk, TwoParMap, OnsetCurve, CurvePoint, Codim2Point, two_parameter_curves, run_two_par,
-       pipeline_sets, run_select, run_events, run_simpast, run_pipeline,
-       run_check, list_models, main,
-       model_dirs, has_delays, delay_values, DelayParts, DelaySpectrumSettings, delay_eigen, delay_eigvals,
-       characteristic_matrix, stability_eigen, delay_system, simulate_dde, DelayEig,
-       dde_fold_curve, dde_hopf_curve, dde_codim2_points, dde_orbit_sweep,
-       field_system, field_eigen, field_mode,
-       SpaceSpec, SpaceGrid, space_grid, Region, read_region, grid_image, GridModel, grid_model, grid_rhs!, grid_rhs, grid_jacobian,
-       grid_delay_system, grid_newton, grid_steady_states, grid_modes, grid_spectrum, grid_values,
-       homogeneous_grid_state, domain_length, grid_coordinates, n_unknowns,
-       SpaceSettings, explore_space, summarize_space, run_space_continuation, simulate_space, run_space_simulation,
-       Release, SpaceRunSettings, point_sizes
+export load_model,
+    Model,
+    StateVariable,
+    FieldInput,
+    set_kernel!,
+    n_variables,
+    variable_names,
+    variable_index,
+    user_parameters,
+    rhs!,
+    rhs,
+    jacobian,
+    load_config,
+    config_for_model,
+    apply_overrides!,
+    model_params,
+    param_lens,
+    set_param,
+    results_dir,
+    write_param_file,
+    SteadyStateSettings,
+    find_steady_states,
+    newton,
+    latin_hypercube,
+    leading_eigenvalue,
+    leading_mode,
+    KERNELS,
+    kernel_transfer,
+    kernel_weight,
+    realize,
+    sheet_transfer,
+    sheet_symbol,
+    set_field_dimension!,
+    field_dimension,
+    FieldSettings,
+    field_settings,
+    field_matrix,
+    dispersion,
+    Probe,
+    unstable_modes,
+    is_flat,
+    is_unselective,
+    mass_probe,
+    field_probe,
+    Level,
+    mass_level,
+    field_level,
+    regime,
+    Event,
+    locate_events,
+    relocate_event,
+    write_events,
+    read_events,
+    ContinuationSettings,
+    explore,
+    summarize,
+    save_continuation,
+    run_continuation,
+    results_dict,
+    save_results,
+    load_results,
+    read_diagram,
+    DiagramSettings,
+    diagram_data,
+    draw_diagram,
+    run_diagram,
+    simulate,
+    initial_state,
+    describe_states,
+    run_simulation,
+    RingGrid,
+    field_rhs,
+    simulate_field,
+    SheetGrid,
+    sheet_rhs,
+    simulate_sheet,
+    SheetRun,
+    wave_directions,
+    measured_growth,
+    classify_field_run,
+    run_field_simulation,
+    compare_field,
+    run_compare,
+    find_regime_sets,
+    pick_regime_set,
+    bank_file,
+    shared_bank_file,
+    bank_import!,
+    load_bank,
+    save_bank,
+    bank_add!,
+    bank_entry,
+    current_set_name,
+    use_bank_entry!,
+    list_bank,
+    draw_sets,
+    labelled_state,
+    plot_field_run,
+    read_field_run,
+    run_field_replot,
+    field_onset_map,
+    run_field,
+    sensitivity,
+    run_sensitivity,
+    sample_regimes,
+    group_by_regime,
+    save_regime_sets,
+    load_regime_sets,
+    run_sample,
+    run_regroup,
+    keeps_label,
+    run_sweep,
+    classify_dynamics,
+    linear_label,
+    sample_dynamics,
+    simulate_sets,
+    run_sim_sample,
+    StaticCheck,
+    check_static,
+    pattern_change,
+    find_static_sets,
+    run_static,
+    Onset,
+    mode_peaks,
+    find_onsets,
+    use_set!,
+    load_set,
+    run_onset,
+    HalfWave,
+    pattern_residual,
+    PatternPoint,
+    PatternBranch,
+    follow_pattern,
+    follow_patterns,
+    pattern_growths,
+    stripe_growth,
+    without_delays,
+    pattern_stability!,
+    bistable_ranges,
+    SteadyBranch,
+    steady_branches,
+    NamedPoint,
+    named_points,
+    bulk_model,
+    CycleEvent,
+    CycleBranch,
+    floquet_multipliers,
+    cycles_from_hopf,
+    cycle_end,
+    follow_cycle,
+    BranchMap,
+    continue_all,
+    ParameterLine,
+    LinkedParameters,
+    second_value,
+    continuation_line,
+    continuation_parameter,
+    run_continue,
+    WaveGrid,
+    WaveSplit,
+    WaveLinear,
+    WavePoint,
+    WaveChange,
+    WaveBranch,
+    wave_residual,
+    wave_profile,
+    follow_wave,
+    follow_waves!,
+    simulated_wave,
+    local_growth,
+    wave_growth,
+    wave_stability!,
+    wave_is_stable,
+    ring_growths,
+    OnsetWalk,
+    TwoParMap,
+    OnsetCurve,
+    CurvePoint,
+    Codim2Point,
+    two_parameter_curves,
+    run_two_par,
+    pipeline_sets,
+    run_select,
+    run_events,
+    run_simpast,
+    run_pipeline,
+    run_check,
+    list_models,
+    main,
+    model_dirs,
+    has_delays,
+    delay_values,
+    DelayParts,
+    DelaySpectrumSettings,
+    delay_eigen,
+    delay_eigvals,
+    characteristic_matrix,
+    stability_eigen,
+    delay_system,
+    simulate_dde,
+    DelayEig,
+    dde_fold_curve,
+    dde_hopf_curve,
+    dde_codim2_points,
+    dde_orbit_sweep,
+    field_system,
+    field_eigen,
+    field_mode,
+    SpaceSpec,
+    SpaceGrid,
+    space_grid,
+    Region,
+    read_region,
+    grid_image,
+    GridModel,
+    grid_model,
+    grid_rhs!,
+    grid_rhs,
+    grid_jacobian,
+    grid_delay_system,
+    grid_newton,
+    grid_steady_states,
+    grid_modes,
+    grid_spectrum,
+    grid_values,
+    homogeneous_grid_state,
+    domain_length,
+    grid_coordinates,
+    n_unknowns,
+    SpaceSettings,
+    explore_space,
+    summarize_space,
+    run_space_continuation,
+    simulate_space,
+    run_space_simulation,
+    Release,
+    SpaceRunSettings,
+    point_sizes
 
 end

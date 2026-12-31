@@ -61,12 +61,20 @@ function run_tiny_jobs(jobs)
         with_logger(NullLogger()) do
             redirect_stdout(devnull) do
                 for (command, mode, overrides...) in jobs
-                    main([command, mode, params, overrides...]; results_root = joinpath(dir, "results"))
+                    main(
+                        [command, mode, params, overrides...];
+                        results_root=joinpath(dir, "results"),
+                    )
                 end
             end
         end
     end
 end
 
-@compile_workload run_tiny_jobs([("check", ""), ("sim", "mass"), ("sim", "field"), ("explore", "sample"),
-                                 ("sim", "field", "field.dimension=2")])
+@compile_workload run_tiny_jobs([
+    ("check", ""),
+    ("sim", "mass"),
+    ("sim", "field"),
+    ("explore", "sample"),
+    ("sim", "field", "field.dimension=2"),
+])

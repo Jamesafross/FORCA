@@ -42,14 +42,17 @@ and the earlier ones of the last `window` time units, both scaled to the same
 size, and how much the size of the pattern changed from the first to the last
 third of the window, as a logarithm.
 """
-function pattern_change(res::SheetRun; window = Inf)
+function pattern_change(res::SheetRun; window=Inf)
     idx = findall(>=(res.sol.t[end] - window), res.sol.t)
-    P = [(x = Float64.(view(res.sol.u[i], :, 1)); x .- _mean(x)) for i in idx]
+    P = map(idx) do i
+        x = Float64.(view(res.sol.u[i], :, 1))
+        return x .- _mean(x)
+    end
     sizes = norm.(P)
-    all(>(0), sizes) || return (; shape = NaN, size = NaN)
+    all(>(0), sizes) || return (; shape=NaN, size=NaN)
     third = max(1, length(P) ÷ 3)
     shape = maximum(norm(P[i] ./ sizes[i] .- P[end] ./ sizes[end]) for i in eachindex(P))
-    return (; shape, size = log(_mean(sizes[end-third+1:end]) / _mean(sizes[1:third])))
+    return (; shape, size=log(_mean(sizes[(end - third + 1):end]) / _mean(sizes[1:third])))
 end
 
 # What the last `window` of a run shows, taken on its own
@@ -78,7 +81,7 @@ units. A static pattern needs three windows, one to grow and two that agree.
 """
 function static_run_lengths(growth, t_max)
     window = max(8 / growth, 200.0)
-    return (; window, shortest = 3window, longest = min(8window, max(t_max, 3window)))
+    return (; window, shortest=3window, longest=min(8window, max(t_max, 3window)))
 end
 
 """
@@ -99,32 +102,67 @@ A sheet of 4 wavelengths with 12 points each is used unless `sc` sets
 `n_wavelengths` or `domain_length`, and `n_x`. If the pattern turns out too
 fine for that grid it is simulated again with twice the points.
 """
-function check_static(m::Model, p, fs::FieldSettings, sc; state, t_max = 10000.0)
+function check_static(m::Model, p, fs::FieldSettings, sc; state, t_max=10000.0)
     growth = maximum(real, dispersion(state, m, p, fs))
-    growth > 0 || return StaticCheck(; outcome = "error", detail = "the steady state is stable", growth), nothing
+    growth > 0 ||
+        return StaticCheck(; outcome="error", detail="the steady state is stable", growth),
+        nothing
     window, _, t_end = static_run_lengths(growth, t_max)
     if !(get(sc, "n_x", "auto") isa Number) && Float64(get(sc, "domain_length", 0.0)) == 0
         waves = get(sc, "n_wavelengths", 4)
-        sc = merge(sc, Dict{String,Any}("n_wavelengths" => waves, "n_x" => max(32, 12 * ceil(Int, waves))))
+        sc = merge(
+            sc,
+            Dict{String,Any}(
+                "n_wavelengths" => waves, "n_x" => max(32, 12 * ceil(Int, waves))
+            ),
+        )
     end
     seen = String[]
-    agree(n) = length(seen) >= n && all(==(seen[end]), seen[end-n+1:end])
+    agree(n) = length(seen) >= n && all(==(seen[end]), seen[(end - n + 1):end])
     function clear(res)
         push!(seen, window_outcome(res, window)[1])
         seen[end] == "error" && return true
-        return agree(2) && (seen[end] in ("static", "uniform") || (seen[end] == "moves" && length(seen) >= 4))
+        return agree(2) && (
+            seen[end] in ("static", "uniform") ||
+            (seen[end] == "moves" && length(seen) >= 4)
+        )
     end
     frames = 200
-    spacing = window / frames       # of the kept frames: a whole number of steps of at most 1
-    settings = merge(sc, Dict{String,Any}("t_end" => t_end, "save_every" => spacing / ceil(spacing)))
-    res = simulate_field(m, p, fs, settings; state, verbose = false, monitor = (; every = window, frames, stop = clear))
+    # of the kept frames: a whole number of steps of at most 1
+    spacing = window / frames
+    settings = merge(
+        sc, Dict{String,Any}("t_end" => t_end, "save_every" => spacing / ceil(spacing))
+    )
+    res = simulate_field(
+        m,
+        p,
+        fs,
+        settings;
+        state,
+        verbose=false,
+        monitor=(; every=window, frames, stop=clear),
+    )
     if unresolved_power(res; window) > 0.02 && res.g.n < 96
-        return check_static(m, p, fs, merge(sc, Dict{String,Any}("n_x" => 2res.g.n)); state, t_max)
+        return check_static(
+            m, p, fs, merge(sc, Dict{String,Any}("n_x" => 2res.g.n)); state, t_max
+        )
     end
     outcome, c, change = window_outcome(res, window)
-    outcome in ("error", "unfinished") || agree(2) || (outcome = "unfinished")
-    return StaticCheck(; outcome, end_state = c.label, detail = c.detail, k_dom = c.k_dom, stripes = c.stripes, size = c.pattern_amp,
-                       change = change.shape, growth, t_end = res.trace.t[end]), res
+    if !(outcome in ("error", "unfinished") || agree(2))
+        outcome = "unfinished"
+    end
+    return StaticCheck(;
+        outcome,
+        end_state=c.label,
+        detail=c.detail,
+        k_dom=c.k_dom,
+        stripes=c.stripes,
+        size=c.pattern_amp,
+        change=change.shape,
+        growth,
+        t_end=res.trace.t[end],
+    ),
+    res
 end
 
 """
@@ -140,7 +178,10 @@ that `simulate_field.set = "static:1"` simulates the first.
 function find_static_sets(cfg, file)
     m, p, sample = cfg["_model"], model_params(cfg), _section(cfg, "sample")
     fs, steady = field_settings(cfg), steady_state_settings(cfg)
-    sc = merge(field_sim_settings(cfg), Dict{String,Any}("perturb" => "random", "amplitude" => 0.01))
+    sc = merge(
+        field_sim_settings(cfg),
+        Dict{String,Any}("perturb" => "random", "amplitude" => 0.01),
+    )
     t_max = Float64(get(sample, "static_t_max", 10000.0))
     groups = load_regime_sets(file)
     sets = get(groups, "turing", Dict{String,Float64}[])
@@ -153,32 +194,55 @@ function find_static_sets(cfg, file)
     checks, starts, todo = StaticCheck[], [], Int[]
     for (i, set) in enumerate(sets)
         length(todo) == wanted && break
-        q = foldl((q, (name, value)) -> set_param(q, name, value), collect(set); init = p)
+        q = foldl((q, (name, value)) -> set_param(q, name, value), collect(set); init=p)
         state = labelled_state(m, q, fs, "static"; steady)
         push!(starts, (; q, state))
         if isnothing(state)
-            push!(checks, StaticCheck(; outcome = "error", detail = "no steady state with a Turing mode"))
+            push!(
+                checks,
+                StaticCheck(; outcome="error", detail="no steady state with a Turing mode"),
+            )
             continue
         end
         growth = maximum(real, dispersion(state, m, q, fs))
         shortest = static_run_lengths(growth, t_max).shortest
         slow = shortest > t_max
-        push!(checks, StaticCheck(; outcome = "unfinished", growth, t_end = 0.0,
-                                  detail = slow ? @sprintf("not simulated: grows so slowly that it needs t = %.2g", shortest) : ""))
+        push!(
+            checks,
+            StaticCheck(;
+                outcome="unfinished",
+                growth,
+                t_end=0.0,
+                detail=if slow
+                    @sprintf(
+                        "not simulated: grows so slowly that it needs t = %.2g", shortest
+                    )
+                else
+                    ""
+                end,
+            ),
+        )
         slow || push!(todo, i)
     end
     n = length(checks)
     runs = Vector{Any}(nothing, n)
-    @printf("\nSimulating %d of %d turing sets on a sheet, from noise, until each settles (at most t = %g) on %d thread(s) …\n",
-            length(todo), length(sets), t_max, Threads.nthreads())
+    @printf(
+        "\nSimulating %d of %d turing sets on a sheet, from noise, until each settles (at most t = %g) on %d thread(s) …\n",
+        length(todo),
+        length(sets),
+        t_max,
+        Threads.nthreads()
+    )
     progress = Progress(length(todo), "runs")
     Threads.@threads :dynamic for i in todo
         checks[i] = try
-            check, res = check_static(m, starts[i].q, fs, sc; state = starts[i].state, t_max)
-            check.outcome == "static" && (runs[i] = res)
+            check, res = check_static(m, starts[i].q, fs, sc; state=starts[i].state, t_max)
+            if check.outcome == "static"
+                runs[i] = res
+            end
             check
         catch err
-            StaticCheck(; outcome = "error", detail = first(sprint(showerror, err), 120))
+            StaticCheck(; outcome="error", detail=first(sprint(showerror, err), 120))
         end
         tick!(progress, checks[i].outcome)
     end
@@ -187,37 +251,79 @@ function find_static_sets(cfg, file)
     dir = dirname(file)
     names = sort(collect(keys(sets[1])))
     open(joinpath(dir, "static.csv"), "w") do io
-        println(io, "turing,static,outcome,end_state,detail,k_dom,stripes,size,change,growth,t_end,", join(names, ","))
+        println(
+            io,
+            "turing,static,outcome,end_state,detail,k_dom,stripes,size,change,growth,t_end,",
+            join(names, ","),
+        )
         for (i, c) in enumerate(checks)
-            println(io, i, ",", something(findfirst(==(i), static), ""), ",", c.outcome, ",", c.end_state, ",\"", replace(c.detail, "\"" => "'"), "\",",
-                    join((@sprintf("%.6g", x) for x in (c.k_dom, c.stripes, c.size, c.change, c.growth, c.t_end)), ","), ",",
-                    join((@sprintf("%.8g", sets[i][name]) for name in names), ","))
+            println(
+                io,
+                i,
+                ",",
+                something(findfirst(==(i), static), ""),
+                ",",
+                c.outcome,
+                ",",
+                c.end_state,
+                ",\"",
+                replace(c.detail, "\"" => "'"),
+                "\",",
+                join(
+                    (
+                        @sprintf("%.6g", x) for
+                        x in (c.k_dom, c.stripes, c.size, c.change, c.growth, c.t_end)
+                    ),
+                    ",",
+                ),
+                ",",
+                join((@sprintf("%.8g", sets[i][name]) for name in names), ","),
+            )
         end
     end
     delete!(groups, "static")
-    isempty(static) || (groups["static"] = sets[static])
+    if !isempty(static)
+        groups["static"] = sets[static]
+    end
     save_regime_sets(file, groups)
 
     println("\n  turing  outcome      k       settled by  end state")
     for (i, c) in enumerate(checks)
-        @printf("  %6d  %-11s  %-6s  %-10s  %s\n", i, c.outcome, isnan(c.k_dom) || c.k_dom == 0 ? "-" : @sprintf("%.3g", c.k_dom),
-                c.outcome in ("static", "moves", "uniform") ? @sprintf("t = %.0f", c.t_end) : "-",
-                join(filter(!isempty, [c.end_state, c.detail]), ": "))
+        @printf(
+            "  %6d  %-11s  %-6s  %-10s  %s\n",
+            i,
+            c.outcome,
+            isnan(c.k_dom) || c.k_dom == 0 ? "-" : @sprintf("%.3g", c.k_dom),
+            if c.outcome in ("static", "moves", "uniform")
+                @sprintf("t = %.0f", c.t_end)
+            else
+                "-"
+            end,
+            join(filter(!isempty, [c.end_state, c.detail]), ": ")
+        )
     end
     println()
     for outcome in ("static", "moves", "uniform", "unfinished", "error")
         k = count(c -> c.outcome == outcome, checks)
         k > 0 && @printf("  %-11s %4d\n", outcome, k)
     end
-    any(c -> c.outcome == "unfinished", checks) &&
-        println("Unfinished sets had not settled by the longest run, or grow too slowly for it: raise sample.static_t_max to follow them.")
+    any(c -> c.outcome == "unfinished", checks) && println(
+        "Unfinished sets had not settled by the longest run, or grow too slowly for it: raise sample.static_t_max to follow them.",
+    )
     for (j, i) in enumerate(static)
-        save_plot(:sheet, (; res = runs[i], title = "static:$j (turing:$i)"), joinpath(mkpath(joinpath(dir, "static")), "static_$j.png"))
+        save_plot(
+            :sheet,
+            (; res=runs[i], title="static:$j (turing:$i)"),
+            joinpath(mkpath(joinpath(dir, "static")), "static_$j.png"),
+        )
     end
     if !isempty(static)
         println("Static sets are saved as static:1 to static:$(length(static)) in $file")
         # longer than here, because forca sim starts from smaller noise
-        @printf("Simulate the first:  forca sim static:1 --2d --gif --t-end %.0f\n", 1.5 * checks[static[1]].t_end)
+        @printf(
+            "Simulate the first:  forca sim static:1 --2d --gif --t-end %.0f\n",
+            1.5 * checks[static[1]].t_end
+        )
     end
     println("Saved ", joinpath(dir, "static.csv"))
     return checks
@@ -234,14 +340,26 @@ right after the search.
 function run_static(cfg)
     require_sheet(cfg)
     found = String(get(_section(cfg, "sample"), "file", ""))
-    files = isempty(found) ? find_regime_sets(cfg) : [joinpath(dirname(found), "sets_by_regime.toml")]
+    files = if isempty(found)
+        find_regime_sets(cfg)
+    else
+        [joinpath(dirname(found), "sets_by_regime.toml")]
+    end
     # the newest search in two dimensions: a line has other turing sets than a sheet
-    on_sheet(f) = (q = joinpath(dirname(f), "params_used.toml"); !isfile(q) || get(get(TOML.parsefile(q), "field", Dict()), "dimension", 1) == 2)
+    on_sheet(f) = (
+        q=joinpath(dirname(f), "params_used.toml");
+        !isfile(q) || get(get(TOML.parsefile(q), "field", Dict()), "dimension", 1) == 2
+    )
     i = findfirst(on_sheet, files)
-    isnothing(i) && error("No 2D search for this parameter file under $(cfg["_results_root"]): run make explore MODE=sample first, with field.dimension=2")
+    isnothing(i) && error(
+        "No 2D search for this parameter file under $(cfg["_results_root"]): run make explore MODE=sample first, with field.dimension=2",
+    )
     println("Sets from ", files[i])
     return find_static_sets(cfg, files[i])
 end
 
-require_sheet(cfg) = field_dimension(cfg["_model"]) == 2 ||
-    error("Looking for static patterns simulates a sheet: add --2d (field.dimension = 2). On a line, use make explore MODE=simulate")
+function require_sheet(cfg)
+    return field_dimension(cfg["_model"]) == 2 || error(
+        "Looking for static patterns simulates a sheet: add --2d (field.dimension = 2). On a line, use make explore MODE=simulate",
+    )
+end

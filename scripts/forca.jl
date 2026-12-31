@@ -4,12 +4,12 @@ using Forca
 using Forca: CLI
 
 const RUN = CLI.load_run(ARGS[1])
-rm(ARGS[1]; force = true)
+rm(ARGS[1]; force=true)
 Forca.load_plots_when_needed()
 
 RUN.replayed && println("Redrawing the last field simulation")
 try
-    Forca.main(CLI.main_args(RUN); results_root = RUN.results)
+    Forca.main(CLI.main_args(RUN); results_root=RUN.results)
 catch e
     (RUN.debug || !(e isa ErrorException)) && rethrow()
     hint = occursin("arameter", e.msg) ? CLI.setting_hint(RUN) : ""

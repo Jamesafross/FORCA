@@ -31,6 +31,7 @@ ForcaPlotsExt = "Plots"
 
 [compat]
 Accessors = "0.1"
+Aqua = "0.8"
 BifurcationKit = "0.9"
 FFTW = "1"
 ForwardDiff = "0.10, 1"
@@ -48,11 +49,13 @@ SIMD = "3"
 SparseArrays = "1"
 Symbolics = "7"
 TOML = "1"
+Test = "1"
 YAML = "0.4"
 julia = "1.10"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test"]
+test = ["Aqua", "Test"]

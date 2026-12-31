@@ -20,17 +20,28 @@ struct Region
     height::Float64
 end
 
-function Region(rings; file = "")
+function Region(rings; file="")
     curves = [[(Float64(x), Float64(y)) for (x, y) in ring] for ring in rings]
     isempty(curves) && error("A region needs at least one ring")
-    all(r -> length(r) >= 3, curves) || error("Every ring of a region needs at least 3 points")
+    all(r -> length(r) >= 3, curves) ||
+        error("Every ring of a region needs at least 3 points")
     xs, ys = [q[1] for r in curves for q in r], [q[2] for r in curves for q in r]
     x0, y0 = minimum(xs), minimum(ys)
     return Region(file, curves, x0, y0, maximum(xs) - x0, maximum(ys) - y0)
 end
 
-Base.show(io::IO, r::Region) = print(io, "Region(", length(r.rings), " ring(s), ", round(r.width, sigdigits = 4), " × ",
-                                     round(r.height, sigdigits = 4), ")")
+function Base.show(io::IO, r::Region)
+    return print(
+        io,
+        "Region(",
+        length(r.rings),
+        " ring(s), ",
+        round(r.width; sigdigits=4),
+        " × ",
+        round(r.height; sigdigits=4),
+        ")",
+    )
+end
 
 "Longest side of the box around a region."
 region_size(r::Region) = max(r.width, r.height)
@@ -56,14 +67,17 @@ function read_region(file)
             continue
         end
         x, y = length(cells) == 3 ? tryparse.(Float64, cells[2:3]) : (nothing, nothing)
-        (isnothing(x) || isnothing(y)) && error("$file, line $i: expected a ring number, x and y")
+        (isnothing(x) || isnothing(y)) &&
+            error("$file, line $i: expected a ring number, x and y")
         if isempty(names) || names[end] != cells[1]
-            cells[1] in names && error("$file, line $i: the points of ring $(cells[1]) are not together")
-            push!(names, cells[1]); push!(rings, NTuple{2,Float64}[])
+            cells[1] in names &&
+                error("$file, line $i: the points of ring $(cells[1]) are not together")
+            push!(names, cells[1])
+            push!(rings, NTuple{2,Float64}[])
         end
         push!(rings[end], (x, y))
     end
-    return Region(rings; file = abspath(file))
+    return Region(rings; file=abspath(file))
 end
 
 """
@@ -88,8 +102,9 @@ function region_cells(r::Region, n)
             (y1 > y) == (y2 > y) || push!(crossings, x1 + (y - y1) * (x2 - x1) / (y2 - y1))
         end
         sort!(crossings)
-        for c in 1:2:length(crossings)-1, i in 1:shape[1]
-            crossings[c] < r.x0 + (i - 0.5) * h <= crossings[c+1] && push!(within[i, j], k)
+        for c in 1:2:(length(crossings) - 1), i in 1:shape[1]
+            crossings[c] < r.x0 + (i - 0.5) * h <= crossings[c + 1] &&
+                push!(within[i, j], k)
         end
     end
     numbers = Dict{Vector{Int},Int}()

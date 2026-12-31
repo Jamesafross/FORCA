@@ -20,22 +20,33 @@ struct Release
     name::String
 end
 
-function Release(variable, at, t; radius = 0.0, amount = nothing, value = nothing, name = "")
-    isnothing(amount) == isnothing(value) && error("A release needs an amount (to add) or a value (to set), not both")
-    return Release(Symbol(variable), at isa Number ? [at] : collect(at), t, radius, amount, value, name)
+function Release(variable, at, t; radius=0.0, amount=nothing, value=nothing, name="")
+    isnothing(amount) == isnothing(value) &&
+        error("A release needs an amount (to add) or a value (to set), not both")
+    return Release(
+        Symbol(variable), at isa Number ? [at] : collect(at), t, radius, amount, value, name
+    )
 end
 
 # One [[simulate_space.releases]] table of a parameter file
 function Release(d::AbstractDict)
     known = ("variable", "at", "t", "radius", "amount", "value", "name")
     for k in keys(d)
-        k in known || error("Unknown setting '$k' of a release. Known: $(join(known, ", "))")
+        k in known ||
+            error("Unknown setting '$k' of a release. Known: $(join(known, ", "))")
     end
     for k in ("variable", "at", "t")
         haskey(d, k) || error("A release needs `$k`")
     end
-    return Release(d["variable"], d["at"], d["t"]; radius = get(d, "radius", 0.0), amount = get(d, "amount", nothing),
-                   value = get(d, "value", nothing), name = get(d, "name", ""))
+    return Release(
+        d["variable"],
+        d["at"],
+        d["t"];
+        radius=get(d, "radius", 0.0),
+        amount=get(d, "amount", nothing),
+        value=get(d, "value", nothing),
+        name=get(d, "name", ""),
+    )
 end
 
 """
@@ -48,8 +59,14 @@ function point_sizes(G::GridModel, p)
     g, L = G.grid, domain_length(G.model, p)
     is_masked(g) && return fill((L * g.L / g.n_side)^2, g.n_points)
     n = g.n_side
-    side = g.boundary == :periodic ? fill(L / n, n) : fill(L / (g.boundary == :neumann ? n - 1 : n + 1), n)
-    g.boundary == :neumann && (side[[1, end]] ./= 2)
+    side = if g.boundary == :periodic
+        fill(L / n, n)
+    else
+        fill(L / (g.boundary == :neumann ? n - 1 : n + 1), n)
+    end
+    if g.boundary == :neumann
+        side[[1, end]] ./= 2
+    end
     return g.dims == 1 ? side : kron(side, side)
 end
 
@@ -58,13 +75,18 @@ function release_points(r::Release, G::GridModel, p)
     dims = G.grid.dims
     length(r.at) == dims || error("Release $(r.name): `at` needs $dims coordinate(s)")
     coords = grid_coordinates(G, p)
-    distance = dims == 1 ? abs.(coords .- r.at[1]) : hypot.(coords[1] .- r.at[1], coords[2] .- r.at[2])
+    distance = if dims == 1
+        abs.(coords .- r.at[1])
+    else
+        hypot.(coords[1] .- r.at[1], coords[2] .- r.at[2])
+    end
     inside = findall(<=(r.radius), distance)
     isempty(inside) || return inside
     nearest = argmin(distance)
     spacing = domain_length(G.model, p) / G.grid.n_side
-    distance[nearest] <= 3 * spacing ||
-        error("Release $(r.name) at $(r.at) is outside the domain: the nearest grid point is $(round(distance[nearest], sigdigits = 3)) away")
+    distance[nearest] <= 3 * spacing || error(
+        "Release $(r.name) at $(r.at) is outside the domain: the nearest grid point is $(round(distance[nearest], sigdigits = 3)) away",
+    )
     return [nearest]
 end
 
@@ -88,7 +110,7 @@ function release_callback(releases, G::GridModel)
             r.t == integrator.t && release!(integrator.u, r, G, integrator.p)
         end
     end
-    return ODE.DiscreteCallback(due, let_go!; save_positions = (false, false)), times
+    return ODE.DiscreteCallback(due, let_go!; save_positions=(false, false)), times
 end
 
 """
@@ -113,11 +135,19 @@ end
 function space_run_settings(cfg)
     s = _section(cfg, "simulate_space")
     for k in keys(s)
-        Symbol(k) in fieldnames(SpaceRunSettings) || error("Unknown setting '$k' in [simulate_space]. Known: $(join(fieldnames(SpaceRunSettings), ", "))")
+        Symbol(k) in fieldnames(SpaceRunSettings) || error(
+            "Unknown setting '$k' in [simulate_space]. Known: $(join(fieldnames(SpaceRunSettings), ", "))",
+        )
     end
     symbols(x) = Symbol[Symbol(v) for v in (x isa AbstractVector ? x : [x])]
     d = SpaceRunSettings()
-    return SpaceRunSettings(; t_start = get(s, "t_start", d.t_start), releases = Release.(get(s, "releases", [])),
-                            gif = get(s, "gif", d.gif), gif_frames = get(s, "gif_frames", d.gif_frames), gif_fps = get(s, "gif_fps", d.gif_fps),
-                            show = symbols(get(s, "show", d.show)), colors = symbols(get(s, "colors", d.colors)))
+    return SpaceRunSettings(;
+        t_start=get(s, "t_start", d.t_start),
+        releases=Release.(get(s, "releases", [])),
+        gif=get(s, "gif", d.gif),
+        gif_frames=get(s, "gif_frames", d.gif_frames),
+        gif_fps=get(s, "gif_fps", d.gif_fps),
+        show=symbols(get(s, "show", d.show)),
+        colors=symbols(get(s, "colors", d.colors)),
+    )
 end

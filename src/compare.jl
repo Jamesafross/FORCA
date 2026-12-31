@@ -4,7 +4,8 @@
 # one parameter or for several, one at a time.
 
 const COMPARE_KEYS = ("vary", "values", "factors", "values_for", "show")
-const COMPARE_FACTORS = [0.5, 0.75, 1.0, 1.25, 1.5]   # used when neither values nor factors are given
+# used when neither values nor factors are given
+const COMPARE_FACTORS = [0.5, 0.75, 1.0, 1.25, 1.5]
 const COMPARE_FRAMES = 1000      # frames kept per run when save_every asks for more
 
 """
@@ -14,10 +15,14 @@ The steady state `u` of the model at parameters `p`, followed as parameter
 `name` moves to `value` in small steps. Returns `(u, true)`, or `(u, false)` if
 the state disappears on the way (past a fold, for example).
 """
-function follow_state(m::Model, p, u, name, value; steps = 40)
+function follow_state(m::Model, p, u, name, value; steps=40)
     from = Float64(getproperty(p, Symbol(name)))
     # no steps between a finite and an infinite value (a conduction speed): straight to it
-    path = isfinite(from) && isfinite(value) ? range(from, value, length = steps + 1)[2:end] : [value]
+    path = if isfinite(from) && isfinite(value)
+        range(from, value; length=steps + 1)[2:end]
+    else
+        [value]
+    end
     for v in path
         u, ok = newton(m, set_param(p, name, v), u)
         ok || return u, false
@@ -37,10 +42,28 @@ itself on the same settings, is used again for the value that `p` already has.
 Returns a vector of `(; value, res, followed)`; a value whose simulation fails is
 reported and left out.
 """
-function compare_field(m::Model, p, fs::FieldSettings, sc, name, values; state = nothing, base = nothing, steady = SteadyStateSettings())
+function compare_field(
+    m::Model,
+    p,
+    fs::FieldSettings,
+    sc,
+    name,
+    values;
+    state=nothing,
+    base=nothing,
+    steady=SteadyStateSettings(),
+)
     u0 = isnothing(state) ? choose_homogeneous_state(m, p, fs, sc; steady) : state
-    L, n, j = field_dimension(m) == 2 ? choose_sheet(u0, m, p, fs, sc) : choose_ring(u0, m, p, fs, sc)
-    println(describe_grid(field_dimension(m) == 2 ? "sheet" : "ring", m, p, sc, L, n, 2π * j / L))
+    L, n, j = if field_dimension(m) == 2
+        choose_sheet(u0, m, p, fs, sc)
+    else
+        choose_ring(u0, m, p, fs, sc)
+    end
+    println(
+        describe_grid(
+            field_dimension(m) == 2 ? "sheet" : "ring", m, p, sc, L, n, 2π * j / L
+        ),
+    )
     sc = merge(sc, Dict{String,Any}("domain_length" => L, "n_x" => n))
     if !haskey(sc, "save_from")
         # the whole run, so that the GIF shows the patterns form
@@ -55,24 +78,40 @@ function compare_field(m::Model, p, fs::FieldSettings, sc, name, values; state =
     Threads.@threads :dynamic for i in eachindex(values)
         value = values[i]
         if !isnothing(base) && value == own
-            runs[i] = (; value, res = base, followed = true)
+            runs[i] = (; value, res=base, followed=true)
             continue
         end
         try
             q = set_param(p, name, value)
             u, followed = follow_state(m, p, u0, name, value)
-            followed || (u = choose_homogeneous_state(m, q, fs, sc; steady, verbose = false))
-            seconds = @elapsed res = simulate_field(m, q, fs, sc; state = u, verbose = false)
+            if !followed
+                u = choose_homogeneous_state(m, q, fs, sc; steady, verbose=false)
+            end
+            seconds = @elapsed res = simulate_field(m, q, fs, sc; state=u, verbose=false)
             runs[i] = (; value, res, followed)
             lock(lk) do
-                @printf("  %s = %g done (%.0f s)%s\n", name, value, seconds,
-                        followed ? "" : ": the steady state of the set does not exist here, started from another one")
+                @printf(
+                    "  %s = %g done (%.0f s)%s\n",
+                    name,
+                    value,
+                    seconds,
+                    if followed
+                        ""
+                    else
+                        ": the steady state of the set does not exist here, started from another one"
+                    end
+                )
                 flush(stdout)
             end
         catch e
             e isa InterruptException && rethrow()
             lock(lk) do
-                @printf("  %s = %g FAILED, left out: %s\n", name, value, first(split(sprint(showerror, e), '\n')))
+                @printf(
+                    "  %s = %g FAILED, left out: %s\n",
+                    name,
+                    value,
+                    first(split(sprint(showerror, e), '\n'))
+                )
                 flush(stdout)
             end
         end
@@ -90,10 +129,14 @@ that holds fewer than six saved frames.
 """
 function compare_window(runs)
     t = runs[1].res.sol.t
-    return max(maximum(r -> r.res.sol.t[end], runs) / 5, length(t) > 6 ? 1.001 * (t[end] - t[end-5]) : t[end])
+    return max(
+        maximum(r -> r.res.sol.t[end], runs) / 5,
+        length(t) > 6 ? 1.001 * (t[end] - t[end - 5]) : t[end],
+    )
 end
 
-# smallest and largest value of variable number `slot` of m.record over a run, without its noisy start
+# smallest and largest value of variable number `slot` of m.record over a run, without its
+# noisy start
 function shown_range(res, slot)
     frames = res.sol.u[min(2, end):end]
     if res isa SheetRun
@@ -110,16 +153,27 @@ The parameters named by `vary`: a list, `"a,b"`, or `"all"` for every
 parameter of the model that a factor can change (not 0 or infinite in `p`).
 """
 function compared_parameters(m::Model, p, vary)
-    names = String.(strip.(vary isa AbstractVector ? String.(vary) : split(String(vary), ','; keepempty = false)))
-    isempty(names) && error("Give the parameter to change: compare.vary=NAME (forca compare --vary NAME)")
+    names = String.(strip.(
+        if vary isa AbstractVector
+            String.(vary)
+        else
+            split(String(vary), ','; keepempty=false)
+        end,
+    ))
+    isempty(names) &&
+        error("Give the parameter to change: compare.vary=NAME (forca compare --vary NAME)")
     if names == ["all"]
         value(n) = Float64(getproperty(p, n))
         skipped = filter(n -> iszero(value(n)) || !isfinite(value(n)), user_parameters(m))
-        isempty(skipped) || println("Left out, because no factor changes a value of 0 or Inf: ", join(skipped, ", "))
+        isempty(skipped) || println(
+            "Left out, because no factor changes a value of 0 or Inf: ",
+            join(skipped, ", "),
+        )
         return String.(setdiff(user_parameters(m), skipped))
     end
     for name in names
-        is_parameter(m, name) || error("[compare] vary: '$name' is not a parameter of model \"$(m.name)\"")
+        is_parameter(m, name) ||
+            error("[compare] vary: '$name' is not a parameter of model \"$(m.name)\"")
     end
     allunique(names) || error("[compare] vary: the same parameter is listed twice")
     return names
@@ -135,20 +189,33 @@ section `c` asks for: its list in `values_for`, else `values`, else `own` times
 each of `factors` (in increasing order). The set's own value is added to a list in
 `values_for`, and always with `several` parameters, for which `values` is an error.
 """
-function compared_values(c, name, own; several = false)
+function compared_values(c, name, own; several=false)
     # on the command line the table arrives as compare.values_for.NAME=[...]
-    listed = get(get(c, "values_for", Dict{String,Any}()), name, get(c, "values_for.$name", nothing))
+    listed = get(
+        get(c, "values_for", Dict{String,Any}()), name, get(c, "values_for.$name", nothing)
+    )
     add_own = several || !isnothing(listed)
     if isnothing(listed) && haskey(c, "values")
-        several && error("[compare] values are for one parameter. For several, give factors (forca compare --factors 0.5,1,1.5) " *
-                         "or a list for each (compare.values_for.$name=[1,2,3])")
+        several && error(
+            "[compare] values are for one parameter. For several, give factors (forca compare --factors 0.5,1,1.5) " *
+            "or a list for each (compare.values_for.$name=[1,2,3])",
+        )
         listed = c["values"]
     end
     if isnothing(listed)
-        iszero(own) || !isfinite(own) ? error("$name is $own in this set, which no factor changes. Give its values: " *
-                                              (several ? "compare.values_for.$name=[1,2,3]" : "--values 1,2,3")) : nothing
+        if iszero(own) || !isfinite(own)
+            error(
+                "$name is $own in this set, which no factor changes. Give its values: " *
+                (several ? "compare.values_for.$name=[1,2,3]" : "--values 1,2,3"),
+            )
+        else
+            nothing
+        end
         # rounded, so that 0.983 * 1.5 is not shown or saved as 1.4744999999999999
-        values = [f == 1 ? own : round(own * f, sigdigits = 6) for f in _numbers(get(c, "factors", COMPARE_FACTORS))]
+        values = [
+            f == 1 ? own : round(own * f; sigdigits=6) for
+            f in _numbers(get(c, "factors", COMPARE_FACTORS))
+        ]
         sort!(values)
     else
         values = _numbers(listed)
@@ -159,30 +226,52 @@ function compared_values(c, name, own; several = false)
     return values
 end
 
-# Files of one parameter: compare.csv, compare.png and compare.gif in `dir`. Returns the end states.
+# Files of one parameter: compare.csv, compare.png and compare.gif in `dir`. Returns the end
+# states.
 function save_compare(dir, name, runs, own, spec, sc)
     m = runs[1].res.model
     window = compare_window(runs)
     ends = [classify_dynamics(r.res; window) for r in runs]
     open(joinpath(dir, "compare.csv"), "w") do io
-        println(io, name, ",label,detail,k_dom,omega,pattern_amp,bulk_amp,mean,", join(("$(v)_min,$(v)_max" for v in m.record), ","))
+        println(
+            io,
+            name,
+            ",label,detail,k_dom,omega,pattern_amp,bulk_amp,mean,",
+            join(("$(v)_min,$(v)_max" for v in m.record), ","),
+        )
         for (r, e) in zip(runs, ends)
             numbers = [e.k_dom, e.omega, e.pattern_amp, e.bulk_amp, e.mean]
             for slot in eachindex(m.record)
                 append!(numbers, shown_range(r.res, slot))
             end
-            println(io, @sprintf("%.8g", r.value), ",", e.label, ",\"", e.detail, "\",", join((@sprintf("%.6g", x) for x in numbers), ","))
+            println(
+                io,
+                @sprintf("%.8g", r.value),
+                ",",
+                e.label,
+                ",\"",
+                e.detail,
+                "\",",
+                join((@sprintf("%.6g", x) for x in numbers), ","),
+            )
         end
     end
     println("\nEnd states (last $(round(window, sigdigits = 3)) time units):")
     for (r, e) in zip(runs, ends)
         @printf("  %s = %-8g %s (%s)\n", name, r.value, e.label, e.detail)
     end
-    data = (; runs, name, own, title = isempty(spec) ? "" : "set $spec", window)
+    data = (; runs, name, own, title=isempty(spec) ? "" : "set $spec", window)
     save_plot(:compare, data, joinpath(dir, "compare.png"))
     if Bool(get(sc, "gif", false))
-        file = save_plot(:compare_gif, (; data..., frames = Int(get(sc, "gif_frames", 150)), fps = Int(get(sc, "gif_fps", 15))),
-                         joinpath(dir, "compare.gif"))
+        file = save_plot(
+            :compare_gif,
+            (;
+                data...,
+                frames=Int(get(sc, "gif_frames", 150)),
+                fps=Int(get(sc, "gif_fps", 15)),
+            ),
+            joinpath(dir, "compare.gif"),
+        )
         isnothing(file) || println("Animation: ", file)
     end
     return ends
@@ -192,14 +281,21 @@ end
 # the first variable, at the end on a sheet and over the whole run on a ring
 function overview_panel(r, own)
     res = r.res
-    x = res isa SheetRun ? (0:res.g.n-1) .* (res.g.L / res.g.n) : res.g.x
+    x = res isa SheetRun ? (0:(res.g.n - 1)) .* (res.g.L / res.g.n) : res.g.x
     F = if res isa SheetRun
         reshape(res.sol.u[end][:, 1], res.g.n, res.g.n)'
     else
         v = variable_index(res.model, res.model.record[1])
         reduce(hcat, [_grid_field(res, y, v) for y in res.sol.u])'
     end
-    return (; r.value, own = r.value == own, x, y = res isa SheetRun ? x : res.sol.t, F = Float32.(F), range = shown_range(res, 1))
+    return (;
+        r.value,
+        own=r.value == own,
+        x,
+        y=res isa SheetRun ? x : res.sol.t,
+        F=Float32.(F),
+        range=shown_range(res, 1),
+    )
 end
 
 """
@@ -222,11 +318,16 @@ a vector of `(; name, value, label, detail)`.
 """
 function run_compare(cfg)
     c = _section(cfg, "compare")
-    bad = filter(k -> !(k in COMPARE_KEYS) && !startswith(k, "values_for."), collect(keys(c)))
-    isempty(bad) || error("Unknown [compare] setting(s): $(join(sort(bad), ", ")). Known: $(join(COMPARE_KEYS, ", "))")
+    bad = filter(
+        k -> !(k in COMPARE_KEYS) && !startswith(k, "values_for."), collect(keys(c))
+    )
+    isempty(bad) || error(
+        "Unknown [compare] setting(s): $(join(sort(bad), ", ")). Known: $(join(COMPARE_KEYS, ", "))",
+    )
     sc, steady = field_sim_settings(cfg), steady_state_settings(cfg)
     (; m, p, fs, state, spec) = field_simulation_set!(cfg, sc, steady)
-    isempty(m.inputs) && error("make sim MODE=compare needs a neural field model (inputs with kernels)")
+    isempty(m.inputs) &&
+        error("make sim MODE=compare needs a neural field model (inputs with kernels)")
     names = compared_parameters(m, p, get(c, "vary", ""))
     several = length(names) > 1
     own(name) = Float64(getproperty(p, Symbol(name)))
@@ -243,19 +344,38 @@ function run_compare(cfg)
     dir = results_dir(cfg, "compare")
     if !several
         name, vals = names[1], values[1]
-        @printf("%s = %s (the set has %g), %d at a time\n", name, join((@sprintf("%g", v) for v in vals), ", "),
-                own(name), min(length(vals), Threads.nthreads()))
+        @printf(
+            "%s = %s (the set has %g), %d at a time\n",
+            name,
+            join((@sprintf("%g", v) for v in vals), ", "),
+            own(name),
+            min(length(vals), Threads.nthreads())
+        )
         runs = compare_field(m, p, fs, sc, name, vals; state, steady)
         save_compare(dir, name, runs, own(name), spec, sc)
         println("Saved results in ", dir)
         return runs
     end
 
-    @printf("%d parameters, one at a time: %d simulations, %d at a time\n", length(names), sum(length, values) - length(names) + 1, Threads.nthreads())
-    isnothing(state) && (state = choose_homogeneous_state(m, p, fs, sc; steady))
+    @printf(
+        "%d parameters, one at a time: %d simulations, %d at a time\n",
+        length(names),
+        sum(length, values) - length(names) + 1,
+        Threads.nthreads()
+    )
+    if isnothing(state)
+        state = choose_homogeneous_state(m, p, fs, sc; steady)
+    end
     base, rows, panels = nothing, NamedTuple[], []
     for (i, (name, vals)) in enumerate(zip(names, values))
-        @printf("\n[%d/%d] %s = %s (the set has %g)\n", i, length(names), name, join((@sprintf("%g", v) for v in vals), ", "), own(name))
+        @printf(
+            "\n[%d/%d] %s = %s (the set has %g)\n",
+            i,
+            length(names),
+            name,
+            join((@sprintf("%g", v) for v in vals), ", "),
+            own(name)
+        )
         local runs
         try
             runs = compare_field(m, p, fs, sc, name, vals; state, base, steady)
@@ -265,21 +385,43 @@ function run_compare(cfg)
             continue
         end
         k = findfirst(r -> r.value == own(name), runs)
-        isnothing(k) || (base = runs[k].res)
+        if !isnothing(k)
+            base = runs[k].res
+        end
         ends = save_compare(mkpath(joinpath(dir, name)), name, runs, own(name), spec, sc)
         append!(rows, [(; name, r.value, e.label, e.detail) for (r, e) in zip(runs, ends)])
-        push!(panels, (; name, runs = [overview_panel(r, own(name)) for r in runs]))
+        push!(panels, (; name, runs=[overview_panel(r, own(name)) for r in runs]))
         # written after every parameter: a long job that is stopped keeps what it has
         open(joinpath(dir, "overview.csv"), "w") do io
             println(io, "parameter,value,set_value,label,detail")
             for r in rows
-                println(io, r.name, ",", @sprintf("%.8g", r.value), ",", @sprintf("%.8g", own(r.name)), ",", r.label, ",\"", r.detail, "\"")
+                println(
+                    io,
+                    r.name,
+                    ",",
+                    @sprintf("%.8g", r.value),
+                    ",",
+                    @sprintf("%.8g", own(r.name)),
+                    ",",
+                    r.label,
+                    ",\"",
+                    r.detail,
+                    "\"",
+                )
             end
         end
     end
     isempty(panels) && error("No simulation finished")
-    save_plot(:compare_overview, (; rows = panels, variable = m.record[1], sheet = base isa SheetRun, title = isempty(spec) ? "" : "set $spec"),
-              joinpath(dir, "overview.png"))
+    save_plot(
+        :compare_overview,
+        (;
+            rows=panels,
+            variable=m.record[1],
+            sheet=base isa SheetRun,
+            title=isempty(spec) ? "" : "set $spec",
+        ),
+        joinpath(dir, "overview.png"),
+    )
     println("\nSaved a folder per parameter, overview.csv and overview.png in ", dir)
     return rows
 end
