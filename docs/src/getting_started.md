@@ -27,6 +27,17 @@ forca help                  # everything
 It works from any folder; see [The forca command](command.md). To learn it on a
 complete small project, follow [the rabbits and foxes example](@ref project_rabbits_foxes).
 
+## The browser app
+
+If you would rather click than type commands, the same things can be done from a page in your browser:
+
+```
+forca app-setup             # first time only
+forca app                   # opens http://localhost:8501
+```
+
+[The browser app](app.md) shows it with pictures.
+
 ## The make commands
 
 Everything `forca` does can also be run with make, from the Forca folder.

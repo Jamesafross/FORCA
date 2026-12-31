@@ -418,6 +418,13 @@ struct BranchMap
     params::Any                 # the parameter values of the set
 end
 
+# Every branch of limit cycles that was followed, by name
+function named_cycles(found::BranchMap)
+    return named_cycles([
+        f.point.name => f.cycle for f in found.followed if !isnothing(f.cycle)
+    ])
+end
+
 """
     continue_all(level, p, name, range; kinds = (:turing, :hopf), from = String[], choose = identity,
                  continuous_k = true, settings, max_steps_pattern = 400, n_harmonics = 16, set_on_line = true)
@@ -714,11 +721,15 @@ function branch_warnings(found::BranchMap)
         isnothing(f.pattern) ||
             isempty(f.pattern.warning) ||
             push!(out, "$nm: " * f.pattern.warning)
-        isnothing(f.cycle) || (
-            w=_cycle_warning(f.cycle, found.name, found.range);
-            isempty(w) || push!(out, "$nm: " * w)
-        )
         startswith(f.note, NOT_STARTED) && push!(out, "$nm: " * f.note)
+    end
+    for q in named_cycles(found)
+        w = _cycle_warning(q.cycle, found.name, found.range)
+        # after a period doubling the cycles are most often still unstable at the edge
+        doubles = !isempty(q.parent) || !isempty(q.cycle.doubled)
+        isempty(w) ||
+            (doubles && startswith(w, "the limit cycle was still unstable")) ||
+            push!(out, "$(q.name): " * w)
     end
     for (nm, w) in found.waves
         isempty(w.warning) || push!(out, "$nm: " * w.warning)
@@ -726,14 +737,16 @@ function branch_warnings(found::BranchMap)
     return out
 end
 
-function _describe_cycle(io, c::CycleBranch, m::Model, name)
+function _describe_cycle(io, q, m::Model, name)
+    c = q.cycle
     i = argmax(c.high[:, 1] .- c.low[:, 1])
     @printf(
         io,
-        "  Limit cycles for %s from %.6g to %.6g, period %.4g at the Hopf point and %.4g at the end of the branch.\n",
+        "  Limit cycles for %s from %.6g to %.6g, period %.4g at the %s and %.4g at the end of the branch.\n",
         name,
         extrema(c.values)...,
         c.period[1],
+        isempty(q.parent) ? "Hopf point" : "period doubling",
         c.period[end]
     )
     @printf(
@@ -761,11 +774,13 @@ function _describe_cycle(io, c::CycleBranch, m::Model, name)
             ", for changes that are the same at every point in space; others are not tested."
         end,
     )
-    for e in c.events
+    for (i, e) in enumerate(c.events)
         why = if e.type == :snic
             ": the cycles end on the saddle-node of the steady state there, and their period grows like 1/√distance."
         elseif e.type == :homoclinic
             ": the cycles end on a saddle, and their period grows like −log(distance)."
+        elseif e.type == :pd
+            " ($(q.points[i]))" * (haskey(c.notes, i) ? ": " * c.notes[i] : "")
         else
             ""
         end
@@ -848,10 +863,14 @@ function describe_branches(io, found::BranchMap)
         )
     end
     for f in found.followed
-        isnothing(f.pattern) && isnothing(f.cycle) && continue
+        isnothing(f.pattern) && continue
         println(io, "\nFrom ", f.point.name, ":")
-        isnothing(f.pattern) || _describe_pattern(io, f.pattern, m, found.set)
-        isnothing(f.cycle) || _describe_cycle(io, f.cycle, m, found.name)
+        _describe_pattern(io, f.pattern, m, found.set)
+    end
+    for q in named_cycles(found)
+        on = isempty(q.parent) ? "" : ", on the cycles from $(q.parent)"
+        println(io, "\nFrom ", q.name, on, ":")
+        _describe_cycle(io, q, m, found.name)
     end
     for (nm, w) in found.waves
         println(io, "\nFrom ", nm == "set" ? "the wave at the set" : nm, ":")
@@ -926,10 +945,10 @@ function save_branches(found::BranchMap, dir)
     # folds of cycles, SNICs, ...
     open(joinpath(dir, "limit_cycle_points.csv"), "w") do io
         println(io, "from,type,$name,", join(("$(r)_min,$(r)_max" for r in rec), ","))
-        for f in found.followed, e in (isnothing(f.cycle) ? CycleEvent[] : f.cycle.events)
+        for q in named_cycles(found), e in q.cycle.events
             println(
                 io,
-                f.point.name,
+                q.name,
                 ",",
                 e.type,
                 ",",
@@ -940,33 +959,30 @@ function save_branches(found::BranchMap, dir)
         end
     end
     for f in found.followed
-        if !isnothing(f.pattern)
-            _save_pattern(m, f.pattern, found.set, dir, f.point.name)
-        elseif !isnothing(f.cycle)
-            open(joinpath(dir, "cycle_$(f.point.name).csv"), "w") do io
+        isnothing(f.pattern) || _save_pattern(m, f.pattern, found.set, dir, f.point.name)
+    end
+    for q in named_cycles(found)
+        open(joinpath(dir, "cycle_$(q.name).csv"), "w") do io
+            println(
+                io,
+                "$name,",
+                join(("$(r)_min,$(r)_max" for r in rec), ","),
+                ",period,largest_multiplier,stable",
+            )
+            c, stable = q.cycle, is_stable(q.cycle)
+            for i in eachindex(c.values)
                 println(
                     io,
-                    "$name,",
-                    join(("$(r)_min,$(r)_max" for r in rec), ","),
-                    ",period,largest_multiplier,stable",
+                    c.values[i],
+                    ",",
+                    join((x[i, j] for j in eachindex(rec) for x in (c.low, c.high)), ","),
+                    ",",
+                    c.period[i],
+                    ",",
+                    c.multiplier[i],
+                    ",",
+                    stable[i],
                 )
-                c = f.cycle
-                for i in eachindex(c.values)
-                    println(
-                        io,
-                        c.values[i],
-                        ",",
-                        join(
-                            (x[i, j] for j in eachindex(rec) for x in (c.low, c.high)), ","
-                        ),
-                        ",",
-                        c.period[i],
-                        ",",
-                        c.multiplier[i],
-                        ",",
-                        is_stable(c)[i],
-                    )
-                end
             end
         end
     end
@@ -1094,7 +1110,8 @@ ends.
 `pattern` follows one static pattern, from the Turing onset nearest the set unless `from`
 says otherwise, and tests it on a ring or sheet of `n_wavelengths` (6) wavelengths; `k`
 gives it another wavenumber than the critical one. `cycle` follows the limit cycle of every
-bulk Hopf point. `wave` follows one travelling wave on a ring, from the Turing–Hopf onset
+bulk Hopf point, and at each period doubling those of twice the period
+([`cycles_from_doubling`](@ref)). `wave` follows one travelling wave on a ring, from the Turing–Hopf onset
 nearest the set unless `from` says otherwise, or, where there is none in the range or with
 `from = "set"`, from a wave simulated at the set ([`follow_waves!`](@ref)); `k` and
 `n_wavelengths` are as for `pattern`. In a PDE model `k` is 2π divided by the length of the

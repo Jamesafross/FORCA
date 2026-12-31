@@ -731,7 +731,7 @@ function figure(::Val{:branches}, found)
     m = found.model
     r = variable_index(m, m.record[1])
     patterns = [f.pattern for f in found.followed if !isnothing(f.pattern)]
-    cycles = [f.cycle for f in found.followed if !isnothing(f.cycle)]
+    cycles = Forca.named_cycles(found)
     dim = isempty(m.inputs) ? 0 : Forca.field_dimension(m)
     pb = plot(;
         xlabel=_tex_name(found.name),
@@ -823,13 +823,27 @@ function figure(::Val{:branches}, found)
         end
     end
     # limit cycles are tested only against changes that are the same everywhere in space
-    for c in cycles, extreme in (c.high, c.low)
+    for q in cycles, extreme in (q.cycle.high, q.cycle.low)
+        doubled = !isempty(q.parent)
+        x, y, st = copy(q.cycle.values), extreme[:, 1], Forca.is_stable(q.cycle)
+        # the exact period doublings as points of the line, so that its style changes there
+        for e in q.cycle.events
+            e.type == :pd || continue
+            i = findfirst(1:(length(x) - 1)) do i
+                a, b = minmax(x[i], x[i + 1])
+                return st[i] != st[i + 1] && a <= e.value <= b
+            end
+            isnothing(i) && continue
+            insert!(x, i + 1, e.value)
+            insert!(y, i + 1, extreme === q.cycle.high ? e.high[1] : e.low[1])
+            insert!(st, i + 1, st[i + 1])
+        end
         styled!(
-            c.values,
-            extreme[:, 1],
-            Forca.is_stable(c),
-            "#d1495b",
-            "limit cycle";
+            x,
+            y,
+            st,
+            doubled ? DOUBLED_COLOR : "#d1495b",
+            doubled ? "period-doubled cycle" : "limit cycle";
             stable_word=isempty(m.inputs) ? "stable" : "stable to uniform changes",
         )
     end
@@ -895,21 +909,27 @@ function figure(::Val{:branches}, found)
         )
         push!(marks, (f.point.name, o.param, o.state[r]))
     end
-    # where limit cycles end with an infinite period
-    for c in cycles, e in c.events
-        e.type in (:snic, :homoclinic) || continue
-        name = e.type == :snic ? "SNIC" : "homoclinic orbit"
+    # where limit cycles end with an infinite period, and where their period doubles
+    for q in cycles, (i, e) in enumerate(q.cycle.events)
+        e.type in (:snic, :homoclinic, :pd) || continue
+        name, text, marker, colour = if e.type == :pd
+            "period doubling", q.points[i], :rect, DOUBLED_COLOR
+        elseif e.type == :snic
+            "SNIC", "SNIC", :diamond, "#d1495b"
+        else
+            "homoclinic orbit", "HOM", :diamond, "#d1495b"
+        end
         scatter!(
             pb,
             [e.value],
             [e.high[1]];
-            marker=:diamond,
-            color="#d1495b",
-            ms=6,
+            marker,
+            color=colour,
+            ms=e.type == :pd ? 4 : 6,
             msc=:white,
             label=label(name),
         )
-        push!(marks, (e.type == :snic ? "SNIC" : "HOM", e.value, e.high[1]))
+        push!(marks, (text, e.value, e.high[1]))
     end
     for (_, w) in found.waves, c in w.changes
         a = _recorded(w, m)
@@ -983,6 +1003,7 @@ function figure(::Val{:branches}, found)
 end
 
 const WAVE_COLOR = "#7a4fb5"
+const DOUBLED_COLOR = "#e0822d"
 _recorded(w, m) = findfirst(==(variable_index(m, m.record[1])), w.split.core)
 
 # Beside the diagram: the speed along the branch, and the recorded variables over one

@@ -15,6 +15,7 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Getting started" => "getting_started.md",
+        "The browser app" => "app.md",
         "Examples" => [
             "Overview" => "projects/index.md",
             "1: Rabbits and foxes" => "projects/rabbits_foxes.md",
@@ -36,6 +37,7 @@ makedocs(;
             "Tutorial 8: The Lorenz system" => "tutorials/lorenz.md",
             "Tutorial 9: From a sweep to bifurcations" => "tutorials/sweep_to_bifurcations.md",
             "Tutorial 10: Your own figure from a diagram" => "tutorials/own_figures.md",
+            "Tutorial 11: The Rössler system" => "tutorials/roessler.md",
         ],
         "Guide" => [
             "The forca command" => "command.md",
@@ -49,7 +51,6 @@ makedocs(;
             "Delay differential equations" => "delays.md",
             "PDEs and spatial DDEs" => "space.md",
             "Field instabilities" => "field.md",
-            "The browser app" => "app.md",
         ],
         "API reference" => [
             "Models, continuation, exploration" => "api.md",

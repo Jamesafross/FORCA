@@ -9,6 +9,15 @@ Every run is an ordinary `forca` command. The app shows it above the Run
 button, so you can copy it into a terminal, and its results are the same files
 in the same place as from the command line.
 
+```@raw html
+<video class="forca-video" controls muted playsinline preload="none" poster="../assets/app/run_poster.png"
+  aria-label="Recording of the app: c3 is set to 14, Run is pressed, and the bifurcation diagram appears">
+  <source src="../assets/app/run.mp4" type="video/mp4">
+</video>
+```
+
+Fifteen seconds with the Wilson–Cowan example: set `c3` to 14, press Run, and read values off the diagram.
+
 ## Install and launch
 
 It needs Python 3.10 or later as well as Julia. From anywhere, once `forca` is
@@ -32,6 +41,23 @@ Forca that changes its packages.
 Julia starts once, when the page first loads (that takes a little while), and
 stays loaded, so later runs start straight away. Stop the app with Ctrl-C in
 the terminal.
+
+## A first diagram
+
+1. Start the app with `forca app`. Leave **Project** at *Forca examples* and choose `wilson-cowan.toml` as the
+   **Parameter file**. The model's parameters appear, with the values of that file.
+2. `continue` is already chosen under **Command**, with the parameter `P`, its range, and `Q` as the second parameter.
+   The box above the button shows the command that will run.
+3. Press **Run**. The first run takes about two minutes, most of it compiling; the next one takes seconds.
+
+![The controls: project and parameter file on the left, one box for each parameter in the middle, and the command with its options and the Run button on the right](assets/app/controls.png)
+
+The diagram appears below the controls. Zoom, pan, or hold the pointer over a line to read its values:
+
+![The result: the bifurcation diagram in P with its limit cycles, and the fold and Hopf curves in P and Q](assets/app/wilson_cowan.png)
+
+Now set `c3` to 14, press **Run** again, and compare the two under **Results**. The rest of this page goes through
+the app part by part.
 
 ## Choosing what to work on (left sidebar)
 
@@ -78,6 +104,13 @@ the last lines it prints are shown under the button; all of it is under *What
 it printed* afterwards. A mistake in the options is reported with Forca's own
 message, before anything runs.
 
+## Simulations
+
+For `sim`, tick *Animation (GIF)* to watch the solution change in time. This is the
+[coat pattern example](@ref project_coat_patterns) with `b = 1.45`, on the grid:
+
+![A finished simulation of the coat pattern model: the animation, and pictures of four moments](assets/app/coat_patterns.png)
+
 ## Results
 
 *Results* lists the result folders of the parameter file, newest first; after
@@ -101,6 +134,11 @@ Under a `two-par` diagram (not for PDE models), *Bifurcation diagram along a lin
 [any straight line](@ref along_a_line): drag across the diagram from one end to the other, type the two ends, or press *Horizontal* or
 *Vertical* for a line through the set, then *Continue along this line*. That runs `forca continue all --line` with the
 parameters of the two-parameter diagram and shows the new diagram.
+
+![A two-parameter diagram of a neural field with its coloured regions, an arrow drawn across it, and the command that follows this line](assets/app/two_parameters.png)
+
+This is `bank:hysteresis` of `projects/example-neural-field`, from [Tutorial 9](@ref tutorial_sweep). The map took about
+three minutes.
 
 The vertical axis and its limits start from the `[diagram]` section of the
 parameter file. Below come the text files (`summary.txt` opened), the pictures

@@ -1,3 +1,7 @@
+/* Pictures and the recording of the browser app */
+.content img[src*="assets/app/"], .content .forca-video { border: 1px solid #8886; border-radius: 6px; }
+.content .forca-video { display: block; width: 100%; height: auto; margin: 1rem 0; }
+
 /* The front page. Colours follow Documenter's light and dark themes. */
 .forca-hero .forca-tagline { font-size: 1.5rem; line-height: 1.3; font-weight: 600; margin-bottom: 0.75rem; }
 .forca-buttons { margin: 1.25rem 0 2rem; }
