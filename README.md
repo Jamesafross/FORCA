@@ -152,16 +152,15 @@ equations:
 `make docs` builds the site in `docs/build`; the source is in
 [docs/src](docs/src). Every function has a docstring (`?name` in the REPL).
 
-## Code style
+## Contributing
 
-The Julia code follows the [Blue style](https://github.com/JuliaDiff/BlueStyle)
-with lines of at most 92 characters. `make format` applies it with
-[JuliaFormatter](https://github.com/domluna/JuliaFormatter.jl) (settings in
-`.JuliaFormatter.toml`), and the `format` check on GitHub fails when a file
-is not formatted. The formatter does not wrap comments and docstrings: keep
-those within 92 characters by hand, apart from tables and long messages.
-An assignment goes in an `if` block, not after `&&` or `||`
-(`cond && return x` and `cond || continue` are fine).
+Bug reports, example models and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Use of AI
+
+Much of the code, tests and documentation of Forca was written with an AI coding tool, Claude
+Code (Anthropic), under the direction of James Ross. The tests compare results with exact
+formulas, published values and independent simulations where these exist.
 
 ## Licence
 

@@ -334,9 +334,12 @@ end
         Base.Cartesian.@nexprs 7 stage -> begin
             for i in 1:n
                 v = zero(V)
+                # with `? :`, because the macro cannot take an `if` without `else` in Julia 1.10
                 Base.Cartesian.@nexprs 6 r -> (
-                    if r < stage
-                        v = muladd(RK_A[stage][r], b.du[(r - 1) * n + i], v)
+                    v = if r < stage
+                        muladd(RK_A[stage][r], b.du[(r - 1) * n + i], v)
+                    else
+                        v
                     end
                 )
                 b.v[i] = muladd(h, v, b.u[i])

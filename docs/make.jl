@@ -60,8 +60,18 @@ makedocs(;
     warnonly=[:missing_docs, :cross_references],
 )
 
+# Documenter deploys only if `repo` is the name GitHub uses, so the site would stop, without an
+# error, when the repository is renamed: both its names work here
+const REPOSITORY = let here = get(ENV, "GITHUB_REPOSITORY", "")
+    if here in ("Jamesafross/FORCA", "Jamesafross/Forca.jl")
+        here
+    else
+        "Jamesafross/Forca.jl"
+    end
+end
+
 deploydocs(;
-    repo="github.com/Jamesafross/FORCA.git",
+    repo="github.com/$REPOSITORY.git",
     cname="forcabif.org",
     devbranch="main",
     push_preview=false,
