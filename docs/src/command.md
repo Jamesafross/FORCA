@@ -21,7 +21,7 @@ forca use                               # which one is it? and the names to choo
 It is remembered until the next `forca use`. To use another just once, name it
 in the command: `forca continue morris-lecar` or `forca check -p file.toml`.
 
-Results go to `results/` in the Forca folder, whatever folder you are in. If
+Results go to `results/` in the Forca folder (or to the folder set as `FORCA_RESULTS`), whatever folder you are in. If
 the parameter file is your own and lives elsewhere, they go to `results/` next
 to it. `-o folder` chooses another place.
 

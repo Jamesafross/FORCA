@@ -282,7 +282,8 @@ end
 
 Where results of parameter file `params` go, whatever folder the command
 runs in: `results/` in the Forca folder for the files in it (as the make
-commands do from there) and in a project of `FORCA_PROJECTS`, else `results/` next to the parameter file. A file
+commands do from there) and in a project of `FORCA_PROJECTS`, else `results/` next to the parameter file. The
+environment variable `FORCA_RESULTS` names another folder than the one in the Forca folder. A file
 that is itself inside a results folder uses that folder.
 """
 function results_root(params)
@@ -290,7 +291,9 @@ function results_root(params)
     i = findfirst(==("results"), parts[1:end-1])
     isnothing(i) || return joinpath(parts[1:i]...)
     inside = any(root -> startswith(realpath(params), joinpath(realpath(root), "")), [ROOT; project_roots()])
-    return joinpath(inside ? ROOT : dirname(params), "results")
+    inside || return joinpath(dirname(params), "results")
+    chosen = get(ENV, "FORCA_RESULTS", "")
+    return isempty(chosen) ? joinpath(ROOT, "results") : abspath(expanduser(chosen))
 end
 
 # --------------------------------------------------------------------------
