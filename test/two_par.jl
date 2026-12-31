@@ -145,6 +145,7 @@ equations:
     d = check_results(map)
     @test isequal(load_results(out), d) &&
         d["param2_name"] == "a" &&
+        collect(keys(d["curves"])) == ["H1"] &&
         length(only(d["regions"])["region"]) == length(only(d["regions"])["param2"])
     @test all(
         f -> isfile(joinpath(out, f)),

@@ -8,7 +8,7 @@ forca continue morris-lecar
 # … Saved results in results/morris-lecar/continuation
 ```
 
-The layout is the same for steady states, limit cycles, patterns, waves, PDEs and two-parameter curves.
+[Tutorial 10](@ref tutorial_own_figures) works through an example. The layout is the same for steady states, limit cycles, patterns, waves, PDEs and two-parameter curves.
 
 ## In Python
 
@@ -20,11 +20,14 @@ import matplotlib.pyplot as plt
 
 d = json.load(open("results/morris-lecar/continuation/results.json"))
 
-for q in d["points"]:
-    print(q["name"], q["type"], q["param"])            # H1 hopf 93.857…
+d["points"]["H1"]["param"]                             # 93.857…, the first Hopf point
+d["branches"]["cycle_H1"]["period"]                    # the period of the cycles that start there
+
+for name, q in d["points"].items():
+    print(name, q["type"], q["param"])
 
 y = "V"
-for b in d["branches"]:
+for b in d["branches"].values():
     for key in ("values", "max", "min"):               # a steady branch has values, the others max and min
         if key in b:
             for wanted, style in ((True, "-"), (False, ":")):
@@ -47,8 +50,9 @@ m = load_model("examples/models/morris-lecar.yaml")
 res = explore(m, model_params(m); param1 = "I", range1 = (0.0, 250.0))
 
 d = results_dict(res)
-hopf = [q["param"] for q in d["points"] if q["type"] == "hopf"]
-cycle = first(b for b in d["branches"] if b["type"] == "cycle")
+d["points"]["H1"]["param"]                             # the first Hopf point
+hopf = [q["param"] for q in values(d["points"]) if q["type"] == "hopf"]     # all of them
+cycle = d["branches"]["cycle_H1"]                      # the cycles that start there
 cycle["param"], cycle["max"]["V"], cycle["period"]     # vectors, ready to plot
 
 save_results(res, "morris-lecar.json")
@@ -62,14 +66,17 @@ d = load_results("morris-lecar.json")                  # or the folder of a forc
 | `kind` | `steady-state`, `branches` (`continue all`, `pattern`, `cycle`, `wave`), `two-par` or `space` (PDE) |
 | `model`, `variables`, `parameters` | the model's name, its variables, and the value of every parameter in the set |
 | `param_name`, `param_range` | the parameter that was moved; `param2_name`, `param2_range` for a second one |
-| `branches` | a list, see below |
-| `points` | every bifurcation: `name`, `type`, the `branch` it is on, `param`, and its `state` or its `max` and `min` |
-| `curves` | two-parameter curves: `name`, `type`, `param`, `param2` |
-| `curve_points` | codimension-two points: `type` (`BT`, `CP`, …), `param`, `param2` |
+| `points` | every bifurcation, by its name in the summary (`H1`, `F1`, `LPC1`, …): `type`, the `branch` it is on, `param`, and its `state` or its `max` and `min` |
+| `branches` | the lines of the diagram, by name (`steady_1`, `cycle_H1`, …), see below |
+| `curves` | two-parameter curves, by name: `type`, `param`, `param2` |
+| `curve_points` | codimension-two points, by name (`BT1`, `CP1`, …): `type`, `param`, `param2`, and the curves they are `on` |
 | `regions` | `two-par` only: the name of the region in every cell of a grid |
 | `warnings` | what may be missing (not for `steady-state` and `space`) |
 
-Each branch has a `name`, a `type`, and lists with one entry per point along it, in order: `param`, `stable`, and
+In a `steady-state` diagram the curve `H1` is the one that goes through the point `H1`, and its `points` lists every point it goes through:
+a curve that turns round can pass through two. The curves of `two-par` have the names in its figure; with `--both` they end in `_1d` or `_2d`.
+
+A branch that starts at a bifurcation is named after it: `cycle_H1`, `pattern_T1`, `wave_TH1`. Each branch has a `type`, and lists with one entry per point along it, in order: `param`, `stable`, and
 
 | `type` | lists | besides |
 |---|---|---|

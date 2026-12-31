@@ -52,7 +52,21 @@ end
 # is far smaller
 const MULTIPLIER_LIMIT = 1 + 1e-4
 
-is_stable(c::CycleBranch) = c.multiplier .< MULTIPLIER_LIMIT
+"""
+    is_stable(c::CycleBranch)
+
+Whether each cycle of a branch is stable. The smallest cycles, at the Hopf point where the
+branch starts, have a multiplier too close to 1 to tell: they are like the first one that is
+clear.
+"""
+function is_stable(c::CycleBranch)
+    stable = c.multiplier .< MULTIPLIER_LIMIT
+    i = findfirst(x -> abs(x - 1) > MULTIPLIER_LIMIT - 1, c.multiplier)
+    if !isnothing(i)
+        stable[1:(i - 1)] .= stable[i]
+    end
+    return stable
+end
 
 # Radau IIA with 3 stages: implicit, so the fast decaying delay variables do not force tiny
 # steps

@@ -34,6 +34,7 @@ makedocs(;
             "Tutorial 7: The Morris–Lecar neuron" => "tutorials/morris_lecar.md",
             "Tutorial 8: The Lorenz system" => "tutorials/lorenz.md",
             "Tutorial 9: From a sweep to bifurcations" => "tutorials/sweep_to_bifurcations.md",
+            "Tutorial 10: Your own figure from a diagram" => "tutorials/own_figures.md",
         ],
         "Guide" => [
             "The forca command" => "command.md",
