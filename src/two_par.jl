@@ -1181,7 +1181,9 @@ function two_parameter_curves(
             end
             Xs = vcat(reverse(bwd), fwd[2:end])
             us = vcat(reverse(ubwd), ufwd[2:end])
-            isempty(Xs) && (Xs, us=fwd, ufwd)
+            if isempty(Xs)
+                Xs, us = fwd, ufwd
+            end
             pts = [CurvePoint(_unscale(P, X), 0.0, 0.0, w) for (X, w) in zip(Xs, us)]
             rs = map(zip(Xs, us)) do (X, w)
                 q = _params(P, X)
