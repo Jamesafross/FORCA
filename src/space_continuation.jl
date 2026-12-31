@@ -207,7 +207,7 @@ end
 
 `make continue` for a PDE model: [`explore_space`](@ref) with the
 `[continuation]` (`param1`, `range1`) and `[space]` sections; saves
-summary.txt, the CSV files and (with Plots) patterns.png in
+summary.txt, results.json ([`save_results`](@ref)), the CSV files and (with Plots) patterns.png in
 results/<name>/continuation/.
 """
 function run_space_continuation(cfg)
@@ -223,7 +223,8 @@ function run_space_continuation(cfg)
     save_space_continuation(res, dir)
     ylims = get(_section(cfg, "diagram"), "ylims", nothing)
     save_plot(:space_atlas, (; res..., ylims), joinpath(dir, "patterns.png"))
-    println("\nSaved results in ", dir)
+    println()
+    _save_results_file(res, dir)
     return res
 end
 

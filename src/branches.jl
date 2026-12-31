@@ -258,7 +258,7 @@ const NOT_FOLLOWED = Dict(:turing_hopf => "travelling waves: forca continue wave
 All that [`continue_all`](@ref) found along parameter `name`: the steady `branches`, and every bifurcation with what was `followed`.
 `set` is the parameter's value in the set, and `line` the [`ParameterLine`](@ref) if a second parameter moves with it (then `set` is
 the point of the line nearest the set, on it if `set_on_line`), or `nothing`. `waves` holds the travelling waves that were followed
-([`WaveBranch`](@ref)), each with the name of the point it starts from, or `"set"`.
+([`WaveBranch`](@ref)), each with the name of the point it starts from, or `"set"`. `params` are the parameter values of the set.
 """
 struct BranchMap
     model::Model
@@ -270,6 +270,7 @@ struct BranchMap
     line::Union{Nothing,ParameterLine}
     set_on_line::Bool
     waves::Vector{Pair{String,WaveBranch}}
+    params::Any                 # the parameter values of the set
 end
 
 """
@@ -330,7 +331,7 @@ function continue_all(L::Level, p, name, range; kinds = (:turing, :hopf), from =
     followed = [get(() -> rest(q), result, q.name) for q in points]
     v0 = Float64(getproperty(p, Symbol(name)))
     return BranchMap(m, String(name), (lo, hi), v0, branches, followed,
-                     p isa LinkedParameters ? getfield(p, :line) : nothing, set_on_line, Pair{String,WaveBranch}[])
+                     p isa LinkedParameters ? getfield(p, :line) : nothing, set_on_line, Pair{String,WaveBranch}[], p)
 end
 
 # Whether a uniform state is stable at each point of a pattern's branch, whichever steady branch it is on (the one that the pattern
@@ -538,6 +539,19 @@ function save_branches(found::BranchMap, dir)
     end
 end
 
+# The half-wave of a pattern and its mirror image: x and the variables (point × variable) over one wavelength
+function _whole_wavelength(br::PatternBranch, q::PatternPoint)
+    g = HalfWave(br.k, size(q.U, 1) - 1)
+    return [g.x; 2π / br.k .- g.x[g.H:-1:1]], [q.U; q.U[g.H:-1:1, :]]
+end
+
+"Whether each pattern of a branch is stable. The growth rate is known at some of the points; the others take the nearest."
+function pattern_is_stable(br::PatternBranch)
+    known = findall(q -> !isnan(q.growth), br.points)
+    isempty(known) && return fill(false, length(br.points))
+    return [br.points[known[argmin(abs.(known .- i))]].growth < 0 || q.param in br.folds for (i, q) in enumerate(br.points)]
+end
+
 # The branch, and one whole wavelength of the stable pattern nearest the set
 function _save_pattern(m::Model, br::PatternBranch, v0, dir, point)
     r = variable_index(m, m.record[1])
@@ -550,11 +564,11 @@ function _save_pattern(m::Model, br::PatternBranch, v0, dir, point)
     end
     near = _stable_pattern_near(br, v0)
     isnothing(near) && return
-    g = HalfWave(br.k, size(near.U, 1) - 1)
+    xs, U = _whole_wavelength(br, near)
     open(joinpath(dir, "profile_$point.csv"), "w") do io
         println(io, "x,", join(variable_names(m), ","))
-        for (x, i) in vcat([(g.x[i], i) for i in 1:g.H+1], [(2π / br.k - g.x[i], i) for i in g.H:-1:1])
-            println(io, @sprintf("%.8g", x), ",", join((@sprintf("%.10g", w) for w in near.U[i, :]), ","))
+        for (x, row) in zip(xs, eachrow(U))
+            println(io, @sprintf("%.8g", x), ",", join((@sprintf("%.10g", w) for w in row), ","))
         end
     end
 end
@@ -595,7 +609,7 @@ a ring or sheet of `n_wavelengths` (6) wavelengths; `k` gives it another wavenum
 unless `from` says otherwise, or, where there is none in the range or with `from = "set"`, from a wave simulated at the set
 ([`follow_waves!`](@ref)); `k` and `n_wavelengths` are as for `pattern`.
 
-Saves summary.txt, points.csv, steady.csv, a pattern_<name>.csv, profile_<name>.csv, cycle_<name>.csv or wave_<name>.csv for everything
+Saves summary.txt, results.json (everything in one file, [`save_results`](@ref)), points.csv, steady.csv, a pattern_<name>.csv, profile_<name>.csv, cycle_<name>.csv or wave_<name>.csv for everything
 followed, and diagram.png and .pdf in results/<name>/continue-<what>/. Returns the [`BranchMap`](@ref). A PDE model goes
 to [`run_space_continuation`](@ref), which follows its patterns.
 """
@@ -658,6 +672,6 @@ function _save_continue(cfg, found::BranchMap, what, tests, p)
     save_branches(found, dir)
     foreach(w -> _save_wave(found.model, p, w.second, found.set, dir, w.first), found.waves)
     foreach(ext -> save_plot(:branches, found, joinpath(dir, "diagram.$ext")), ("png", "pdf"))
-    println("Saved results in ", dir)
+    _save_results_file(found, dir)
     return found
 end

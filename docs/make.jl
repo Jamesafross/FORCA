@@ -34,6 +34,7 @@ makedocs(
             "Model files" => "model_files.md",
             "The parameter file" => "parameters.md",
             "Continuation" => "continuation.md",
+            "Using a diagram elsewhere" => "results.md",
             "Simulation" => "simulation.md",
             "Exploring parameter space" => "exploring.md",
             "The pipeline" => "pipeline.md",

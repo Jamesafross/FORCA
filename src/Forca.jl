@@ -36,6 +36,7 @@ module Forca
 using LinearAlgebra, Printf, Random, TOML
 using OrderedCollections: OrderedDict
 import YAML
+import JSON
 import Symbolics
 using Symbolics: Num
 using BifurcationKit
@@ -133,6 +134,7 @@ include("patterns.jl")
 include("waves.jl")
 include("branches.jl")
 include("two_par.jl")
+include("results.jl")
 include("commands.jl")
 include("cli.jl")
 include("precompile.jl")
@@ -146,6 +148,7 @@ export load_model, Model, StateVariable, FieldInput, set_kernel!, n_variables, v
        Level, mass_level, field_level, regime,
        Event, locate_events, relocate_event, write_events, read_events,
        ContinuationSettings, explore, summarize, save_continuation, run_continuation,
+       results_dict, save_results, load_results,
        read_diagram, DiagramSettings, diagram_data, draw_diagram, run_diagram,
        simulate, initial_state, describe_states, run_simulation,
        RingGrid, field_rhs, simulate_field, SheetGrid, sheet_rhs, simulate_sheet, SheetRun, wave_directions, measured_growth, classify_field_run, run_field_simulation, compare_field, run_compare,

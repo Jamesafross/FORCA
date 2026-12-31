@@ -82,6 +82,7 @@ end
     p = model_params(m)
     res = explore(m, p; param1 = :tau, range1 = (0.5, 3.0), param2 = :r, range2 = (0.4, 2.5),
                   settings = ContinuationSettings(n_seeds = 1, periodic_orbits = false, max_steps_codim2 = 200, dsmax = 0.05))
+    @test [c["type"] for c in check_results(res)["curves"]] == ["hopf"]
     hopfs = [sp for br in res.equilibria for sp in br.specialpoint if sp.type == :hopf]
     @test length(hopfs) == 1
     @test abs(hopfs[1].param - π / 2) < 1e-3
@@ -143,6 +144,8 @@ end
     res = explore_space(m, p; param1 = :b, range1 = (2.5, 3.4),
                         settings = ContinuationSettings(ds = 0.002, dsmax = 0.005, max_steps = 600),
                         space = SpaceSettings(points = 40, max_patterns = 1, max_steps_pattern = 40))
+    d = check_results(res)
+    @test d["kind"] == "space" && [b["name"] for b in d["branches"] if b["type"] == "pattern"] == ["pattern_1"]
     bps = [sp.param for br in res.homogeneous for sp in br.specialpoint if sp.type == :bp]
     @test !isempty(bps)
     lapev = sort(-eigvals(Matrix(G.grid.lap))) ./ p.L^2

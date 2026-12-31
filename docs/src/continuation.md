@@ -30,7 +30,8 @@ The parameters can come from a set (`forca continue turing:1`), and `--vary` and
 The summary names the special points F1, H1, B1, … in order of the parameter.
 
 Output in `results/<name>/continuation/`: `summary.txt` (the table printed
-on screen), the branches as CSV files (`equilibria.csv`,
+on screen), `results.json` (every branch and bifurcation in one file, see
+[Using a diagram elsewhere](@ref using_results)), the same as CSV files (`equilibria.csv`,
 `special_points.csv`, `periodic_orbits.csv`, `orbit_points.csv`,
 `codim2_curves.csv`, `codim2_points.csv`), `params_used.toml` and, with
 Plots, the XPP-style `diagram.png`.

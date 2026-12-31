@@ -164,7 +164,7 @@ period grows like −log(distance). If neither fits, the summary has a warning i
 
 **Travelling waves.** `forca continue wave` follows a wave of fixed shape and speed, see [below](@ref travelling_waves).
 
-`results/<name>/continue-<mode>/` has `summary.txt`, `points.csv` (every named point), `steady.csv`,
+`results/<name>/continue-<mode>/` has `summary.txt`, `results.json` (everything in one file, see [Using a diagram elsewhere](@ref using_results)), `points.csv` (every named point), `steady.csv`,
 `pattern_T1.csv`, `profile_T1.csv` (the stable pattern nearest the set), `cycle_H1.csv` and `diagram.png` and `.pdf`.
 `limit_cycle_points.csv` has the folds of cycles and other bifurcations on them. The summary gives the ranges where a uniform state and the pattern are both stable; they end
 where the pattern stops being stable, which can come before its saddle-node.
@@ -318,7 +318,7 @@ What it leaves out:
 `--curve-step` (0.02 of the box) is the largest step along a curve, and
 `--max-points` (500) the most points in each direction.
 
-`results/<name>/continue-two-par/` has `summary.txt`, `curves.csv`, `points.csv`, `regions.csv`,
+`results/<name>/continue-two-par/` has `summary.txt`, `results.json` ([everything in one file](@ref using_results)), `curves.csv`, `points.csv`, `regions.csv`,
 `set.csv` and `diagram.png` and `.pdf`. [`two_parameter_curves`](@ref) does the same from Julia.
 
 ## Sampling: `make explore MODE=sample`

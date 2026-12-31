@@ -76,7 +76,11 @@ p = model_params(m; a = 1.2)
 find_steady_states(m, p)
 res = explore(m, p; param1 = "b", range1 = (1.0, 3.5), param2 = "a", range2 = (0.5, 1.5))
 summarize(res)
+save_results(res, "brusselator.json")   # every branch and bifurcation in one file; results_dict(res) for a dictionary
 ```
+
+`forca continue` writes the same file, `results.json`, next to every diagram, so that it can be used from Python or
+anything else that reads JSON ([docs/src/results.md](docs/src/results.md)).
 
 ## The browser app
 

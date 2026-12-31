@@ -29,7 +29,10 @@
         @test c.values[i] ≈ s^2 - s atol = 2e-3
         @test c.multiplier[i] ≈ exp(2π * (2s - 4s^2)) rtol = 0.05
     end
+    d = check_results(found)
+    @test [q["name"] for q in d["points"]] == ["H1", "LPC1"] && d["points"][2]["branch"] == "cycle_H1"
     out = results_dir(cfg, "continue-all")
+    @test isequal(load_results(out), d)
     @test all(isfile(joinpath(out, x)) for x in ("summary.txt", "points.csv", "steady.csv", "cycle_H1.csv"))
     @test_throws "There is no T1" run_continue(load_config(joinpath(dir, "m.toml"); overrides = ["continuation.from=T1"], results_root = dir), :all)
     @test_throws ErrorException run_continue(cfg, :pattern)
@@ -133,6 +136,9 @@ end
     write(joinpath(dir, "ring.toml"), "model = \"ring.yaml\"\n[field]\nk_max = 6.0\nn_k = 60\n[continuation]\nvary = \"beta\"\nrange = [0.2, 0.9]\nn_wavelengths = 3\n")
     cfg = load_config(joinpath(dir, "ring.toml"); results_root = joinpath(dir, "results"))
     found = run_continue(cfg, :pattern)
+    d = check_results(found)
+    pattern = only(b for b in d["branches"] if b["type"] == "pattern")
+    @test pattern["from"] == "T1" && haskey(pattern, "profile") && any(q -> q["type"] == "fold_of_patterns", d["points"])
     f = only(filter(f -> !isnothing(f.pattern), found.followed))
     o = f.point.onset
     s = 1 / (1 + exp(o.param * 1.5))
@@ -210,6 +216,8 @@ end
     # and a line along one parameter is the same as moving that one alone
     ring(ov...) = load_config(joinpath(NF, "params", "neural-field-turing.toml"); overrides = ["continuation.set=bank:stripes", "continuation.from=T1", ov...], results_root = dir)
     slanted = run_continue(ring("continuation.vary=etaE,sigmaIE", "continuation.line=[2.0,4.0,9.0,7.5]"), :pattern)
+    d = check_results(slanted)
+    @test all(q["param2"] ≈ 4 + (q["param"] - 2) / 2 for q in d["points"])
     t = only(filter(f -> f.point.name == "T1", slanted.followed)).point.onset
     m, p, L, _ = Forca.load_set(ring(), "continuation")
     here = merge(p, (etaE = t.param, sigmaIE = second_value(slanted.line, t.param)))

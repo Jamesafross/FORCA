@@ -483,5 +483,5 @@ if tables:
         st.dataframe(diagram._csv(table), width="stretch")
 others = [f for f in files if f not in texts + images + tables and f.is_file()]
 for f in others:
-    if f.suffix == ".pdf":
+    if f.suffix in (".pdf", ".json"):
         st.download_button(f"Download {f.name}", f.read_bytes(), file_name=f.name)

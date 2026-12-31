@@ -120,6 +120,7 @@ $ forca continue
 == Periodic-orbit branches: 0
 
 Saved results in …/results/rabbits-foxes/continuation
+(results.json there has every branch and bifurcation in one file)
 ```
 
 This follows the steady states as ``m`` changes and draws `diagram.png` in
