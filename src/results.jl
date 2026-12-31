@@ -189,7 +189,7 @@ function _add_wave!(d, m::Model, p, br::WaveBranch, v0, from)
     column(j) = _by_name(first.(rec), [[e[i][j] for e in ranges] for i in eachindex(rec)])
     at(q, j) = _Dict(String(r) => e[j] for ((r, _), e) in zip(rec, range_of(q)))
     b = _Dict("name" => name, "type" => "wave", "from" => from, "wavenumber" => br.k, "param" => [q.param for q in pts], "speed" => [q.speed for q in pts],
-              "max" => column(2), "min" => column(1), "growth" => [q.growth for q in pts], "local_growth" => [q.lock for q in pts],
+              "max" => column(2), "min" => column(1), "growth" => [q.growth for q in pts], "local_growth" => [isfinite(q.lock) ? q.lock : NaN for q in pts],
               "stable" => collect(Bool, wave_is_stable(br)))
     near = _wave_near(br, v0)
     if !isnothing(near)

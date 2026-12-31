@@ -151,23 +151,26 @@ function SpaceGrid(region::Region, n_side::Integer; boundary = :neumann, unit = 
 end
 
 """
-    space_grid(m, p; points = nothing, boundary = nothing)
+    space_grid(m, p; points = nothing, boundary = nothing, dimensions = nothing)
 
 The grid of PDE model `m` on the unit domain (the Laplacian is scaled by
-1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points` and `boundary`
-override it (from the `[space]` section of the parameter file).
+1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points`, `boundary` and
+`dimensions` override it (from the `[space]` section of the parameter file).
 """
-function space_grid(m::Model, p; points = nothing, boundary = nothing)
+function space_grid(m::Model, p; points = nothing, boundary = nothing, dimensions = nothing)
     sp = m.space
     isnothing(sp) && error("Model \"$(m.name)\" has no `space` section")
+    dims = something(dimensions, sp.dims)
+    dims in (1, 2) || error("space.dimensions must be 1 or 2, got $dims")
+    isnothing(sp.region) || dims == 2 || error("space: a region is 2D")
     isnothing(sp.region) ||
         return SpaceGrid(sp.region, something(points, sp.points); boundary = Symbol(something(boundary, sp.boundary)), unit = sp.length)
-    return SpaceGrid(1.0, something(points, sp.points); boundary = Symbol(something(boundary, sp.boundary)), dims = sp.dims)
+    return SpaceGrid(1.0, something(points, sp.points); boundary = Symbol(something(boundary, sp.boundary)), dims)
 end
 
 function space_grid(cfg::AbstractDict, p = model_params(cfg))
     s = _section(cfg, "space")
-    return space_grid(cfg["_model"], p; points = get(s, "points", nothing), boundary = get(s, "boundary", nothing))
+    return space_grid(cfg["_model"], p; points = get(s, "points", nothing), boundary = get(s, "boundary", nothing), dimensions = get(s, "dimensions", nothing))
 end
 
 "Domain length of a PDE model at parameters `p`."

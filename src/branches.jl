@@ -607,19 +607,20 @@ those points ([`ParameterLine`](@ref)); everything is then a function of `a`, an
 a ring or sheet of `n_wavelengths` (6) wavelengths; `k` gives it another wavenumber than the critical one.
 `cycle` follows the limit cycle of every bulk Hopf point. `wave` follows one travelling wave on a ring, from the Turing–Hopf onset nearest the set
 unless `from` says otherwise, or, where there is none in the range or with `from = "set"`, from a wave simulated at the set
-([`follow_waves!`](@ref)); `k` and `n_wavelengths` are as for `pattern`.
+([`follow_waves!`](@ref)); `k` and `n_wavelengths` are as for `pattern`. In a PDE model `k` is 2π divided by the length of the domain unless given.
 
 Saves summary.txt, results.json (everything in one file, [`save_results`](@ref)), points.csv, steady.csv, a pattern_<name>.csv, profile_<name>.csv, cycle_<name>.csv or wave_<name>.csv for everything
-followed, and diagram.png and .pdf in results/<name>/continue-<what>/. Returns the [`BranchMap`](@ref). A PDE model goes
-to [`run_space_continuation`](@ref), which follows its patterns.
+followed, and diagram.png and .pdf in results/<name>/continue-<what>/. Returns the [`BranchMap`](@ref). Except for `wave`, a PDE
+model goes to [`run_space_continuation`](@ref), which follows its patterns.
 """
 function run_continue(cfg, what::Symbol)
-    if !isnothing(cfg["_model"].space)
+    if !isnothing(cfg["_model"].space) && what != :wave
         haskey(_section(cfg, "continuation"), "line") && error("--line does not work with PDE models yet")
         return run_space_continuation(cfg)
     end
     e = _section(cfg, "continuation")
     m, p, L, u = load_set(cfg, "continuation")
+    isnothing(m.space) || haskey(e, "k") || (e = merge(e, Dict("k" => 2π / domain_length(m, p))))      # one wave on the domain
     line, on_line = continuation_line(cfg), true
     if isnothing(line)
         name, range = continuation_parameter(cfg, p)

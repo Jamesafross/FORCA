@@ -1,0 +1,36 @@
+# An epidemic among people who move about, and whose immunity wears off (SIRS):
+#
+#   dS/dt = -g R0 S I + R/T         + D (d2S/dx2 + d2S/dy2)
+#   dI/dt =  g R0 S I - g I         + D (d2I/dx2 + d2I/dy2)
+#   dR/dt =  g I - R/T              + D (d2R/dx2 + d2R/dy2)
+#
+# S, I and R are shares of the people. Everyone moves equally much, so S + I + R
+# stays 1 everywhere, and R = 1 - S - I needs no equation of its own.
+# Exact results, to check Forca against:
+#   the infection stays if R0 > 1, with S = 1/R0 and I = (1 - 1/R0)/(1 + g T)
+#   it moves into a place where nobody is immune at speed 2 sqrt(D g (R0 - 1))
+name: epidemic
+description: "an epidemic that spreads, with immunity that wears off (SIRS, PDE)"
+parameters:
+  R0: 1.6      # people that one case infects where nobody is immune
+  g: 52.0      # 1/(time a case is infectious), per year: one week
+  T: 0.7       # how long immunity lasts, years
+  D: 0.1       # how fast people move about, (100 km)^2 per year
+  L: 15.0      # length of the country, in units of 100 km
+variables:
+  S: [0.0, 1.0]     # can be infected
+  I: [0.0, 1.0]     # infected
+expressions:
+  R: 1 - S - I      # immune
+equations:
+  S: -g*R0*S*I + R/T
+  I: g*R0*S*I - g*I
+diffusion:
+  S: D
+  I: D
+space:
+  length: L
+  points: 750
+  boundary: neumann   # nobody crosses the borders
+  dimensions: 1
+record: [I, S]

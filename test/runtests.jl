@@ -477,6 +477,21 @@ end
     skin = Forca.simulate_space(m, set_param(p, :L, 20.0), merge(cfg["simulate"], Dict("t_end" => 60.0));
                                 space = Forca.SpaceSettings(points = 20))
     @test maximum(skin.sol.u[end][1:400]) - minimum(skin.sol.u[end][1:400]) > 1
+    # an epidemic moves into a place where nobody is immune at speed 2√(D g (R0 - 1)); that speed is reached slowly, from below
+    cfg = load_config(joinpath(ROOT, "projects", "example-epidemic", "params", "epidemic.toml"))
+    m, p = cfg["_model"], set_param(model_params(cfg), :L, 9.0)
+    run = Forca.simulate_space(m, p, merge(cfg["simulate"], Dict("t_end" => 2.0)); space = Forca.SpaceSettings(points = 450), run = Forca.space_run_settings(cfg))
+    x = run.coords
+    front(t) = (I = Forca.grid_values(run.G, run.sol(t), :I); i = findlast(>(0.01), I); x[i] + (I[i] - 0.01) / (I[i] - I[i+1]) * (x[i+1] - x[i]))
+    exact = 2 * sqrt(p.D * p.g * (p.R0 - 1))
+    @test 0.98exact < front(2.0) - front(1.0) < exact
+    # with immunity in stages the same steady state starts to oscillate
+    cfg = load_config(joinpath(ROOT, "projects", "example-epidemic", "params", "epidemic-waves.toml"))
+    m, p = cfg["_model"], model_params(cfg)
+    stays = only(filter(u -> u[2] > 1e-4, find_steady_states(m, p)))
+    @test stays[1:2] ≈ [1 / p.R0, (1 - 1 / p.R0) / (1 + p.g * p.T)] atol = 1e-8
+    @test real(leading_eigenvalue(stays, m, p)) ≈ 0.2828 atol = 1e-3
+    @test Forca.space_grid(m, p; dimensions = 2, points = 10).n_points == 100
     # `initial` as one number, for a model of one variable
     fold = load_model(joinpath(MODELS, "fold.yaml"))
     @test Forca.initial_state(fold, model_params(fold), Dict("initial" => 0.9)) == [0.9]

@@ -159,7 +159,7 @@ export load_model, Model, StateVariable, FieldInput, set_kernel!, n_variables, v
        Onset, mode_peaks, find_onsets, use_set!, load_set, run_onset,
        HalfWave, pattern_residual, PatternPoint, PatternBranch, follow_pattern, follow_patterns, pattern_growths, stripe_growth, without_delays, pattern_stability!, bistable_ranges,
        SteadyBranch, steady_branches, NamedPoint, named_points, bulk_model, CycleEvent, CycleBranch, floquet_multipliers, cycles_from_hopf, cycle_end, follow_cycle, BranchMap, continue_all, ParameterLine, LinkedParameters, second_value, continuation_line, continuation_parameter, run_continue,
-       WaveGrid, WaveSplit, WaveLinear, WavePoint, WaveChange, WaveBranch, wave_residual, wave_profile, follow_wave, follow_waves!, simulated_wave, local_growth, wave_growth, wave_stability!, wave_is_stable, ring_growths,
+       WaveGrid, WaveSplit, WaveLinear, WavePoint, WaveChange, WaveBranch, wave_residual, wave_profile, follow_wave, follow_waves!, simulated_wave, local_growth, wave_growth, wave_stability!, wave_is_stable, ring_growths, ripple_growths, wave_eigenvalues,
        OnsetWalk, TwoParMap, OnsetCurve, CurvePoint, Codim2Point, two_parameter_curves, run_two_par,
        pipeline_sets, run_select, run_events, run_simpast, run_pipeline,
        run_check, list_models, main,
