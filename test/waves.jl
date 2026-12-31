@@ -94,7 +94,7 @@ end
     found = run()
     nm, w = only(found.waves)
     d = check_results(found)
-    @test d["branches"][end]["name"] == "wave_$nm" && length(d["branches"][end]["speed"]) == length(w.points)
+    @test length(d["branches"]["wave_$nm"]["speed"]) == length(w.points)
     o = only(f.point for f in found.followed if f.point.name == nm).onset
     @test o.type == :turing_hopf && o.k == 0.5 && w.onset == o.param && !w.subcritical
     out = only(d for (d, _, fs) in walkdir(joinpath(dir, "results")) if "summary.txt" in fs)

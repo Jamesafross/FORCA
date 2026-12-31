@@ -92,7 +92,7 @@ end
               for (i, y) in enumerate(rg.ys), (j, x) in enumerate(rg.xs) if abs(x - y) > 0.03)
     out = results_dir(cfg, "continue-two-par")
     d = check_results(map)
-    @test isequal(load_results(out), d) && d["param2_name"] == "a" && length(only(d["regions"])["region"]) == length(only(d["regions"])["param2"])
+    @test isequal(load_results(out), d) && d["param2_name"] == "a" && collect(keys(d["curves"])) == ["H1"] && length(only(d["regions"])["region"]) == length(only(d["regions"])["param2"])
     @test all(f -> isfile(joinpath(out, f)), ("curves.csv", "points.csv", "summary.txt", "regions.csv"))
     @test length(readlines(joinpath(out, "curves.csv"))) == length(h.points) + 1
     @test_throws ErrorException run_two_par(load_config(joinpath(dir, "p.toml"); overrides = ["continuation.vary=mu", "continuation.param2=mu"], results_root = dir))
