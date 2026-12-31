@@ -446,7 +446,7 @@ end
 
 `make continue` (`MODE=steady-state`): run [`explore`](@ref) with the model, `[parameters]` and
 `[continuation]` of `cfg` (`param1`, `range1`, optional `param2`,
-`range2`), print the summary and save summary.txt, the CSV files (see
+`range2`), print the summary and save summary.txt, results.json ([`save_results`](@ref)), the CSV files (see
 [`save_continuation`](@ref)) and, with Plots loaded, the XPP-style
 diagram.png in results/<name>/continuation/. `set`, `vary` and `range` can take the place of the
 file's parameters, `param1` and `range1`, as in [`run_continue`](@ref).
@@ -470,6 +470,7 @@ function run_continuation(cfg)
     open(io -> summarize(res; io), joinpath(dir, "summary.txt"), "w")
     save_continuation(res, dir)
     draw_diagram(cfg, dir)
-    println("\nSaved results in ", dir)
+    println()
+    _save_results_file(res, dir)
     return res
 end

@@ -104,7 +104,8 @@ parameters of the two-parameter diagram and shows the new diagram.
 
 The vertical axis and its limits start from the `[diagram]` section of the
 parameter file. Below come the text files (`summary.txt` opened), the pictures
-and animations of the folder, and its tables.
+and animations of the folder, its tables, and buttons that download the PDF figure
+and `results.json`, [the whole diagram in one file](@ref using_results).
 
 ## From Python
 

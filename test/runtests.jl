@@ -717,6 +717,7 @@ end
     @test_throws ErrorException Forca.onset_settings(load_config(pf; overrides = ["onset.varry=etaE"]))
 end
 
+include("results.jl")
 include("two_par.jl")
 include("waves.jl")
 include("branches.jl")

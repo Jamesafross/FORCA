@@ -70,7 +70,7 @@ set, 1: line, 2: sheet), the `curves`, the codimension-two `points` and the
 `regions` between the curves: `xs`, `ys` (centres of a grid of cells), `index`
 (the region of each cell, row = ys), `names` and `labels` (x, y, name and how to write it:
 `:across`, `:turned` or `:arrow`). `warnings` says what may be missing, such as the
-bistable region of a pattern that did not turn round.
+bistable region of a pattern that did not turn round. `model` and `params` are those of the set.
 """
 struct TwoParMap
     names::NTuple{2,String}
@@ -81,6 +81,8 @@ struct TwoParMap
     points::Vector{Codim2Point}
     regions::Any            # what grows where, between the curves (see _regions), or nothing
     warnings::Vector{String}
+    model::Model
+    params::Any             # the parameter values of the set
 end
 
 # The problem: level, parameter set, the two names and their ranges; X are the parameters scaled to [0, 1]
@@ -992,7 +994,7 @@ function two_parameter_curves(L::Level, p, u, names, range1, range2; step = 0.02
     println("Naming the regions between the curves")
     flush(stdout)
     regions = _regions(P, X0, u, curves, pattern_side, unresolved)
-    return TwoParMap(P.names, (Tuple(range1), Tuple(range2)), set, dimension, curves, points, regions, warnings)
+    return TwoParMap(P.names, (Tuple(range1), Tuple(range2)), set, dimension, curves, points, regions, warnings, P.L.model, p)
 end
 
 # Add a codimension-two point, or the curve to one already there (the same crossing seen from the other curve)
@@ -1099,7 +1101,7 @@ end
 `forca continue two-par`: the onset curves of the set's uniform state in two
 parameters (`continuation.vary = "a,b"`, default `param1` and `param2`), over
 `range` and `range2`, with their codimension-two points. `both = true` follows
-them on a line and on a sheet. Saves curves.csv, points.csv, summary.txt and
+them on a line and on a sheet. Saves results.json ([`save_results`](@ref)), curves.csv, points.csv, summary.txt and
 diagram.png / .pdf in results/<name>/continue-two-par/.
 """
 function run_two_par(cfg)
@@ -1141,6 +1143,6 @@ function run_two_par(cfg)
     open(io -> foreach(mp -> (describe_two_par(io, mp); println(io)), maps), joinpath(dir, "summary.txt"), "w")
     save_two_par(maps, dir)
     foreach(ext -> save_plot(:two_par, (; maps), joinpath(dir, "diagram.$ext")), ("png", "pdf"))
-    println("Saved results in ", dir)
+    _save_results_file(maps, dir)
     return maps
 end

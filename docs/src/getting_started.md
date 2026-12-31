@@ -84,6 +84,7 @@ states = find_steady_states(m, p)
 res = explore(m, p; param1 = "b", range1 = (1.0, 3.5),
                     param2 = "a", range2 = (0.5, 1.5))
 summarize(res)
+save_results(res, "brusselator.json")   # every branch and bifurcation; results_dict(res) for a dictionary
 
 cfg = load_config("params/default.toml"; overrides = ["b=2.5"])
 run_simulation(cfg)          # what `make sim` does

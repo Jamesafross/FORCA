@@ -125,7 +125,7 @@ model's symbolic local Jacobian ([`grid_jacobian`](@ref)).
   the Turing bifurcations (branch points where a pattern appears) and Forca
   switches onto the branch of patterns at each of them (up to
   `[space] max_patterns`), with the stability of every state. Results:
-  `summary.txt`, `branches.csv`, `special_points.csv`, `patterns.csv` (the
+  `summary.txt`, `results.json` ([everything in one file](@ref using_results)), `branches.csv`, `special_points.csv`, `patterns.csv` (the
   profile at the end of each pattern branch) and `patterns.png` (`[diagram]
   ylims` sets its vertical axis).
 - `make sim MODE=space`: the PDE in time from a homogeneous state kicked by

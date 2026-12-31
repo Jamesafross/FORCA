@@ -89,6 +89,7 @@ $ make continue PARAMS=examples/params/fold.toml
 == Periodic-orbit branches: 0
 
 Saved results in results/fold/continuation
+(results.json there has every branch and bifurcation in one file)
 ```
 
 Forca found one branch of steady states with a fold at ``\mu = 0`` (to
@@ -110,6 +111,7 @@ Read it the way you would read an XPP/AUTO diagram:
 | file | contents |
 |---|---|
 | `summary.txt` | the table printed above |
+| `results.json` | everything in one file, for [Python or any other program](@ref using_results) |
 | `equilibria.csv` | every point of every branch: `branch, mu, x, stable` |
 | `special_points.csv` | the fold (and any other special points) |
 | `params_used.toml` | the exact settings, to rerun with `PARAMS=` |
@@ -125,6 +127,8 @@ p = model_params(m; mu = 1.0)
 find_steady_states(m, p)             # the two steady states
 res = explore(m, p; param1 = "mu", range1 = (-1.0, 1.0))
 summarize(res)
+d = results_dict(res)                # every branch and bifurcation as a dictionary
+save_results(res, "fold.json")       # and as a file
 ```
 
 Next: [the pitchfork](@ref tutorial_pitchfork), where a branch splits

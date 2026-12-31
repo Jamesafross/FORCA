@@ -395,9 +395,8 @@ function figure(::Val{:branches}, found)
     end
     for br in patterns
         pts = br.points
-        known = findall(q -> !isnan(q.growth), pts)       # stability is worked out at some of the points; the others take the nearest
-        isempty(known) && continue
-        stable = [(q = pts[known[argmin(abs.(known .- i))]]; q.growth < 0 || pts[i].param in br.folds) for i in eachindex(pts)]
+        all(q -> isnan(q.growth), pts) && continue
+        stable = Forca.pattern_is_stable(br)
         onset = [br.uniform[r]]
         for extreme in (maximum, minimum)
             styled!([br.onset; [q.param for q in pts]], [onset; [extreme(q.U[:, r]) for q in pts]], [stable[1]; stable], "#2a78d6", "pattern")
