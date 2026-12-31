@@ -8,7 +8,7 @@ forca continue morris-lecar
 # … Saved results in results/morris-lecar/continuation
 ```
 
-The layout is the same for steady states, limit cycles, patterns, waves, PDEs and two-parameter curves.
+[Tutorial 10](@ref tutorial_own_figures) works through an example. The layout is the same for steady states, limit cycles, patterns, waves, PDEs and two-parameter curves.
 
 ## In Python
 

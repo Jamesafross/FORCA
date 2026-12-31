@@ -52,6 +52,7 @@ end
     e = cycles[1].events[end]
     @test e.type == :snic && e.value in folds && isapprox(e.value, 39.96; atol = 0.02)
     @test isempty(Forca.branch_warnings(found))
+    @test !any(Forca.is_stable(cycles[1])[1:5])        # subcritical: unstable from the very first cycle on
     found, folds, cycles = last_event(0.23)
     e = cycles[1].events[end]
     @test e.type == :homoclinic && [q.type for q in cycles[1].events] == [:fold, :homoclinic] && Forca.is_stable(cycles[1])[end]

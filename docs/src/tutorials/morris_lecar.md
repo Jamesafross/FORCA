@@ -135,5 +135,7 @@ The simulated spikes match the cycle that the continuation computed at
 ``I = 150.15`` (`periodic_orbits.csv`): ``V`` from −42.52 to 35.25 mV and a
 period of 66.14.
 
+[Tutorial 10](@ref tutorial_own_figures) turns this diagram into a curve of the firing rate.
+
 Next: [the Lorenz system](@ref tutorial_lorenz), with three variables and
 chaos.
