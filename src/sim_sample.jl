@@ -232,7 +232,8 @@ end
 
 Label of a homogeneous steady state from its dispersion relation `λs` at
 wavenumbers `ks`: `"stable"`, or the types of its unstable modes joined by
-"+" (`hopf`, `turing`, `turing_hopf`, `real`, …).
+"+" (`hopf`, `turing`, `turing_hopf`, `real`, …). With the [`spectra`](@ref) instead of the
+fastest growth at each k, a mode below a faster one is found too.
 """
 function linear_label(ks, λs)
     md = unstable_modes(ks, λs)
@@ -330,7 +331,8 @@ function simulate_sets(
             else
                 probes = [field_probe(u, m, pi_, fs) for u in states]
                 u = states[pick_state(states, probes, get(sc, "which_state", 1))]
-                λ = dispersion(u, m, pi_, fs)
+                λs = spectra(field_level(m, fs), u, pi_, fs.ks)
+                λ = first.(λs)
                 ic = argmax(real.(λ))
                 sci = merge(
                     sc,
@@ -347,7 +349,7 @@ function simulate_sets(
                 merge(
                     c,
                     (;
-                        linear=linear_label(fs.ks, λ),
+                        linear=linear_label(fs.ks, λs),
                         λ,
                         growth=real(λ[ic]),
                         k_c=fs.ks[ic],
