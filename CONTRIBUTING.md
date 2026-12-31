@@ -49,10 +49,10 @@ Some files use helpers from the top of `test/runtests.jl`, or `check_results` fr
 | `examples/` | the classic models of the tutorials |
 | `projects/` | the example projects |
 | `docs/src/` | the website |
-| `test/` | the tests |
+| `test/` | the tests; `test/auto/` compares Forca with AUTO-07p |
 
-The best places to start reading are `src/model_file.jl` (from the YAML file to compiled equations),
-`src/config.jl` (the parameter file) and `src/commands.jl` (what each command calls).
+To follow what a command does, search `src/` for `const COMMANDS = Dict`: that table gives
+the function each command runs.
 
 ## Adding an example
 
@@ -64,7 +64,8 @@ with an answer that can be worked out by hand is the most useful, because it is 
 
 1. Work on a branch of your fork, and keep one pull request to one subject.
 2. Add a test. For numerics, compare with something independent of the code: a formula, a
-   published value, or a simulation.
+   published value, a simulation, or AUTO-07p ([test/auto](test/auto/README.md) says how to add
+   a comparison; `make test-auto` runs only those).
 3. Document it: a docstring for a new function, and the page in `docs/src/` if a command, an
    option or a result changes. `make docs` builds the site in `docs/build`.
 4. Run `make format`, then `make test`. GitHub runs the same checks on the pull request.
@@ -81,6 +82,10 @@ most 92 characters. `make format` applies it with
 formatter does not wrap comments and docstrings: keep those within 92 characters by hand, apart
 from tables and long messages. An assignment goes in an `if` block, not after `&&` or `||`
 (`cond && return x` and `cond || continue` are fine).
+
+`make hooks`, once per clone, makes git check the format at every commit: it formats the Julia
+files you changed and stops the commit if there was something to change, so that you can look and
+commit again.
 
 ### AI tools
 
