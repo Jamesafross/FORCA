@@ -1,0 +1,37 @@
+# What AUTO-07p found with wilson-cowan.auto and wilson-cowan.f90.
+# Written by  make auto-reference NAME=wilson-cowan ; don't edit by hand.
+[[points]]
+E = 0.0
+I = 0.0
+L2-NORM = 0.0
+P = 0.0
+branch = 1
+type = "EP"
+[[points]]
+E = 0.049776519349
+I = 0.00038647117239
+L2-NORM = 0.049778019631
+P = 1.0663882863
+branch = 1
+type = "LP"
+[[points]]
+E = 0.17487740287
+I = 0.03227453479
+L2-NORM = 0.17783068248
+P = 0.61048390226
+branch = 1
+type = "LP"
+[[points]]
+E = 0.28464171104
+I = 0.20234782102
+L2-NORM = 0.34923565731
+P = 1.5826687145
+branch = 1
+type = "HB"
+[[points]]
+E = 0.34181260482
+I = 0.32326070013
+L2-NORM = 0.47046077102
+P = 2.5000000091
+branch = 1
+type = "UZ"
