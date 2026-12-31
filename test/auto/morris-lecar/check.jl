@@ -22,13 +22,8 @@ for i in 1:2
 end
 for i in 1:2
     compare("fold of cycles $i: I", fold[i]["param"], auto_fold[i]["I"]; rtol=1e-5)
-    # Forca gives the size of the nearest cycle it computed, not of the one at the fold
     compare(
-        "fold of cycles $i: max V",
-        fold[i]["max"]["V"],
-        auto_fold[i]["MAX V"];
-        rtol=1e-3,
-        known=true,
+        "fold of cycles $i: max V", fold[i]["max"]["V"], auto_fold[i]["MAX V"]; rtol=1e-3
     )
 end
 compare(

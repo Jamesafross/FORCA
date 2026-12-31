@@ -313,6 +313,28 @@ function _turns(values, skip)
     return turns
 end
 
+# Where `values` turn round next to point `i`, as a distance `s` along the branch, on the
+# polynomial through the five points around it (three if one of them is to be skipped or
+# missing). Returns those points too.
+function _turning_point(s, values, i, skip)
+    near = (i - 2):(i + 2)
+    if first(near) < 1 || last(near) > length(s) || any(skip[near])
+        near = (i - 1):(i + 1)
+    end
+    up = values[i] > values[i - 1] ? 1 : -1
+    height(x) = up * _lagrange(s[near], values[near], x)
+    left, right = s[i - 1], s[i + 1]
+    for _ in 1:60
+        a, b = left + (right - left) / 3, right - (right - left) / 3
+        if height(a) < height(b)
+            left = a
+        else
+            right = b
+        end
+    end
+    return near, (left + right) / 2
+end
+
 # Folds and crossings of the unit circle along a branch of cycles, in order along it
 function _cycle_events(values, period, low, high, μ)
     n = length(values)
@@ -335,13 +357,11 @@ function _cycle_events(values, period, low, high, μ)
     found = Tuple{Float64,CycleEvent}[]
     turns = _turns(values, tiny)
     for i in turns
-        # top of the parabola through the three points
-        a, b, h1, h2 = values[i] - values[i - 1],
-        values[i + 1] - values[i], s[i] - s[i - 1],
-        s[i + 1] - s[i]
-        c = (b / h2 - a / h1) / (h1 + h2)
-        v = values[i] - (a / h1 + c * h1)^2 / 4c
-        push!(found, (i, CycleEvent(:fold, v, low[i, :], high[i, :])))
+        near, top = _turning_point(s, values, i, tiny)
+        # the cycle there: next to a fold its size changes fast with the parameter
+        at_top(size) = [_lagrange(s[near], y, top) for y in eachcol(size[near, :])]
+        v = _lagrange(s[near], values[near], top)
+        push!(found, (i, CycleEvent(:fold, v, at_top(low), at_top(high))))
     end
     for i in 2:n
         tiny[i - 1] && continue

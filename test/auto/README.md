@@ -3,7 +3,8 @@
 Each folder here is one model that both Forca and [AUTO-07p](https://github.com/auto-07p/auto-07p)
 worked out on their own. The numbers AUTO found are saved in `reference.toml`. The tests run Forca and
 fail if a number differs from AUTO's by more than the check allows, so a change that breaks one shows a
-red cross on its pull request. AUTO itself is only needed to make or renew the saved numbers.
+red cross on its pull request. There, GitHub runs AUTO again first and compares with its new numbers. On
+your own machine AUTO is only needed to make or renew the saved ones.
 
 ## Run them
 

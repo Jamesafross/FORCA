@@ -20,7 +20,5 @@ for i in 1:2
     compare("fold $i: P", fold[i]["param"], auto_fold[i]["P"]; rtol=1e-6)
     compare("fold $i: E", fold[i]["state"]["E"], auto_fold[i]["E"]; rtol=1e-3)
 end
-# solving for the Hopf point to 14 digits gives P = 1.5826687151, as AUTO does; Forca halves
-# its last step a few times, which leaves about 3e-6
-compare("Hopf: P", hopf[end]["param"], auto_hopf[1]["P"]; rtol=1e-6, known=true)
+compare("Hopf: P", hopf[end]["param"], auto_hopf[1]["P"]; rtol=1e-6)
 compare("Hopf: E", hopf[end]["state"]["E"], auto_hopf[1]["E"]; rtol=1e-5)
