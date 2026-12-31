@@ -1135,6 +1135,7 @@ equations:
     include("two_par.jl")
     include("waves.jl")
     include("branches.jl")
+    include("doubling.jl")
     include("delays_space.jl")
     include("outline.jl")
     include("sheet.jl")

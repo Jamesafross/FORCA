@@ -6,7 +6,7 @@ through `make continue`, to the XPP-style diagram, and every model and
 parameter file used here ships with Forca in `examples/`. Tutorial 9 is different: a
 model with twenty parameters, where the first question is where to look. It uses the
 `forca` command and the files in `projects/example-neural-field/`. Tutorial 10 starts where a diagram is finished, and
-needs only tutorial 7.
+needs only tutorial 7. Tutorial 11 carries on from the Lorenz system.
 
 New to Forca? [Rabbits and foxes](@ref project_rabbits_foxes) goes through a whole
 project with the `forca` command, from the folder to the results, and
@@ -24,6 +24,7 @@ project with the `forca` command, from the folder to the results, and
 | 8 | [The Lorenz system](@ref tutorial_lorenz) | Lorenz | three variables, `record`, symmetry and chaos |
 | 9 | [From a sweep to bifurcations](@ref tutorial_sweep) | E–I neural field with gap junctions | bounds, sampling, choosing a set, patterns, cycles and hysteresis, a map in two parameters |
 | 10 | [Your own figure from a diagram](@ref tutorial_own_figures) | Morris–Lecar, two neurons | `results.json`, from Python or Julia: firing-rate curves |
+| 11 | [The Rössler system](@ref tutorial_roessler) | Rössler | period doublings one after another, and chaos: the Lyapunov exponent |
 
 To follow along, clone the repository and run `make setup` once (see
 [Getting started](../getting_started.md)). Every command below is run from the repository

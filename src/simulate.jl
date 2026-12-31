@@ -247,11 +247,75 @@ function describe_end(t, x, name)
 end
 
 """
+    lyapunov_exponent(m, p, u0; t_end = 1000.0, t_start = t_end / 5, every = 1.0,
+                      abstol = 1e-9, reltol = 1e-7)
+
+The largest Lyapunov exponent of the point model `m` (not one with delays) on the attractor
+that the run from `u0` settles on: the mean rate at which two runs that start very close
+together move apart. A small difference is carried along the run by the linearised equations
+over `t_end` time units, after `t_start` to settle, and scaled back to length 1 `every` so
+often.
+
+Positive: the runs separate exponentially, which is chaos if they also stay bounded. Zero: a
+limit cycle or a torus. Negative: a steady state. The estimate for a limit cycle is not
+exactly zero but about ± 1/`t_end`.
+"""
+function lyapunov_exponent(
+    m::Model, p, u0; t_end=1000.0, t_start=t_end / 5, every=1.0, abstol=1e-9, reltol=1e-7
+)
+    has_delays(m) && error("no Lyapunov exponent for a model with delays")
+    n = n_variables(m)
+    u = t_start > 0 ? simulate(m, p, u0, (0.0, t_start); save_every=t_start).u[end] : u0
+    function f!(dy, y, q, t)
+        x = y[1:n]
+        dx = similar(dy, n)
+        m.rhs_iip(dx, x, q)
+        dy[1:n] .= dx
+        dy[(n + 1):2n] .= jacobian(x, m, q) * view(y, (n + 1):2n)
+        return nothing
+    end
+    grown = 0.0
+    y = [u; fill(1 / √n, n)]
+    pieces = ceil(Int, t_end / every)
+    integrator = ODE.init(
+        ODE.ODEProblem(f!, y, (0.0, pieces * every), p),
+        ODE.Tsit5();
+        abstol,
+        reltol,
+        save_everystep=false,
+    )
+    for i in 1:pieces
+        ODE.step!(integrator, i * every - integrator.t, true)
+        y = copy(integrator.u)
+        size_ = norm(view(y, (n + 1):2n))
+        isfinite(size_) && size_ > 0 || error("the run left the finite numbers")
+        grown += log(size_)
+        y[(n + 1):2n] ./= size_
+        ODE.set_u!(integrator, y)
+    end
+    return grown / (pieces * every)
+end
+
+# One line on the largest Lyapunov exponent, measured over t_end
+function _describe_lyapunov(λ, t_end)
+    # e-folds over the run: a limit cycle has about one at most, whatever the run's length
+    meaning = if λ * t_end > 10
+        "positive, so nearby runs separate: chaos"
+    elseif λ * t_end < -10
+        "negative: a steady state"
+    else
+        "zero to the accuracy of this run: no chaos"
+    end
+    return @sprintf("Largest Lyapunov exponent: %.3g (%s)", λ, meaning)
+end
+
+"""
     run_simulation(cfg)
 
 `make sim`: simulate the point model with `[parameters]` and `[simulate]`
 (`t_end`, `save_every`, `t_plot`, `initial`, `which_state`, `perturb`,
-`amplitude`). Prints a summary of the final window and saves
+`amplitude`). Prints a summary of the final window, with `lyapunov = true` also the
+[`lyapunov_exponent`](@ref) measured over another `t_end` time units, and saves
 timeseries.csv (and timeseries.png with Plots) in results/<name>/simulate/.
 """
 function run_simulation(cfg)
@@ -282,6 +346,10 @@ function run_simulation(cfg)
         maximum(x[w])
     )
     println(describe_end(t[w], x[w], m.record[1]))
+    if Bool(get(sc, "lyapunov", false))
+        λ = lyapunov_exponent(m, p, sol.u[end]; t_end=t[end], t_start=0.0)
+        println(_describe_lyapunov(λ, t[end]))
+    end
     dir = results_dir(cfg, "simulate")
     open(joinpath(dir, "timeseries.csv"), "w") do io
         println(io, "t,", join(variable_names(m), ","))

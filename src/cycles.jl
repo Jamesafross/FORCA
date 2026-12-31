@@ -1,7 +1,8 @@
 # cycles.jl
 # Limit cycles from a Hopf point: BifurcationKit follows them (collocation), and their
-# stability comes from Floquet multipliers computed here. Used by explore (continuation.jl)
-# and by forca continue cycle | all (branches.jl).
+# stability comes from Floquet multipliers computed here. At each period doubling the cycles
+# of twice the period are followed too, and those that branch off them in turn. Used by
+# explore (continuation.jl) and by forca continue cycle | all (branches.jl).
 
 "What is said of the bifurcations of limit cycles."
 const PO_LABELS = Dict(
@@ -33,6 +34,10 @@ the largest Floquet `multiplier` apart from the one that is always 1 (below 1: s
 cycles found by simulation), and the `events` where the branch turns round or a multiplier
 crosses the unit circle ([`CycleEvent`](@ref)), the last of them `:snic` or `:homoclinic` if
 the branch ends there with an infinite period ([`cycle_end`](@ref)).
+
+`doubled[i]` is the branch of cycles of twice the period that starts at `events[i]`, a period
+doubling, and `notes[i]` says why there is none ([`cycles_from_doubling`](@ref)).
+[`named_cycles`](@ref) lists a branch with all that branch off it.
 """
 struct CycleBranch
     values::Vector{Float64}
@@ -41,11 +46,54 @@ struct CycleBranch
     high::Matrix{Float64}
     multiplier::Vector{Float64}
     events::Vector{CycleEvent}
-    # ends where the cycles shrink to nothing, at another Hopf point
+    # ends where the cycles shrink to nothing, at another Hopf point, or where cycles of twice
+    # the period join the ones they come from
     shrank::Bool
+    doubled::Dict{Int,CycleBranch}
+    notes::Dict{Int,String}
 end
-function CycleBranch(values, period, low, high, multiplier, events)
-    return CycleBranch(values, period, low, high, multiplier, events, false)
+function CycleBranch(values, period, low, high, multiplier, events, shrank=false)
+    return CycleBranch(
+        values,
+        period,
+        low,
+        high,
+        multiplier,
+        events,
+        shrank,
+        Dict{Int,CycleBranch}(),
+        Dict{Int,String}(),
+    )
+end
+
+"""
+    named_cycles(starts)
+
+Every branch of limit cycles by name. `starts` are pairs `name => cycles`
+([`CycleBranch`](@ref)), such as `"H1" => cycles` for those that start at Hopf point H1. They
+come first, then the cycles of twice the period, named after the period doubling where they
+start, then those of four times the period, and so on. Each is a named tuple with its `name`,
+the `cycle`, the `points`, a name for each of its events (`PD1`, `LPC1`, …, counted in this
+order), and `parent`, the name of the branch it starts from (empty for the first ones).
+"""
+function named_cycles(starts)
+    out = NamedTuple{
+        (:name, :cycle, :points, :parent),Tuple{String,CycleBranch,Vector{String},String}
+    }[]
+    counts = Dict{Symbol,Int}()
+    todo = Tuple{String,CycleBranch,String}[(String(n), c, "") for (n, c) in starts]
+    while !isempty(todo)
+        name, c, parent = popfirst!(todo)
+        points = map(c.events) do e
+            counts[e.type] = get(counts, e.type, 0) + 1
+            return string(CYCLE_POINTS[e.type][1], counts[e.type])
+        end
+        push!(out, (; name, cycle=c, points, parent))
+        for i in sort!(collect(keys(c.doubled)))
+            push!(todo, (points[i], c.doubled[i], name))
+        end
+    end
+    return out
 end
 
 # A multiplier counts as unstable above this: the numerical error of one that is exactly 1
@@ -57,13 +105,17 @@ const MULTIPLIER_LIMIT = 1 + 1e-4
 
 Whether each cycle of a branch is stable. The smallest cycles, at the Hopf point where the
 branch starts, have a multiplier too close to 1 to tell: they are like the first one that is
-clear.
+clear. The same goes for the last ones of a branch that ends in another bifurcation.
 """
 function is_stable(c::CycleBranch)
     stable = c.multiplier .< MULTIPLIER_LIMIT
     i = findfirst(x -> abs(x - 1) > MULTIPLIER_LIMIT - 1, c.multiplier)
     if !isnothing(i)
         stable[1:(i - 1)] .= stable[i]
+        if c.shrank
+            i = findlast(x -> abs(x - 1) > MULTIPLIER_LIMIT - 1, c.multiplier)
+            stable[(i + 1):end] .= stable[i]
+        end
     end
     return stable
 end
@@ -87,9 +139,20 @@ given points), with `substeps` Radau steps from each point to the next.
 """
 function floquet_multipliers(m::Model, p, times, states; substeps=2)
     n = n_variables(m)
+    P = _along_orbit(m, p, times, states, Matrix{Float64}(I, n, n); substeps)[end]
+    all(isfinite, P) || return fill(ComplexF64(Inf), n - 1)
+    μ = eigvals(P)
+    deleteat!(μ, argmin(abs.(μ .- 1)))
+    return sort(ComplexF64.(μ); by=abs, rev=true)
+end
+
+# Small perturbations of an orbit, the columns of P, carried along it by the linearised
+# equations: what they are at each of the times
+function _along_orbit(m::Model, p, times, states, P; substeps=2)
+    n, w = size(P)
+    out = [P]
     F = [rhs(states[:, i], m, p) for i in eachindex(times)]
-    P = Matrix{Float64}(I, n, n)
-    M, R = zeros(3n, 3n), zeros(3n, n)
+    M, R = zeros(3n, 3n), zeros(3n, w)
     for i in 1:(length(times) - 1), l in 0:(substeps - 1)
         h = times[i + 1] - times[i]
         dt = h / substeps
@@ -110,11 +173,9 @@ function floquet_multipliers(m::Model, p, times, states; substeps=2)
             M[d, d] += 1
         end
         P = (M \ R)[(2n + 1):3n, :]        # the last stage is the end of the step
+        l == substeps - 1 && push!(out, P)
     end
-    all(isfinite, P) || return fill(ComplexF64(Inf), n - 1)
-    μ = eigvals(P)
-    deleteat!(μ, argmin(abs.(μ .- 1)))
-    return sort(ComplexF64.(μ); by=abs, rev=true)
+    return out
 end
 
 """
@@ -124,7 +185,9 @@ The [`CycleBranch`](@ref) of point model `m` that starts at Hopf point number `i
 BifurcationKit branch `br` of steady states, over `range` of parameter `name`.
 BifurcationKit follows the cycles by collocation (`po_mesh`); their stability is from
 [`floquet_multipliers`](@ref). `folds` are the folds of the steady states, `(value, state)`,
-where the cycles may end ([`cycle_end`](@ref)).
+where the cycles may end ([`cycle_end`](@ref)). With `settings.period_doublings` above 0 the
+cycles of twice the period are followed from each period doubling
+([`cycles_from_doubling`](@ref)).
 """
 function cycles_from_hopf(
     m::Model, p, name, br, i, range; settings=ContinuationSettings(), folds=[]
@@ -142,6 +205,13 @@ function cycles_from_hopf(
         verbosity=settings.verbosity,
         callback_newton=_newton_stays_near,
     )
+    return _cycle_branch(m, p, name, range, po; settings, folds)
+end
+
+# The CycleBranch of a BifurcationKit branch of cycles `po`, with those that branch off it at
+# period doublings. `level` counts the doublings so far: above 0 its cycles have twice the
+# period of others.
+function _cycle_branch(m::Model, p, name, range, po; settings, folds, level=0)
     values, idx = Float64[s.p for s in po.sol], [variable_index(m, r) for r in m.record]
     orbits = [get_periodic_orbit(po, j) for j in eachindex(values)]
     states = [Matrix(o.u) for o in orbits]
@@ -154,6 +224,11 @@ function cycles_from_hopf(
     swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
     swings = swing.(states[good])
     last_cycle = something(findlast(>(1e-6 * maximum(swings; init=0.0)), swings), 0)
+    # cycles of twice the period: up to where they join the ones they come from
+    if level > 0
+        gaps = [_gap(orbits[j].t, states[j]) for j in good]
+        last_cycle = min(last_cycle, _before_joining(gaps))
+    end
     shrank = last_cycle < length(good)
     good = good[1:last_cycle]
     values, orbits, states = values[good], orbits[good], states[good]
@@ -180,9 +255,93 @@ function cycles_from_hopf(
             μ[(far + 1):end] .= Ref(μ[far])
         end
     end
-    events = _cycle_events(values, period, low, high, μ)
+    small = if level == 0
+        nothing
+    else
+        # next to the point where the branch starts or ends a multiplier is close to 1, and
+        # there is nothing to find
+        apart = [maximum(abs, g) for g in gaps[1:last_cycle]]
+        apart .< min(2 * apart[1], maximum(apart) / 4)
+    end
+    at, events = _cycle_events(values, period, low, high, μ, small)
     isnothing(ending) || push!(events, CycleEvent(ending..., low[end, :], high[end, :]))
-    return CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
+    c = CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
+    # the cycle nearest to a period doubling
+    near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
+    pds = [i for i in eachindex(at) if events[i].type == :pd]
+    # the exact cycles there: (value, times, states)
+    exact = Dict{Int,Tuple{Float64,Vector{Float64},Matrix{Float64}}}()
+    for i in pds
+        j = near(i)
+        try
+            exact[i] = period_doubling(
+                m, p, name, orbits[j].t, states[j], values[j], events[i].value; settings
+            )
+            v, _, x = exact[i]
+            events[i] = CycleEvent(
+                :pd, v, [minimum(x[l, :]) for l in idx], [maximum(x[l, :]) for l in idx]
+            )
+        catch err
+            err isa InterruptException && rethrow()
+            c.notes[i] = _not_doubled(err)
+        end
+    end
+    for i in pds
+        haskey(c.notes, i) && continue
+        if level >= settings.period_doublings
+            c.notes[i] = "not followed: period_doublings is $(settings.period_doublings)"
+            continue
+        end
+        v, times, x = exact[i]
+        try
+            d = cycles_from_doubling(
+                m, p, name, times, x, v, range; settings, folds, level=level + 1
+            )
+            d = _with_doubling(d, events[i], times[end] - times[1], μ[near(i)]; first=true)
+            if d.shrank
+                # the period doubling where it ends
+                others = filter(!=(i), pds)
+                gap(k) = abs(events[k].value - d.values[end])
+                k = isempty(others) ? 0 : argmin(gap, others)
+                if k > 0 && gap(k) < 1e-2 * (range[2] - range[1])
+                    d = _with_doubling(
+                        d, events[k], period[near(k)], μ[near(k)]; first=false
+                    )
+                    c.notes[k] = @sprintf(
+                        "the other end of the cycles from %s = %.6g", name, events[i].value
+                    )
+                end
+            end
+            c.doubled[i] = d
+        catch err
+            err isa InterruptException && rethrow()
+            c.notes[i] = _not_doubled(err)
+        end
+    end
+    return c
+end
+
+function _not_doubled(err)
+    return "the cycles of twice the period could not be followed: " *
+           first(sprint(showerror, err), 100)
+end
+
+# The branch `d` of cycles of twice the period with the period doubling where it starts or
+# ends added: `period` and multipliers `μ` are of the cycle that doubles there
+function _with_doubling(d::CycleBranch, e::CycleEvent, period, μ; first)
+    others = deleteat!(abs2.(μ), argmin(abs.(μ .+ 1)))
+    join_(new, old) = first ? vcat(new, old) : vcat(old, new)
+    return CycleBranch(
+        join_(e.value, d.values),
+        join_(2 * period, d.period),
+        join_(e.low', d.low),
+        join_(e.high', d.high),
+        join_(maximum(others; init=1.0), d.multiplier),
+        d.events,
+        d.shrank,
+        d.doubled,
+        d.notes,
+    )
 end
 
 # The side of a Hopf point its cycles are on: 1 for larger parameter values, -1 for smaller.
@@ -335,13 +494,17 @@ function _turning_point(s, values, i, skip)
     return near, (left + right) / 2
 end
 
-# Folds and crossings of the unit circle along a branch of cycles, in order along it
-function _cycle_events(values, period, low, high, μ)
+# Folds and crossings of the unit circle along a branch of cycles, in order along it: where
+# they are, as indices with a fraction, and what. Nothing is looked for at the cycles that are
+# `tiny` (by default those of little swing).
+function _cycle_events(values, period, low, high, μ, tiny=nothing)
     n = length(values)
-    n < 2 && return CycleEvent[]
+    n < 2 && return Float64[], CycleEvent[]
     swing = vec(maximum(high .- low; dims=2))
     # next to the Hopf point the parameter wobbles and a multiplier is close to 1
-    tiny = swing .< 0.02 * maximum(swing)
+    if isnothing(tiny)
+        tiny = swing .< 0.02 * maximum(swing)
+    end
     # distance along the branch, by numbers that hardly depend on the mesh. The size of the
     # cycle is one of them: with a constant period the parameter alone turns back on itself
     # at a fold. A number that only changes by rounding does not count.
@@ -405,5 +568,240 @@ function _cycle_events(values, period, low, high, μ)
             ),
         )
     end
-    return last.(sort(found; by=first))
+    sort!(found; by=first)
+    return first.(found), last.(found)
+end
+
+# --------------------------------------------------------------------------
+# Period doubling
+
+# Cycles of twice the period are followed on twice as many mesh intervals, which takes four
+# times the memory: not beyond this many unknowns
+const MAX_CYCLE_UNKNOWNS = 8000
+
+# How far the first cycle of twice the period is from the one it branches off, as a fraction
+# of the swing: the largest is tried first, and halved until the multiplier that is 1 at the
+# period doubling is still close to it. Further on the next period doubling could be missed.
+const DOUBLED_STARTS = 0.05 ./ 2 .^ (0:6)
+
+"""
+    period_doubling(m, p, name, times, states, value, guess; settings)
+
+The period doubling near `guess`, a value of parameter `name`, of the cycles that include the
+one with `states` (columns) at `times` for `value`: where a Floquet multiplier is -1.
+Returns the parameter value and the times and states of the cycle there. Each cycle on the
+way is the exact one (collocation, on the mesh of `times`).
+"""
+function period_doubling(
+    m::Model, p, name, times, states, value, guess; settings=ContinuationSettings()
+)
+    n, degree = n_variables(m), settings.po_mesh[2]
+    T = times[end] - times[1]
+    τ = (times .- times[1]) ./ T
+    x = [vec(states); T]
+    coll = _collocation(
+        bifurcation_problem(m, states[:, 1], set_param(p, name, value), name),
+        τ[1:degree:end],
+        degree,
+        x,
+    )
+    unpack(x) = (x[end] .* τ, reshape(x[1:(end - 1)], n, :))
+    # zero at the period doubling
+    beyond(x, v) = real(_doubling_multiplier(m, set_param(p, name, v), unpack(x)...)[1]) + 1
+    v, last_v, last_g = Float64(guess), Float64(value), beyond(x, value)
+    for _ in 1:12
+        x = _cycle_at(coll, m, p, name, x, last_v, v)
+        g = beyond(x, v)
+        abs(g) < 1e-8 && break
+        next = v == last_v || g == last_g ? v : v - g * (v - last_v) / (g - last_g)
+        last_v, last_g = v, g
+        abs(next - v) < 1e-10 * max(1, abs(v)) && break
+        v = next
+    end
+    abs(beyond(x, v)) < 1e-4 || error("no period doubling at $name = $guess")
+    return (v, unpack(x)...)
+end
+
+"""
+    cycles_from_doubling(m, p, name, times, states, value, range;
+                         settings, folds = [], level = 1)
+
+The [`CycleBranch`](@ref) of cycles with twice the period that starts at a period doubling
+([`period_doubling`](@ref)): the cycle there has the `states` (columns) at `times`, and
+`value` of parameter `name`. A small perturbation of it comes back after one period with the
+opposite sign, so the cycle run through twice, plus and then minus that perturbation, is
+close to one of twice the period. Newton's method finds the exact one at a fixed small
+distance from the cycle, with the parameter free, which also gives the side the new branch is
+on; BifurcationKit then follows it as in [`cycles_from_hopf`](@ref), on a mesh of twice as
+many intervals.
+
+The branch ends (`shrank`) where the two halves of its cycles become the same again, at
+another period doubling of the first cycles. `level` counts the doublings since the Hopf
+point: up to `settings.period_doublings` of them are followed.
+"""
+function cycles_from_doubling(
+    m::Model,
+    p,
+    name,
+    times,
+    states,
+    value,
+    range;
+    settings=ContinuationSettings(),
+    folds=[],
+    level=1,
+)
+    n, degree = n_variables(m), settings.po_mesh[2]
+    intervals = 2 * ((length(times) - 1) ÷ degree)
+    size_ = n * (intervals * degree + 1) + 1
+    size_ > MAX_CYCLE_UNKNOWNS && error(
+        "they need $size_ unknowns, more than $MAX_CYCLE_UNKNOWNS (try a coarser po_mesh)",
+    )
+    T, τ = times[end] - times[1], (times .- times[1]) ./ (times[end] - times[1])
+    ζ = _doubling_mode(m, set_param(p, name, value), times, states)
+    swing = maximum(maximum(states; dims=2) .- minimum(states; dims=2))
+    ζ .*= swing / maximum(abs, ζ)
+    twice = hcat(states, states[:, 2:end])
+    mode = hcat(ζ, .-ζ[:, 2:end])
+
+    coll = _collocation(
+        bifurcation_problem(m, states[:, 1], set_param(p, name, value), name),
+        [τ[1:degree:end] ./ 2; 0.5 .+ τ[(1 + degree):degree:end] ./ 2],
+        degree,
+        [vec(twice); 2T],
+    )
+    x, v = zeros(0), value
+    for distance in DOUBLED_STARTS
+        x, v = _at_distance(
+            coll, m, p, name, [vec(twice); 2T], value, distance .* vec(mode)
+        )
+        μ = floquet_multipliers(
+            m,
+            set_param(p, name, v),
+            x[end] .* BK.get_times(coll),
+            reshape(x[1:(end - 1)], n, :),
+        )
+        minimum(abs, μ .- 1) < 0.1 && break
+    end
+    side = v < value ? -1 : 1
+    coll = BK.setproperties(
+        coll; prob_vf=bifurcation_problem(m, x[1:n], set_param(p, name, v), name)
+    )
+
+    # stop when the halves are the same again, or change places: the branch is then run through
+    # a second time
+    gaps = Matrix{Float64}[]
+    function goes_on(z, tau, step, res; kwargs...)
+        push!(gaps, _gap(BK.get_times(coll), reshape(z.u[1:(end - 1)], n, :)))
+        return _before_joining(gaps) == length(gaps)
+    end
+    options = opts_po(range, settings, n)
+    po = continuation(
+        coll,
+        x,
+        PALC(; tangent=Bordered()),
+        ContinuationPar(options; ds=side * options.ds);
+        linear_algo=BK.COPBLS(),
+        normC=norminf,
+        verbosity=settings.verbosity,
+        callback_newton=_newton_stays_near,
+        finalise_solution=goes_on,
+    )
+    return _cycle_branch(m, p, name, range, po; settings, folds, level)
+end
+
+# Collocation problem for cycles of `bifprob` on a mesh (from 0 to 1), with the phase fixed by
+# the cycle `guess` (states one after the other, then the period)
+function _collocation(bifprob, mesh, degree, guess)
+    n, intervals = length(bifprob.u0), length(mesh) - 1
+    unknowns = length(guess) - 1
+    coll = BK.setproperties(
+        Collocation(intervals, degree; meshadapt=true);
+        N=n,
+        prob_vf=bifprob,
+        ϕ=zeros(unknowns),
+        xπ=zeros(unknowns),
+        ∂ϕ=zeros(n, intervals * degree),
+        cache=BK.POCollCache(Float64, intervals, n, degree),
+    )
+    BK.update_mesh!(coll, mesh)
+    BK.updatesection!(coll, guess, nothing)
+    return coll
+end
+
+# The Floquet multiplier of a cycle nearest -1, and its eigenvector
+function _doubling_multiplier(m::Model, p, times, states)
+    n = n_variables(m)
+    λ, V = eigen(_along_orbit(m, p, times, states, Matrix{Float64}(I, n, n))[end])
+    i = argmin(abs.(λ .+ 1))
+    return λ[i], real.(V[:, i])
+end
+
+# The perturbation of a cycle that changes sign in a period, at each of the times
+function _doubling_mode(m::Model, p, times, states)
+    _, ζ = _doubling_multiplier(m, p, times, states)
+    return reduce(hcat, _along_orbit(m, p, times, states, reshape(ζ, :, 1)))
+end
+
+# (Newton's method below solves with QR: the sparse LU of these matrices can be wrong by
+# orders of magnitude, because of the fast decay towards the cycle.)
+#
+# The cycle at parameter value `v`, from the cycle x at `from`: in one go, or by way of the
+# value halfway
+function _cycle_at(coll, m::Model, p, name, x, from, v; tol=1e-10, depth=4)
+    y, q = copy(x), set_param(p, name, v)
+    for _ in 1:10
+        r = BK.po_residual(coll, y, q)
+        maximum(abs, r) < tol && return y
+        all(isfinite, r) || break
+        y = y .- qr(sparse(BK.po_analytical_jacobian(coll, y, q))) \ r
+    end
+    depth == 0 && error("Newton's method lost the cycle at $name = $v")
+    half = (from + v) / 2
+    y = _cycle_at(coll, m, p, name, x, from, half; tol, depth=depth - 1)
+    return _cycle_at(coll, m, p, name, y, half, v; tol, depth=depth - 1)
+end
+
+# The cycle, and its parameter value, whose distance from `guess` along `mode` is that of
+# guess + mode, by Newton's method in the states, the period and the parameter
+function _at_distance(coll, m::Model, p, name, guess, value, mode; tol=1e-9, max_iter=20)
+    x, v = guess .+ [mode; 0.0], Float64(value)
+    direction = [mode; 0.0] ./ dot(mode, mode)
+    residual(x, v) = BK.po_residual(coll, x, set_param(p, name, v))
+    for _ in 1:max_iter
+        r = [residual(x, v); dot(direction, x .- guess) - 1]
+        maximum(abs, r) < tol && return x, v
+        h = 1e-6 * max(abs(v), 1e-2)
+        ∂v = (residual(x, v + h) .- residual(x, v - h)) ./ 2h
+        J = sparse(BK.po_analytical_jacobian(coll, x, set_param(p, name, v)))
+        δ = qr([J sparse(∂v); sparse(direction') spzeros(1, 1)]) \ r
+        all(isfinite, δ) || break
+        x, v = x .- δ[1:(end - 1)], v - δ[end]
+    end
+    return error("Newton's method found no first cycle")
+end
+
+# The first half of a cycle minus the second, at evenly spaced times (a column each)
+function _gap(times, states; n=100)
+    T = times[end] - times[1]
+    at(t) = begin
+        i = clamp(searchsortedlast(times, t), 1, length(times) - 1)
+        s = (t - times[i]) / (times[i + 1] - times[i])
+        (1 - s) .* states[:, i] .+ s .* states[:, i + 1]
+    end
+    return reduce(
+        hcat,
+        [at(times[1] + s * T) .- at(times[1] + (s + 0.5) * T) for s in (0:(n - 1)) ./ 2n],
+    )
+end
+
+# How many of these gaps are before the two halves are the same again: there the gap goes
+# through zero and changes sign
+function _before_joining(gaps)
+    small = maximum(abs, gaps[1]) / 4
+    i = findfirst(
+        i -> maximum(abs, gaps[i]) < small || (i > 1 && dot(gaps[i], gaps[i - 1]) <= 0),
+        eachindex(gaps),
+    )
+    return isnothing(i) ? length(gaps) : i - 1
 end

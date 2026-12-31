@@ -1,0 +1,19 @@
+# The Rössler system (1976), about the simplest equations with chaos: the state spirals out in
+# (x, y), is lifted in z and folded back. A cycle starts at a Hopf point near a = 0, its period
+# doubles again and again as a rises, and at a = 0.2 the motion is chaotic.
+#   make continue PARAMS=examples/params/roessler.toml
+name: roessler
+description: "Rössler system: a cascade of period doublings into chaos"
+parameters:
+  a: 0.2      # how fast the spiral grows
+  b: 0.2
+  c: 5.7      # where the trajectory is lifted and folded back
+variables:
+  x: [-10.0, 10.0]
+  y: [-10.0, 10.0]
+  z: [0.0, 20.0]
+record: [x, z]
+equations:
+  x: -y - z
+  y: x + a*y
+  z: b + z*(x - c)
