@@ -64,6 +64,22 @@ end
                 sheet_symbol(:exponential, σ, c, k, ω * im)[1] atol = 0.0025
         end
     end
+    # the errors that kernels.jl gives, with the narrow peaks at ω = ck
+    function worst(kind, lo, hi)
+        return maximum(exp.(range(log(lo), log(hi); length=40))) do k
+            maximum([0.0; range(0.05, 2.0; length=60); range(0.95, 1.05; length=60)]) do x
+                T = sheet_transfer(kind, 1.0, 1.0, k)
+                abs(
+                    Forca.evaluate_transfer(T, x * k * im) -
+                    sheet_symbol(kind, 1.0, 1.0, k, x * k * im)[1],
+                )
+            end
+        end
+    end
+    @test worst(:exponential, 0.01, 4) < 1e-4 && worst(:wizard_hat, 0.01, 4) < 2e-4
+    @test worst(:exponential, 4, 60) < 0.0045 && worst(:wizard_hat, 4, 60) < 0.007
+    @test 0.005 < worst(:exponential, 60, 300) < 0.009 &&
+        worst(:wizard_hat, 60, 300) < 0.009
 end
 
 @testset "delays on a sheet against the full history" begin

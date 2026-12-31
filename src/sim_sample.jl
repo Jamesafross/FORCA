@@ -302,6 +302,7 @@ function simulate_sets(
     rows = Vector{Any}(undef, n)
     examples = Dict{String,Vector{Any}}()
     lk = ReentrantLock()
+    errors = fill("", n)
     pr = Progress(n, "runs")
     blank(label, detail; linear="", λ=ComplexF64[], L=NaN, N=0) = (;
         label,
@@ -360,10 +361,13 @@ function simulate_sets(
                 )
             end
         catch err
-            blank("error", sprint(showerror, err)[1:min(end, 120)])
+            err isa InterruptException && rethrow()
+            errors[i] = _short_error(err)
+            blank("error", errors[i])
         end
         tick!(pr, rows[i].label)
     end
+    _warn_errors(errors, "runs")
     return names, X, rows, examples
 end
 

@@ -200,6 +200,7 @@ function _try(f, what)
     try
         return f()
     catch err
+        err isa InterruptException && rethrow()
         @warn "Skipped: $what" exception = (err, catch_backtrace())
         return nothing
     end

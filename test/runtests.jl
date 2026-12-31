@@ -257,6 +257,35 @@ equations:
         @test h[1].ω ≈ 3.9914 atol = 1e-2
     end
 
+    @testset "kernels against their integrals" begin
+        # Ŵ(k, λ) = 2 ∫₀^∞ w(x) e^{-λx/c} cos(kx) dx, by Simpson's rule
+        function integral(f, b; n=20000)
+            h = b / n
+            weight(i) =
+                if i in (0, n)
+                    1
+                elseif isodd(i)
+                    4
+                else
+                    2
+                end
+            return h / 3 * sum(weight(i) * f(i * h) for i in 0:n)
+        end
+        w(kind, x, σ) =
+            if kind == :exponential
+                exp(-x / σ) / 2σ
+            else
+                (x / σ - 1) * exp(-x / σ) / σ
+            end
+        for kind in (:exponential, :wizard_hat),
+            (σ, c, k, λ) in ((1.3, 0.5, 0.9, 0.1 + 0.4im), (0.7, 2.0, 3.0, 0.2 - 1.0im))
+
+            exact = 2integral(x -> w(kind, x, σ) * exp(-λ * x / c) * cos(k * x), 45σ)
+            @test Forca.evaluate_transfer(kernel_transfer(kind, σ, c, k), λ) ≈ exact atol =
+                1e-9
+        end
+    end
+
     @testset "kernels" begin
         for kind in (:exponential, :wizard_hat), k in (0.0, 0.7, 2.0)
             tf = kernel_transfer(kind, 1.3, 0.5, k)
@@ -1132,6 +1161,7 @@ equations:
     end
 
     include("modes.jl")
+    include("failures.jl")
     include("results.jl")
     include("two_par.jl")
     include("waves.jl")

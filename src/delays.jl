@@ -11,9 +11,11 @@
 #   and Jⱼ = ∂f/∂u(t - τⱼ) from exact symbolic derivatives;
 # - simulation: DelayDiffEq.jl (method of steps), constant history = the
 #   initial state;
-# - continuation: DDEBifurcationKit.jl (equilibria, folds and Hopf points,
-#   their two-parameter curves, periodic orbits by collocation), with the
-#   exact Jacobians and the eigenvalue solver of delay_spectrum.jl.
+# - continuation: BifurcationKit.jl for the equilibria (the ODE's, with the
+#   eigenvalue solver of delay_spectrum.jl, DelayEig below) and for the
+#   curves of folds and Hopf points in two parameters (the equations of each
+#   point are written out here);
+# - periodic orbits: by simulation (dde_orbit_sweep), so only stable ones.
 
 """
     delay_system(u, m, p)
@@ -118,6 +120,8 @@ DelayEig(system) = DelayEig(system, DelaySpectrumSettings())
 
 function (e::DelayEig)(J, nev; iter=nothing, state=nothing, kwargs...)
     if isnothing(iter) || isnothing(state)
+        @warn "BifurcationKit asked for eigenvalues without saying at which state: these are those without the delays" maxlog =
+            1
         # no point to evaluate the delays at (e.g. normal forms): plain eigenvalues
         F = eigen(Matrix(J))
         o = sortperm(F.values; by=real, rev=true)
@@ -248,7 +252,7 @@ function _trim_curve(c, name1; hopf)
     ends_at_bt =
         hopf &&
         any(i -> !ok[i] && c.unstable_roots[i] >= 0 && c.ω[i] <= 1e-6, eachindex(ok))
-    # keep the longest valid stretch containing the starting point
+    # the curve stops at its first invalid point on each side, so these are only the ends
     cols = (
         param=c.param[ok],
         unstable_roots=c.unstable_roots[ok],
