@@ -388,7 +388,7 @@ function _add_wave!(d, m::Model, p, br::WaveBranch, v0, from)
         "max" => column(2),
         "min" => column(1),
         "growth" => [q.growth for q in pts],
-        "local_growth" => [q.lock for q in pts],
+        "local_growth" => [isfinite(q.lock) ? q.lock : NaN for q in pts],
         "stable" => collect(Bool, wave_is_stable(br)),
     )
     near = _wave_near(br, v0)

@@ -1,0 +1,24 @@
+# The epidemic example: every command reads this file.
+#   forca use epidemic
+#   forca check
+#   forca sim space
+model = "../models/epidemic.yaml"
+
+[continuation]           # forca continue: the parameter to vary, and its range
+param1 = "R0"
+range1 = [0.5, 3.0]
+
+[field]
+k_max = 20.0             # shortest wave to test: a wavelength of 2 pi/k_max
+
+[simulate]               # forca sim space
+initial = [1.0, 0.0]     # nobody infected, nobody immune
+t_end = 4.0              # years
+save_every = 0.02
+
+[[simulate_space.releases]]   # a few cases arrive at the left border
+variable = "I"
+t = 0.0
+at = 0.0
+radius = 0.2
+value = 0.01

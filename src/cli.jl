@@ -420,6 +420,7 @@ const EXTRA_SETTINGS = Dict(
     "space" => [
         Setting("points", "grid points", false, false),
         Setting("boundary", "boundary condition", false, false),
+        Setting("dimensions", "1 (a line) or 2 (a square)", false, false),
         Setting("max_patterns", "", false, false),
         Setting("max_steps_pattern", "", false, false),
         Setting("ds_pattern", "", false, false),

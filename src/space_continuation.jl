@@ -11,7 +11,7 @@
     SpaceSettings
 
 Settings for PDE models from the `[space]` section of the parameter file:
-`points` and `boundary` (override the model file), `max_patterns = 4`
+`points`, `boundary` and `dimensions` (override the model file), `max_patterns = 4`
 (pattern branches followed from Turing points), `max_steps_pattern = 400`
 and `ds_pattern = 0.01` (their continuation), `nev = 12` (eigenvalues
 tracked along branches).
@@ -19,6 +19,7 @@ tracked along branches).
 Base.@kwdef struct SpaceSettings
     points::Union{Nothing,Int} = nothing
     boundary::Union{Nothing,String} = nothing
+    dimensions::Union{Nothing,Int} = nothing
     max_patterns::Int = 4
     max_steps_pattern::Int = 400
     ds_pattern::Float64 = 0.01
@@ -28,7 +29,7 @@ end
 function space_settings(cfg)
     s = _section(cfg, "space")
     kw = Dict{Symbol,Any}()
-    for k in ("points", "max_patterns", "max_steps_pattern", "nev")
+    for k in ("points", "dimensions", "max_patterns", "max_steps_pattern", "nev")
         if haskey(s, k)
             kw[Symbol(k)] = Int(s[k])
         end
@@ -120,7 +121,12 @@ function explore_space(
     space=SpaceSettings(),
     steady=SteadyStateSettings(),
 )
-    G = grid_model(m, space_grid(m, p; points=space.points, boundary=space.boundary))
+    G = grid_model(
+        m,
+        space_grid(
+            m, p; points=space.points, boundary=space.boundary, dimensions=space.dimensions
+        ),
+    )
     s1 = Symbol(param1)
     opts = _grid_opts(G, range1, settings, space)
     homog = Any[]
@@ -400,7 +406,12 @@ function simulate_space(
     steady=SteadyStateSettings(),
     run=SpaceRunSettings(),
 )
-    G = grid_model(m, space_grid(m, p; points=space.points, boundary=space.boundary))
+    G = grid_model(
+        m,
+        space_grid(
+            m, p; points=space.points, boundary=space.boundary, dimensions=space.dimensions
+        ),
+    )
     g = G.grid
     L = domain_length(m, p)
     given = initial_setting(sc) != "steady_state"

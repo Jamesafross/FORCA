@@ -1,0 +1,52 @@
+# The epidemic of epidemic.yaml, with immunity that lasts about equally long for everybody:
+# after the infection people pass through 8 immune stages, R1 to R8, each T/8 long on
+# average. Together they last T, give or take a third (T/sqrt(8)). With a single stage, as in
+# epidemic.yaml, some lose their immunity at once and others keep it for years.
+# S + I + R1 + ... + R8 = 1 everywhere, so R8 is what is left.
+name: epidemic-waves
+description: "an epidemic that comes back in waves: immunity in 8 stages (SIRS, PDE)"
+parameters:
+  R0: 1.6      # people that one case infects where nobody is immune
+  g: 52.0      # 1/(time a case is infectious), per year: one week
+  T: 0.7       # how long immunity lasts, years
+  D: 0.1       # how fast people move about, (100 km)^2 per year
+  L: 30.0      # length of the ring, in units of 100 km
+variables:
+  S: [0.0, 1.0]
+  I: [0.0, 1.0]
+  R1: [0.0, 1.0]
+  R2: [0.0, 1.0]
+  R3: [0.0, 1.0]
+  R4: [0.0, 1.0]
+  R5: [0.0, 1.0]
+  R6: [0.0, 1.0]
+  R7: [0.0, 1.0]
+expressions:
+  R8: 1 - S - I - R1 - R2 - R3 - R4 - R5 - R6 - R7
+  next: 8/T         # how fast people leave each stage
+equations:
+  S: -g*R0*S*I + next*R8
+  I: g*R0*S*I - g*I
+  R1: g*I - next*R1
+  R2: next*(R1 - R2)
+  R3: next*(R2 - R3)
+  R4: next*(R3 - R4)
+  R5: next*(R4 - R5)
+  R6: next*(R5 - R6)
+  R7: next*(R6 - R7)
+diffusion:
+  S: D
+  I: D
+  R1: D
+  R2: D
+  R3: D
+  R4: D
+  R5: D
+  R6: D
+  R7: D
+space:
+  length: L
+  points: 1000
+  boundary: periodic   # a ring: a wave that leaves on the right comes back on the left
+  dimensions: 1
+record: [I, S]

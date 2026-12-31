@@ -49,6 +49,8 @@ struct WaveSplit
 end
 function WaveSplit(m::Model, p)
     n, ni = n_variables(m), length(m.inputs)
+    # a PDE: its stability is an ordinary eigenvalue problem in all variables
+    ni == 0 && return WaveSplit(collect(1:n), Int[])
     rng = Random.MersenneTwister(1)
     # the Jacobian at a few random points: a row that never changes is a linear equation
     looks = map(1:4) do _
@@ -119,6 +121,7 @@ end
 # All variables (point × variable) and inputs of a wave from its core variables
 function _wave_fields(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
     N, ni, nl = n_points(g), length(m.inputs), length(sp.linear)
+    ni == 0 && return Uc, zeros(N, 1)
     G = _wave_response(m, p, g, sp, s, 0:g.H)
     U = zeros(N, n_variables(m))
     U[:, sp.core] .= Uc
@@ -146,6 +149,7 @@ How far `U` (point × variable) moving at speed `s` is from a wave of model `m`:
 ψ), the same shape as `U`.
 """
 function wave_residual(m::Model, p, g::WaveGrid, U, s)
+    isempty(m.inputs) && return _wave_local(m, p, g, U, zeros(size(U, 1), 1), s)
     Ŝ = FFTW.rfft(_wave_sources(m, p, U), 1)
     for (j, inp) in enumerate(m.inputs), h in 0:g.H
         Ŝ[h + 1, j] *= _wave_transfer(inp, p, h * g.k, -im * h * g.k * s)
@@ -204,13 +208,16 @@ end
 function WaveLinear(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
     U, P = _wave_fields(m, p, g, sp, Uc, s)
     pts = 1:n_points(g)
+    Js = _matrices(x -> m.local_jac_oop(U[x, :], P[x, :], p), pts)
+    isempty(m.inputs) &&
+        return WaveLinear(m, p, g, sp, Float64(s), Js, Matrix{Float64}[], Matrix{Float64}[])
     return WaveLinear(
         m,
         p,
         g,
         sp,
         Float64(s),
-        _matrices(x -> m.local_jac_oop(U[x, :], P[x, :], p), pts),
+        Js,
         _matrices(x -> m.input_jac_oop(U[x, :], P[x, :], p), pts),
         _matrices(x -> m.source_jac_oop(U[x, :], p), pts),
     )
@@ -225,7 +232,6 @@ function _core_matrix!(
     g, sp, m = L.g, L.sp, L.m
     N, ni, nl, nc = n_points(g), length(m.inputs), length(sp.linear), length(sp.core)
     hs = _wave_harmonics(g)
-    G = _wave_response(m, L.p, g, sp, L.s, hs; μ, q, coupled)
     rows(a) = ((a - 1) * N + 1):(a * N)
     fill!(J, 0)
     D = Float64.(diffusion_coefficients(m, L.p))
@@ -237,7 +243,9 @@ function _core_matrix!(
             J[(a - 1) * N + x, (b - 1) * N + x] += L.Js[x][i, l]
         end
     end
+    nl + ni == 0 && return J
     # through the linear variables and the inputs: out(x) · convolution · in(y)
+    G = _wave_response(m, L.p, g, sp, L.s, hs; μ, q, coupled)
     out(i, e) = e <= nl ? [A[i, sp.linear[e]] for A in L.Js] : [B[i, e - nl] for B in L.Bs]
     for e in 1:(nl + ni)
         outs = [out(i, e) for i in sp.core]
@@ -311,7 +319,9 @@ function _wave_newton(
         Uc .-= reshape(view(δ, 1:M), size(Uc))
         s -= δ[M + 1]
         v -= δ[M + 2]
-        if maximum(abs, δ) <= tol * (1 + maximum(abs, Uc))
+        if maximum(abs, view(δ, 1:M)) <= tol * (1 + maximum(abs, Uc)) &&
+            abs(δ[M + 1]) <= tol * (1 + abs(s)) &&
+            abs(δ[M + 2]) <= tol * (1 + abs(v))
             all(
                 !m.variables[i].positive || minimum(view(Uc, :, a)) > 0 for
                 (a, i) in enumerate(sp.core)
@@ -510,6 +520,14 @@ function _walk_waves(
                 s = nothing
             end
         end
+        if !isnothing(s) && ((lo > 0 && s[1].param <= 0) || (hi < 0 && s[1].param >= 0))
+            if !(lo <= pts[end].param <= hi)
+                ended = "the edge"
+                break
+            end
+            # reach the edge of the range first, in smaller steps
+            s = nothing
+        end
         if isnothing(s)
             h /= 2
             if h < 1e-6
@@ -563,11 +581,20 @@ end
 
 # Leave out what lies outside the range at the end of a walk, apart from one point, so that
 # the branch reaches the edge
-function _trim_walk!(pts, folds, (lo, hi), ended)
+function _trim_walk!(W::WaveWalk, pts, folds, (lo, hi), ended)
     (isempty(pts) || lo <= pts[end].param <= hi || ended == WAVE_SHRANK) && return nothing
     inside = findlast(x -> lo <= x.param <= hi, pts)
     resize!(pts, min(something(inside, 0) + 1, length(pts)))
-    return filter!(f -> any(x -> x.param == f, pts), folds)
+    filter!(f -> any(x -> x.param == f, pts), folds)
+    # in a PDE that point is put on the edge itself: beyond it a diffusion coefficient can
+    # be close to 0, where growth rates need very many harmonics
+    if isempty(W.m.inputs) && !isempty(pts) && !(lo <= pts[end].param <= hi)
+        exact = _wave_at(W, pts[end].U, pts[end].speed, clamp(pts[end].param, lo, hi))
+        if !isnothing(exact)
+            pts[end] = exact[1]
+        end
+    end
+    return nothing
 end
 
 function _unresolved_text(name, value, H)
@@ -585,7 +612,10 @@ end
 
 function _check_wave_model(m::Model)
     isempty(m.inputs) &&
-        error("Travelling waves are followed in neural field models only (field.inputs)")
+        isempty(m.diffusion) &&
+        error(
+            "Travelling waves need a model in space: a neural field (field.inputs) or a PDE (diffusion)",
+        )
     field_dimension(m) == 1 ||
         error("Travelling waves are followed on a ring (1D) only: leave out --2d")
     return has_delays(m) &&
@@ -694,7 +724,7 @@ function follow_wave(
         max_steps;
         what="wave",
     )
-    _trim_walk!(pts, folds, (lo, hi), stop)
+    _trim_walk!(W, pts, folds, (lo, hi), stop)
     warning = join(
         filter(!isempty, [_unresolved_text(name, unresolved, max_harmonics), warning]), ". "
     )
@@ -788,7 +818,7 @@ function follow_wave(
             max_steps;
             what="wave",
         )
-        _trim_walk!(pts, folds, (lo, hi), stop)
+        _trim_walk!(W, pts, folds, (lo, hi), stop)
         push!(texts, ended)
         append!(
             warnings,
@@ -812,6 +842,35 @@ function follow_wave(
     )
 end
 
+# Add the waves at exactly the parameter value v to a branch, wherever it passes that value
+function _add_waves_at!(br::WaveBranch, m::Model, p, v)
+    for i in (length(br.points) - 1):-1:1
+        a, b = br.points[i], br.points[i + 1]
+        (a.param - v) * (b.param - v) < 0 || continue
+        H = max(size(a.U, 1), size(b.U, 1)) ÷ 2
+        x = (v - a.param) / (b.param - a.param)
+        U = (1 - x) .* _resample(a.U, H) .+ x .* _resample(b.U, H)
+        speed = (1 - x) * a.speed + x * b.speed
+        s = _wave_newton(
+            m,
+            p,
+            br.name,
+            WaveGrid(br.k, H),
+            br.split,
+            U,
+            speed,
+            v,
+            [zeros(length(U) + 1); 1.0],
+            v,
+        )
+        # close to a fold Newton may find the other wave of the pair
+        isnothing(s) ||
+            abs(s[2] - speed) > abs(a.speed - b.speed) + 1e-6abs(speed) ||
+            insert!(br.points, i + 1, WavePoint(s[3], s[2], s[1]))
+    end
+    return br
+end
+
 # Eigenvalue nearest to iω of the uniform state at wavenumber k, and its variables
 function _onset_mode(u, m::Model, p, k, ω)
     E = eigen(field_matrix(u, m, p, k))
@@ -830,9 +889,12 @@ stay those of the wave. Two neighbouring points feel almost the same inputs, so 
 fall into step (they are locked to the wave), and above 0 they drift apart: the wave stops
 being smooth, whatever the other growth rates say. It is the Floquet exponent of the local
 equations driven by the wave that passes, and the growth rate of perturbations of very short
-wavelength. `variables` names the core variables of that difference.
+wavelength. `variables` names the core variables of that difference. In a PDE neighbours
+feel each other through diffusion, not through inputs, so there is no such rate: `(-Inf,
+[])`.
 """
 function local_growth(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s; n_steps=2048)
+    isempty(m.inputs) && return -Inf, Symbol[]
     U, P = _wave_fields(m, p, g, sp, Uc, s)
     # twice as many points as steps: the middles of the steps
     fine(X) = (
@@ -939,8 +1001,16 @@ moving frame, and the number of growth rates above `δ`. `lock` is the wave's
 The number is exact, not a search: it is how often D(μ), the determinant of the linearised
 equations divided by that without inputs, winds round 0 as μ goes along the line Re μ = δ.
 The conduction delays are exact in D, as in the wave itself.
+
+In a PDE the growth rates are simply the eigenvalues of the linearised equations
+([`wave_eigenvalues`](@ref)).
 """
 function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
+    if isempty(L.m.inputs)
+        μ = wave_eigenvalues(L; q)
+        q == 0 && deleteat!(μ, argmin(abs.(μ)))        # sliding
+        return (; growth=real(μ[1]), ω=abs(imag(μ[1])), unstable=count(z -> real(z) > δ, μ))
+    end
     lock > -δ && return (; growth=lock, ω=NaN, unstable=lock > 0 ? typemax(Int) : 0)
     D = WaveEvans(L, q)
     step = L.s * L.g.k / 4
@@ -1005,6 +1075,32 @@ function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
     return (; growth=real(best), ω=abs(imag(best)), unstable)
 end
 
+"""
+    wave_eigenvalues(L::WaveLinear; q = 0, ripple = 0)
+
+Growth rates μ of the perturbations e^{μt + iqξ + i ripple y} w(ξ) of a wave of a PDE,
+fastest first: all of them, for the grid of `L`. With `ripple` > 0 they also vary along the
+crests, in the second direction y of a sheet, where the wave is a row of straight crests:
+each variable then loses D ripple² to diffusion along y. Sliding, μ = 0, is one of those
+with q = ripple = 0.
+"""
+function wave_eigenvalues(L::WaveLinear; q=0.0, ripple=0.0)
+    isempty(L.m.inputs) ||
+        error("wave_eigenvalues is for PDE models; for a neural field see wave_growth")
+    N = n_points(L.g)
+    n = N * length(L.sp.core)
+    M = if q == 0
+        _core_matrix!(zeros(n, n), L)
+    else
+        _core_matrix!(zeros(ComplexF64, n, n), L; q)
+    end
+    D = Float64.(diffusion_coefficients(L.m, L.p))[L.sp.core]
+    for i in 1:n
+        M[i, i] -= D[cld(i, N)] * ripple^2
+    end
+    return sort!(ComplexF64.(eigvals!(M)); by=real, rev=true)
+end
+
 function _evans_zero(D, μ, found, step)
     f(z) = D(z) / prod(z - y for y in found; init=complex(1.0))
     h = 1e-5
@@ -1021,6 +1117,20 @@ function _evans_zero(D, μ, found, step)
     return nothing
 end
 
+# Harmonics that the growth rates of a wave of a PDE need: up to where diffusion damps a
+# ripple faster than it can grow at any point. With fewer, short ripples that the true wave
+# leaves behind go round the grid for ever and look unstable, however well the wave itself
+# is resolved.
+function _diffusive_harmonics(m::Model, p, br::WaveBranch, U)
+    D = filter(>(0), Float64.(diffusion_coefficients(m, p)))
+    isempty(D) && return 0
+    fastest = maximum(
+        maximum(real, eigvals(Matrix{Float64}(m.local_jac_oop(u, [0.0], p)))) for
+        u in eachrow(U)
+    )
+    return ceil(Int, sqrt(max(fastest, 0.0) / minimum(D)) / br.k)
+end
+
 # The linearised equations at wave `q` of a branch on as few points as its growth rates
 # need: those that hold every harmonic above 3e-4 of the largest one. The wave is solved for
 # again on them, so that sliding stays exactly neutral.
@@ -1031,7 +1141,10 @@ function _coarse_linear(m::Model, p, br::WaveBranch, U, speed, value)
             something(findlast(>(3e-4 * maximum(c[2:end, i])), c[2:end, i]), 1) for
             i in axes(U, 2)
         ) + 2
-    if 2H + 1 < size(U, 1)
+    if isempty(m.inputs)
+        H = max(H, _diffusive_harmonics(m, set_param(p, br.name, value), br, U))
+    end
+    if 2H + 1 < size(U, 1) || isempty(m.inputs)
         V, g = _resample(U, H), WaveGrid(br.k, H)
         s = _wave_newton(
             m, p, br.name, g, br.split, V, speed, value, [zeros(length(V) + 1); 1.0], value
@@ -1055,22 +1168,22 @@ function _wave_rates(m::Model, p, br::WaveBranch, U, speed, v; q=0.0)
 end
 
 """
-    wave_stability!(branch, m, p; n_points = 40)
+    wave_stability!(branch, m, p; n_points = 40, at = [])
 
 Work out the stability of the waves on `branch`: the local growth rate
 ([`local_growth`](@ref)) at every point, the growth rate of perturbations of the wave's own
-period ([`wave_growth`](@ref)) at `n_points` spread along it and beside every fold, and the
-places where either changes sign (`branch.changes`).
+period ([`wave_growth`](@ref)) at `n_points` spread along it, beside every fold and at the
+parameter values `at`, and the places where either changes sign (`branch.changes`).
 """
-function wave_stability!(br::WaveBranch, m::Model, p; n_points=40)
+function wave_stability!(br::WaveBranch, m::Model, p; n_points=40, at=Float64[])
     pts = br.points
     isempty(pts) && return br
-    at(q) = set_param(p, br.name, q.param)
+    params(q) = set_param(p, br.name, q.param)
     locks = Vector{Tuple{Float64,Vector{Symbol}}}(undef, length(pts))
     Threads.@threads :dynamic for i in eachindex(pts)
         locks[i] = local_growth(
             m,
-            at(pts[i]),
+            params(pts[i]),
             WaveGrid(br.k, size(pts[i].U, 1) ÷ 2),
             br.split,
             pts[i].U,
@@ -1086,6 +1199,10 @@ function wave_stability!(br::WaveBranch, m::Model, p; n_points=40)
         argmin(abs.(s .- x)) for
         x in Base.range(0, s[end]; length=min(n_points, length(pts)))
     ]
+    append!(
+        idx,
+        [i for i in eachindex(pts) if any(v -> isapprox(pts[i].param, v; rtol=1e-9), at)],
+    )
     for f in br.folds, i in eachindex(pts)
         pts[i].param == f && append!(idx, filter(in(eachindex(pts)), [i - 1, i + 1]))
     end
@@ -1244,14 +1361,26 @@ end
 Which waves of a branch are stable, after [`wave_stability!`](@ref). A point takes the
 answer of the nearest one between the same folds whose growth rate is clearly not zero
 (above 1e-3 or below -1e-3), since close to an onset or a fold the sign is not reliable. A
-fold is the edge of a stable stretch.
+fold is the edge of a stable stretch, and so is a place where a smooth disturbance starts to
+grow (`br.changes`).
 """
 function wave_is_stable(br::WaveBranch)
     pts = br.points
     out = falses(length(pts))
     at_fold = [q.param in br.folds for q in pts]
-    # which stretch between folds a point is on
-    piece = cumsum(at_fold)
+    # which stretch between folds and changes of stability a point is on
+    ends = Int.(at_fold)
+    for c in br.changes
+        c.kind == :growth || continue
+        between = filter(1:(length(pts) - 1)) do i
+            lo, hi = minmax(pts[i].param, pts[i + 1].param)
+            return lo <= c.param <= hi
+        end
+        if !isempty(between)
+            ends[argmin(i -> abs(pts[i].speed - c.speed), between) + 1] += 1
+        end
+    end
+    piece = cumsum(ends)
     known = [i for (i, q) in enumerate(pts) if !isnan(q.growth) && !at_fold[i]]
     clear = filter(i -> abs(pts[i].growth) >= 1e-3, known)
     for i in eachindex(pts)
@@ -1386,7 +1515,9 @@ function _describe_wave(io, br::WaveBranch, m::Model, v0, range)
             m.record[1],
             _wave_extrema(q, r)...
         )
-        @printf(io, "  There neighbouring points fall into step at rate %.4g.\n", -q.lock)
+        isfinite(q.lock) && @printf(
+            io, "  There neighbouring points fall into step at rate %.4g.\n", -q.lock
+        )
     end
     return println(
         io,
@@ -1426,7 +1557,7 @@ function _save_wave(m::Model, p, br::WaveBranch, v0, dir, point)
                 join(
                     (@sprintf("%.8g,%.8g", _wave_extrema(q, a)...) for (_, a) in rec), ","
                 ),
-                @sprintf(",%.6g,%.6g,", q.growth, q.lock),
+                @sprintf(",%.6g,%.6g,", q.growth, isfinite(q.lock) ? q.lock : NaN),
                 s,
                 ",",
                 q.param in br.folds,
@@ -1477,6 +1608,29 @@ function ring_growths(m::Model, p, br::WaveBranch, q::WavePoint; n_wavelengths=6
 end
 
 """
+    ripple_growths(m, p, br::WaveBranch, q, ring; n_wavelengths = 6, n_ripples = 12)
+
+For wave `q` of a branch of a PDE as straight crests on a sheet: `(ripples, growths)`, the
+largest growth rate of disturbances that vary along the crests with each wavenumber in
+`ripples`, up to twice that of the wave. Across the crests they fit `n_wavelengths` of it;
+`ring` is what [`ring_growths`](@ref) gives for those, without ripples.
+"""
+function ripple_growths(
+    m::Model, p, br::WaveBranch, q::WavePoint, ring; n_wavelengths=6, n_ripples=12
+)
+    ripples = collect(1:n_ripples) .* (2br.k / n_ripples)
+    D = unique(Float64.(diffusion_coefficients(m, set_param(p, br.name, q.param))))
+    # equal diffusion of every variable takes the same D ripple² off every growth rate
+    length(D) == 1 && return ripples, max(maximum(ring), 0.0) .- D[1] .* ripples .^ 2
+    L = _coarse_linear(m, p, br, q.U, q.speed, q.param)
+    across = [j * br.k / n_wavelengths for j in 0:(n_wavelengths ÷ 2)]
+    growths = map(ripples) do ripple
+        return maximum(real(wave_eigenvalues(L; q=a, ripple)[1]) for a in across)
+    end
+    return ripples, growths
+end
+
+"""
     follow_waves!(found, level, p, u, settings; from = String[])
 
 Follow travelling waves along the parameter of the [`BranchMap`](@ref) `found` and add them
@@ -1485,7 +1639,8 @@ default the one nearest the set. With `from = ["set"]`, or if the range has no s
 the wave is simulated at the set from its steady state `u` ([`simulated_wave`](@ref)) and
 followed both ways. `settings`: `k`, `n_wavelengths`, `n_harmonics`, `max_harmonics` and
 `max_steps_pattern` of `[continuation]`. Returns lines that say whether the wave nearest the
-set is stable on a ring of `n_wavelengths` wavelengths.
+set is stable on a ring of `n_wavelengths` wavelengths and, in a PDE, as straight crests on
+a sheet ([`ripple_growths`](@ref)).
 """
 function follow_waves!(found, L::Level, p, u, e; from=String[])
     m, name, (lo, hi) = found.model, found.name, found.range
@@ -1561,11 +1716,13 @@ function follow_waves!(found, L::Level, p, u, e; from=String[])
     end
     n, lines = Int(get(e, "n_wavelengths", 6)), String[]
     for (nm, w) in found.waves
+        _add_waves_at!(w, m, p, found.set)
         println("Working out the stability of $(length(w.points)) waves")
-        wave_stability!(w, m, p)
+        wave_stability!(w, m, p; at=[found.set])
         q = _wave_near(w, found.set)
         isnothing(q) && continue
-        growth = maximum(ring_growths(m, p, w, q; n_wavelengths=n))
+        ring = ring_growths(m, p, w, q; n_wavelengths=n)
+        growth = maximum(ring)
         push!(
             lines,
             @sprintf(
@@ -1583,6 +1740,21 @@ function follow_waves!(found, L::Level, p, u, e; from=String[])
                 end,
                 growth
             ),
+        )
+        isempty(m.inputs) || continue
+        ripples, rates = ripple_growths(m, p, w, q, ring; n_wavelengths=n)
+        i = argmax(rates)
+        push!(
+            lines,
+            if rates[i] < max(growth, 1e-3)
+                "  On a sheet, as straight crests: ripples along the crests make nothing grow faster."
+            else
+                @sprintf(
+                    "  On a sheet, as straight crests: unstable to ripples along the crests, fastest at a wavelength of %.4g (growth %.3g).",
+                    2π / ripples[i],
+                    rates[i]
+                )
+            end,
         )
     end
     return lines

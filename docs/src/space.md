@@ -46,7 +46,7 @@ space:
     u: 1.0
 ```
 
-`points` and `boundary` can be changed from the parameter file
+`points`, `boundary` and `dimensions` can be changed from the parameter file
 (`[space] points = 120`, or `SET="space.points=120"`).
 
 ### [Map-shaped domains](@id map_domains)
@@ -128,6 +128,8 @@ model's symbolic local Jacobian ([`grid_jacobian`](@ref)).
   `summary.txt`, `results.json` ([everything in one file](@ref using_results)), `branches.csv`, `special_points.csv`, `patterns.csv` (the
   profile at the end of each pattern branch) and `patterns.png` (`[diagram]
   ylims` sets its vertical axis).
+- `forca continue wave`: a travelling wave that repeats, on a line, with its speed and stability
+  ([Travelling waves](@ref travelling_waves), [example](@ref project_epidemic)).
 - `make sim MODE=space`: the PDE in time from a homogeneous state kicked by
   small random noise (`perturb = "random"`), a cosine mode
   (`perturb = "cos"`, `mode = n`) or nothing. With `initial` (numbers or a

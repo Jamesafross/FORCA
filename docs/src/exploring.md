@@ -177,6 +177,10 @@ state, so nothing is simulated: Newton's method solves for the shape ``U`` and t
 parameter, round its folds ([`follow_wave`](@ref)). Conduction delays are exact: a harmonic of the wave that passes at speed ``s`` meets each kernel at a known
 frequency. This works on a ring (1D) only.
 
+In a [PDE](space.md) it works the same way ([example](@ref project_epidemic)). The wave has the length of the domain, or
+`--k`, and its growth rates are the eigenvalues of the linearised equations ([`wave_eigenvalues`](@ref)). There are no neighbouring points to lock, but
+one more test: the wave as straight crests on a square, against ripples along the crests ([`ripple_growths`](@ref)).
+
 ```
 forca continue wave neural-field-shunting --vary etaE --range 0.2,1
 ```
@@ -200,7 +204,7 @@ Two things are tested along the branch:
 The summary gives the folds, the stable stretch, the speed and where neighbours unlock. `wave_TH1.csv` has the branch (speed, minimum and maximum, both growth rates),
 `wave_changes_TH1.csv` the changes of stability, and `wave_profile_TH1.csv` the wave nearest the set.
 
-Not followed: standing waves, which also start at a Turing–Hopf point, waves on a sheet, and waves whose shape changes as they move.
+Not followed: standing waves, which also start at a Turing–Hopf point, curved waves on a sheet, single fronts, and waves whose shape changes as they move.
 
 ## Warnings: a branch that stopped too soon
 

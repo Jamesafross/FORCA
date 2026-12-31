@@ -21,6 +21,7 @@ makedocs(;
             "2: Rabbits and foxes in space (PDE)" => "projects/rabbits_foxes_space.md",
             "3: Animal coat patterns (PDE in 2D)" => "projects/coat_patterns.md",
             "4: Red and grey squirrels" => "projects/squirrels.md",
+            "5: An epidemic that travels (waves in a PDE)" => "projects/epidemic.md",
             "6: Neural field models" => "neural_field.md",
         ],
         "Tutorials" => [

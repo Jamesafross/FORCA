@@ -106,9 +106,11 @@ and its predator, [tutorial](docs/src/projects/rabbits_foxes.md)) and
 `projects/example-rabbits-foxes-space/` (the same two spreading in space, a
 simple PDE, [tutorial](docs/src/projects/rabbits_foxes_space.md)),
 `projects/example-coat-patterns/` (spots and stripes, a PDE in 2D,
-[tutorial](docs/src/projects/coat_patterns.md)) and
+[tutorial](docs/src/projects/coat_patterns.md)),
 `projects/example-squirrels/` (grey squirrels replace the red ones in a wood,
-[tutorial](docs/src/projects/squirrels.md)). Copy one to begin a project of your own.
+[tutorial](docs/src/projects/squirrels.md)) and `projects/example-epidemic/` (an
+epidemic that spreads and comes back, travelling waves in a PDE,
+[tutorial](docs/src/projects/epidemic.md)). Copy one to begin a project of your own.
 
 Classic models, each with a parameter file in `examples/params/` and a
 step-by-step tutorial in the docs (from YAML to the diagram), simplest
