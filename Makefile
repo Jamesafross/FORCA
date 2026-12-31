@@ -4,6 +4,7 @@
 #   MODEL=name|path      a model: an example name (make models) or a .yaml file
 #   SET="k=v k2=v2"      override parameters (b=2.5) or settings (continuation.range1=[1.0,3.0])
 #   MODE=...             mode of sim / explore / bank;  STAGE=... stage of pipeline
+#   NAME=                make test-auto / auto-reference: one check, a folder of test/auto
 #   NAME=, FROM=, NOTE=  make bank MODE=add: the set's name, the sampled set to save (label:n), a note
 #   FROM=, VARY=         make onset / continue: the set (label:n or bank:name) and the parameter(s) to move (a,b or all)
 #   THREADS=auto         Julia threads (sampling runs in parallel)
@@ -31,7 +32,7 @@ RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
 # make install: the folder on your PATH that gets the forca command
 BIN ?= $(HOME)/.local/bin
 
-.PHONY: help setup install test format docs check continue diagram field onset sim explore pipeline bank models app app-setup clean
+.PHONY: help setup install test test-auto auto-setup auto-reference format hooks docs check continue diagram field onset sim explore pipeline bank models app app-setup clean
 
 help:       ## list commands and modes
 	@$(RUN) help
@@ -48,6 +49,18 @@ install:    ## put the forca command on your PATH (a link in ~/.local/bin; BIN=f
 
 test:       ## run the test suite
 	$(JULIA) --project=. -e 'using Pkg; Pkg.test()'
+
+test-auto:  ## only the comparisons with AUTO-07p (part of make test), see test/auto/README.md: NAME=morris-lecar for one
+	$(JULIA) --project=cli test/auto/run.jl $(NAME)
+
+auto-setup: ## download and compile AUTO-07p, for make auto-reference (first time only; needs gfortran)
+	test/auto/setup_auto.sh
+
+auto-reference: ## run AUTO-07p and save its numbers for the tests: NAME=morris-lecar for one
+	$(JULIA) --project=cli test/auto/save_reference.jl $(NAME)
+
+hooks:      ## check the format of the Julia files in every git commit (once per clone)
+	git config core.hooksPath .githooks
 
 format:     ## format the Julia code (Blue style, see .JuliaFormatter.toml); CI checks it
 	$(JULIA) --project=@forca-format -e 'using Pkg; Pkg.add(name="JuliaFormatter", version="2.15.0"); using JuliaFormatter; format(".")'
