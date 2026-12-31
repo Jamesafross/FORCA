@@ -138,6 +138,7 @@ function explore_space(
                 opts;
                 bothside=Val(true),
                 normC=norminf,
+                callback_newton=StaysOnBranch(),
                 verbosity=settings.verbosity,
             )
         end
@@ -163,6 +164,7 @@ function explore_space(
                 δp=0.005,
                 ampfactor=1.0,
                 normC=norminf,
+                callback_newton=StaysOnBranch(),
                 verbosity=settings.verbosity,
                 bothside=Val(true),
             )
