@@ -32,10 +32,10 @@ def load(name):
     return json.load(open(f"results/{name}/continuation/results.json"))
 
 d = load("morris-lecar")
-for b in d["branches"]:
-    print(b["name"], b["type"], len(b["param"]), "points")
-for q in d["points"]:
-    print(f'{q["name"]:5} {q["type"]:15} {d["param_name"]} = {q["param"]:.4f}')
+for name, b in d["branches"].items():
+    print(name, b["type"], len(b["param"]), "points")
+for name, q in d["points"].items():
+    print(f'{name:5} {q["type"]:15} {d["param_name"]} = {q["param"]:.4f}')
 ```
 
 ```
@@ -48,7 +48,8 @@ LPC1  fold_of_cycles  I = 88.2932
 LPC2  fold_of_cycles  I = 216.9004
 ```
 
-`d` is an ordinary dictionary. `d["branches"]` are the lines of the diagram, and `d["points"]` its labels. A branch is a set of lists that belong
+`d` is an ordinary dictionary. `d["branches"]` are the lines of the diagram and `d["points"]` its labels, both by name: `cycle_H1` is
+the branch of cycles that starts at `H1`. A branch is a set of lists that belong
 together: entry 17 of `b["param"]`, `b["stable"]` and `b["period"]` is the current, stability and period of the 17th cycle, counted from 0.
 [Using a diagram elsewhere](@ref using_results) lists everything there is.
 
@@ -59,7 +60,7 @@ There are two branches of cycles because Forca follows one from each Hopf point.
 In tutorial 7 the neuron could rest or fire between a fold of cycles and a Hopf point. The points have names, so the exact ranges take two lines:
 
 ```python
-at = {q["name"]: q["param"] for q in d["points"]}
+at = {name: q["param"] for name, q in d["points"].items()}
 print(f'rest or firing: {at["LPC1"]:.2f} < I < {at["H1"]:.2f} and {at["H2"]:.2f} < I < {at["LPC2"]:.2f}')
 ```
 
@@ -76,7 +77,7 @@ gives the rate along a branch, with a gap (NaN) where the cycles are unstable:
 def rate(b):
     return np.array(b["param"]), np.where(b["stable"], 1000 / np.array(b["period"]), np.nan)
 
-current, hz = rate(next(b for b in d["branches"] if b["name"] == "cycle_H1"))
+current, hz = rate(d["branches"]["cycle_H1"])
 ok = ~np.isnan(hz)
 print(f"firing starts at I = {current[ok][0]:.2f} with {hz[ok][0]:.1f} Hz")
 print(f"at I = 100: {np.interp(100, current[ok], hz[ok]):.2f} Hz")
@@ -121,7 +122,7 @@ Here the cycles end at a **SNIC**, a fold of the steady states that lies on the 
 ```python
 fig, ax = plt.subplots(figsize=(6.4, 4), layout="constrained")
 for name, color, label in (("morris-lecar", "#2a78d6", "class II"), ("morris-lecar-class1", "#d1495b", "class I")):
-    for b in load(name)["branches"]:
+    for b in load(name)["branches"].values():
         if b["type"] == "cycle":
             ax.plot(b["param"], 1000 / np.array(b["period"]), ":", color=color, lw=1)      # all cycles, thin
             ax.plot(*rate(b), color=color, lw=2.5, label=label)                            # the stable ones on top
@@ -147,8 +148,8 @@ Close to a SNIC the rate should grow like the square root of the distance from i
 
 ```python
 d = load("morris-lecar-class1")
-snic = next(q["param"] for q in d["points"] if q["type"] == "snic")
-current, hz = rate(next(b for b in d["branches"] if b["type"] == "cycle"))
+snic = d["points"]["SNIC1"]["param"]
+current, hz = rate(d["branches"]["cycle_H1"])
 for i in (-60, -40, -20, -1):
     x = current[i] - snic
     print(f"I - Ic = {x:7.3f}: {hz[i]:5.2f} Hz, divided by the square root {hz[i] / np.sqrt(x):.2f}")
@@ -173,7 +174,7 @@ using Forca, Plots
 
 d = load_results("results/morris-lecar/continuation")
 fig = plot(xlabel = "applied current I", ylabel = "firing rate (Hz)", legend = false)
-for b in d["branches"]
+for b in values(d["branches"])
     b["type"] == "cycle" || continue
     plot!(fig, b["param"], ifelse.(b["stable"], 1000 ./ b["period"], NaN), color = :blue, lw = 2.5)
 end
