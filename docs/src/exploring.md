@@ -392,6 +392,8 @@ without screening again (`sample.file=…` names another). `MODE=sample` also wr
 
 ### Example ranges
 
+- `projects/example-neural-field/params/neural-field-sweep.toml`: `gap-ii` with five parameters free,
+  used in [From a sweep to bifurcations](@ref tutorial_sweep)
 - `projects/example-neural-field/params/neural-field.toml`: `gap-ii` with four parameters free
 - `projects/example-neural-field/params/neural-field-turing.toml`: `gap-ii` with every parameter free, in
   ranges where static Turing patterns are common (about 1 set in 30)

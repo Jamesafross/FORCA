@@ -13,9 +13,10 @@ which Forca was extracted from.
 | `gap-all` | E–E, I–I, E–I (κv_EI = κv_IE) | current |
 | `gap-ii-conductance` | I–I | conductance (voltage shunts) |
 
-Three parameter files go with them: `neural-field` (the bulk Hopf of `gap-ii`), `neural-field-turing` (static Turing
-patterns, with the sets `stripes` and `front` in its bank) and `neural-field-shunting` (Turing–Hopf waves of
-`gap-ii-conductance`).
+Four parameter files go with them: `neural-field` (the bulk Hopf of `gap-ii`), `neural-field-turing` (static Turing
+patterns), `neural-field-sweep` (a wide search, step by step in
+[From a sweep to bifurcations](@ref tutorial_sweep)) and `neural-field-shunting` (Turing–Hopf waves of
+`gap-ii-conductance`). Their bank has the sets `stripes`, `front` and `hysteresis`.
 
 For each population A ∈ {E, I}:
 

@@ -35,6 +35,7 @@ to it. `-o folder` chooses another place.
 | `--range1 -20,0` | a list |
 | `--2d` | `dimension = 2` in `[field]`: the field on a sheet |
 | `--sample.decimals 2` | any other setting, with its section |
+| `--sample.ranges.etaI=-8,5` | the bounds of one parameter in a sweep |
 
 They can be given in any order. A misspelt option is an error that suggests
 the right one, before anything runs.
