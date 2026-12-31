@@ -79,11 +79,12 @@ once its results are computed. Used by the command line (make and forca).
 """
 function load_plots_when_needed()
     PLOTTER[] = function (kind, data, path)
-        ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")   # draw without a display
+        # draw without a display
+        ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")
         # stays so if Plots is not installed: results are still written as CSV
         PLOTTER[] = nothing
-        Core.eval(Main, :(using Plots))                   # the extension sets PLOTTER
-        # later figures call it directly
+        # the extension sets PLOTTER, and later figures call it directly
+        Core.eval(Main, :(using Plots))
         return Base.invokelatest(PLOTTER[], kind, data, path)
     end
     return nothing

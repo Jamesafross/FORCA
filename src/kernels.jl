@@ -105,10 +105,12 @@ n_states(tf::StateSpace) = length(tf.b)
 # On a sheet, Ŵ(k, λ) of a delayed kernel is a Laplace transform that contains the Bessel
 # function J₀(kct), which is not that of a finite linear system. Two ways to write J₀(z) as
 # a sum Σ Re(w e^{-az}), each term of which is one:
-#   a = i cos θ, plane waves in evenly spaced directions θ: exact for many of them, but short waves need very many;
-#   FITTED_WAVES: four decaying waves that serve all wavenumbers. They minimise the error of Ŵ(k, λ)
-#   for σk up to 300 and λ on the imaginary axis, and `static_correction` makes λ = 0 exact. The error left is
-#   below 0.0025 everywhere, and below 0.0001 for σk < 4 (exponential kernel). test/sheet.jl compares a run with one that keeps the history.
+#   a = i cos θ, plane waves in evenly spaced directions θ: exact for many of them, but
+#   short waves need very many;
+#   FITTED_WAVES: four decaying waves that serve all wavenumbers. They minimise the error
+#   of Ŵ(k, λ) for σk up to 300 and λ on the imaginary axis, and `static_correction` makes
+#   λ = 0 exact. The error left is below 0.0025 everywhere, and below 0.0001 for σk < 4
+#   (exponential kernel). test/sheet.jl compares a run with one that keeps the history.
 const FITTED_WAVES = (
     a=[
         0.08292216884499974 - 0.9985678512515416im,

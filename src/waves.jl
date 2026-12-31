@@ -498,13 +498,17 @@ function _walk_waves(
                 pts[end], t = _finer(W, pts[end], t, min(max_harmonics, ceil(Int, 1.5H)))
                 continue
             end
-            isnan(unresolved) && (unresolved = pts[end].param)
+            if isnan(unresolved)
+                unresolved = pts[end].param
+            end
         end
         s = _wave_arc(W, pts[end], t, h)
         # refuse a jump: the new point must continue roughly along t
         if !isnothing(s)
             Δ = _weights(W, 2H + 1) .* (_pack(s[1]) .- _pack(pts[end]))
-            dot(Δ, t) < 0.8 * norm(Δ) && (s = nothing)
+            if dot(Δ, t) < 0.8 * norm(Δ)
+                s = nothing
+            end
         end
         if isnothing(s)
             h /= 2
@@ -1124,17 +1128,15 @@ function wave_stability!(br::WaveBranch, m::Model, p; n_points=40)
         any(q -> q.param in br.folds, pts[i:j]) && continue
         max(a.lock, b.lock) > 0 && continue            # already unlocked
         ω = NaN
-        c = _wave_change(
-            m,
-            p,
-            br,
-            a,
-            b,
-            (U, speed, v) ->
-                (r=_wave_rates(m, p, br, U, speed, v); isnan(r.ω) || (ω = r.ω); r.growth),
-            a.growth,
-            b.growth,
-        )
+        # the growth rate at a point between the two; keeps the frequency that goes with it
+        function growth_at(U, speed, v)
+            r = _wave_rates(m, p, br, U, speed, v)
+            if !isnan(r.ω)
+                ω = r.ω
+            end
+            return r.growth
+        end
+        c = _wave_change(m, p, br, a, b, growth_at, a.growth, b.growth)
         push!(br.changes, WaveChange(:growth, c..., ω))
     end
     return br

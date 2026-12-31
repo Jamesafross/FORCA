@@ -79,8 +79,10 @@ struct FieldRHS{P}
     D::Vector{Float64}
     len::Int
     # work buffers
-    src::Matrix{Float64}      # N × n_inputs, sources on the grid
-    shat::Matrix{Float64}     # Fourier coefficients of sources
+    # N × n_inputs, sources on the grid
+    src::Matrix{Float64}
+    # Fourier coefficients of sources
+    shat::Matrix{Float64}
     psihat::Matrix{Float64}
     psi::Matrix{Float64}
     uloc::Vector{Float64}
@@ -89,8 +91,10 @@ struct FieldRHS{P}
     sloc::Vector{Float64}
     tmp::Vector{Float64}
     tmp2::Vector{Float64}
-    τs::Vector{Float64}       # discrete delays (empty without)
-    lagloc::Vector{Float64}   # delayed local state, [u(t-τ₁); u(t-τ₂); …]
+    # discrete delays (empty without)
+    τs::Vector{Float64}
+    # delayed local state, [u(t-τ₁); u(t-τ₂); …]
+    lagloc::Vector{Float64}
     edges::Union{Nothing,AbsorbingEdges}
 end
 

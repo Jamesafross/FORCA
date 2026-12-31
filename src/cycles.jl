@@ -162,7 +162,9 @@ function cycles_from_hopf(
         far = findlast(
             v -> abs(v - values[end]) > 1e-3 * (maximum(values) - minimum(values)), values
         )
-        isnothing(far) || (μ[(far + 1):end] .= Ref(μ[far]))
+        if !isnothing(far)
+            μ[(far + 1):end] .= Ref(μ[far])
+        end
     end
     events = _cycle_events(values, period, low, high, μ)
     isnothing(ending) || push!(events, CycleEvent(ending..., low[end, :], high[end, :]))

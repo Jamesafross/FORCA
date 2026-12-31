@@ -626,7 +626,9 @@ function _follow_pattern(
         # refuse a jump: the new point must continue roughly along t
         if !isnothing(s)
             Δ = w .* (pack(s[1]) .- pack(pts[end]))
-            dot(Δ, t) < 0.8 * norm(Δ) && (s = nothing)
+            if dot(Δ, t) < 0.8 * norm(Δ)
+                s = nothing
+            end
         end
         if isnothing(s)
             h /= 2
@@ -641,11 +643,11 @@ function _follow_pattern(
             # a fold in this step: the parameter stands still along the branch there
             f = _find_fold(x -> arc(pts[end], t, x), t[end], h, tq[end])
             # not located exactly: the farther of the two points around it
-            isnothing(f) && (f = if t[end] * (q.param - pts[end].param) > 0
-                PatternPoint(q.param, q.U)
-            else
-                PatternPoint(pts[end].param, pts[end].U)
-            end)
+            if isnothing(f) && t[end] * (q.param - pts[end].param) > 0
+                f = PatternPoint(q.param, q.U)
+            elseif isnothing(f)
+                f = PatternPoint(pts[end].param, pts[end].U)
+            end
             push!(folds, f.param)
             push!(pts, f)
         end

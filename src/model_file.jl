@@ -131,18 +131,30 @@ struct Model
     record::Vector{Symbol}
     equations::Vector{String}
     # compiled functions
-    rhs_oop::Any            # (u, p) -> du                      point model
-    rhs_iip::Any            # (du, u, p) -> du                  point model
-    jac_oop::Any            # (u, p) -> J                       exact Jacobian
-    local_rhs_iip::Any      # (du, u, ψ, p)                     inputs given explicitly
-    local_jac_oop::Any      # (u, ψ, p) -> ∂f/∂u at fixed inputs
-    input_jac_oop::Any      # (u, ψ, p) -> ∂f/∂ψ
-    source_oop::Any         # (u, p) -> source values s(u)
-    source_iip::Any         # (s, u, p) -> s
-    source_jac_oop::Any     # (u, p) -> ∂s/∂u
-    diffusion_oop::Any      # p -> diffusion coefficient of each variable
-    delays::Any             # DelayParts, or nothing for a model without delays
-    space::Any              # SpaceSpec from the `space` section, or nothing
+    # (u, p) -> du                      point model
+    rhs_oop::Any
+    # (du, u, p) -> du                  point model
+    rhs_iip::Any
+    # (u, p) -> J                       exact Jacobian
+    jac_oop::Any
+    # (du, u, ψ, p)                     inputs given explicitly
+    local_rhs_iip::Any
+    # (u, ψ, p) -> ∂f/∂u at fixed inputs
+    local_jac_oop::Any
+    # (u, ψ, p) -> ∂f/∂ψ
+    input_jac_oop::Any
+    # (u, p) -> source values s(u)
+    source_oop::Any
+    # (s, u, p) -> s
+    source_iip::Any
+    # (u, p) -> ∂s/∂u
+    source_jac_oop::Any
+    # p -> diffusion coefficient of each variable
+    diffusion_oop::Any
+    # DelayParts, or nothing for a model without delays
+    delays::Any
+    # SpaceSpec from the `space` section, or nothing
+    space::Any
 end
 
 function Base.show(io::IO, m::Model)
@@ -326,19 +338,30 @@ order within each block). Build with [`load_model`](@ref).
 """
 struct DelayParts
     exprs::Vector{String}
-    taus_oop::Any          # p -> [τ₁, τ₂, …]
-    rhs_oop::Any           # (u, lagged, p) -> du        point model
-    rhs_iip::Any           # (du, u, lagged, p)
+    # p -> [τ₁, τ₂, …]
+    taus_oop::Any
+    # (u, lagged, p) -> du        point model
+    rhs_oop::Any
+    # (du, u, lagged, p)
+    rhs_iip::Any
     # (u, p) -> ∂f/∂u(t)          at a steady state (constant history)
     jac_now::Any
-    jac_lag::Any           # (u, p) -> [∂f/∂u(t-τ₁) … ]  n × (n·m), at a steady state
-    local_rhs_iip::Any     # (du, u, lagged, ψ, p)       field inputs given explicitly
-    local_jac_now::Any     # (u, ψ, p)
-    local_jac_lag::Any     # (u, ψ, p) -> n × (n·m)
-    input_jac::Any         # (u, ψ, p) -> ∂f/∂ψ
-    source_iip::Any        # (s, u, lagged, p)
-    source_jac_now::Any    # (u, p)
-    source_jac_lag::Any    # (u, p) -> n_inputs × (n·m)
+    # (u, p) -> [∂f/∂u(t-τ₁) … ]  n × (n·m), at a steady state
+    jac_lag::Any
+    # (du, u, lagged, ψ, p)       field inputs given explicitly
+    local_rhs_iip::Any
+    # (u, ψ, p)
+    local_jac_now::Any
+    # (u, ψ, p) -> n × (n·m)
+    local_jac_lag::Any
+    # (u, ψ, p) -> ∂f/∂ψ
+    input_jac::Any
+    # (s, u, lagged, p)
+    source_iip::Any
+    # (u, p)
+    source_jac_now::Any
+    # (u, p) -> n_inputs × (n·m)
+    source_jac_lag::Any
 end
 
 "True if model `m` has delays (is a DDE)."

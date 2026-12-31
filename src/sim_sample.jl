@@ -214,13 +214,12 @@ function classify_dynamics(res; window=Inf, variable=nothing, tol=1e-4)
     if growing
         detail *= "; still growing: raise t_end"
     end
-    drifting && label != "steady" && (detail *= if occursin("raise t_end", detail)
-        "; mean still drifting"
-    else
-        "; mean still drifting: raise t_end"
-    end)
     if drifting && label == "steady"
         detail = "mean still drifting: raise t_end"
+    elseif drifting && occursin("raise t_end", detail)
+        detail *= "; mean still drifting"
+    elseif drifting
+        detail *= "; mean still drifting: raise t_end"
     end
     if has_pattern && label != "steady" && jdom >= N ÷ 2 - 2
         detail *= "; grid-scale pattern: raise n_x"
