@@ -1,0 +1,58 @@
+# The tutorial "From a sweep to bifurcations": gap-ii (I–I gap junctions only),
+# five parameters free within bounds, the others fixed.
+#   forca use neural-field-sweep
+# params/default.toml in the main folder explains every setting.
+model = "../models/gap-ii.yaml"
+
+[parameters]             # fixed values, and starting values of the five below
+tauE = 1.0
+tauI = 1.0
+DeltaE = 1.0
+DeltaI = 1.0
+kappaEE = 25.0
+kappaEI = -20.0
+kappaII = -10.0
+alphaEE = 0.5
+alphaEI = 0.6
+alphaIE = 0.5
+alphaII = 0.5
+sigmaEE = 1.5
+sigmaEI = 1.0
+sigmaII = 1.0
+c = 8.0                  # conduction speed: finite, so there are delays
+etaE = 2.0
+etaI = -5.0
+kappaIE = 20.0
+kappavI = 0.4
+sigmaIE = 5.0
+
+[sample]                 # forca explore
+n = 1000
+level = "field"          # test every wavenumber, not only uniform changes
+
+[sample.ranges]          # the bounds
+etaE = [-10.0, 10.0]     # background drive of E
+etaI = [-15.0, 5.0]      # background drive of I
+kappaIE = [10.0, 30.0]   # strength of the synapses from E onto I
+kappavI = [0.0, 1.0]     # strength of the I-I gap junctions
+sigmaIE = [1.5, 8.0]     # reach of the synapses from E onto I
+
+[field]
+k_max = 8.0              # shortest wave to test: a wavelength of 2 pi/k_max
+n_k = 200
+
+[sim_sample]             # forca explore simulate
+n_screen = 1000
+keep = ["hopf", "turing"]
+n = 12
+t_end = 600.0
+
+[simulate_field]         # forca sim: starting condition and length
+perturb = "random"       # the uniform state plus small random differences
+amplitude = 0.01
+n_wavelengths = 4
+t_end = 600.0
+
+[continuation]           # forca continue
+vary = "etaE"
+range = [-10.0, 15.0]

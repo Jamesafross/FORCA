@@ -155,6 +155,9 @@ end
     @test model_params(cfg2).kappavI ≈ p0.kappavI + 0.25
     @test cfg2["continuation"]["range1"] == [-1.0, 1.0]
     @test_throws ErrorException load_config(GAP_II; overrides = ["notaparameter=1"])
+    # one of the sampling ranges, the others as in the file
+    cfg4 = load_config(GAP_II; overrides = ["sample.ranges.etaE=[2,4]", "sample.ranges.c=5,8"])
+    @test cfg4["sample"]["ranges"] == merge(cfg["sample"]["ranges"], Dict("etaE" => [2, 4], "c" => [5, 8]))
     # model swap and kernel override from the command line
     cfg3 = load_config(GAP_II; overrides = ["model=gap-all", "field.kernel=gaussian", "c=inf"])
     @test cfg3["_model"].name == "gap-all"
@@ -329,6 +332,16 @@ end
     @test l == lab && k == 1 && vals == groups[lab][1] && isfile(f)
     @test_throws ErrorException pick_regime_set(cfgs, "nolabel:1")
     @test_throws ErrorException pick_regime_set(cfgs, "$lab:999")
+end
+
+@testset "the end of a run that starts large" begin
+    # both the uniform state and stripes are stable here: a large start keeps the stripes, a smaller one loses them
+    cfg = load_config(joinpath(NF, "params", "neural-field-sweep.toml"); overrides = ["simulate_field.set=bank:hysteresis", "etaE=5.5"])
+    m, p, L, u = Forca.load_set(cfg, "simulate_field")
+    ending(a) = Forca.classify_field_run(simulate_field(m, p, L.field, Dict{String,Any}("perturb" => "eigenvector", "amplitude" => a, "k" => 0.2412,
+        "n_wavelengths" => 1, "n_x" => 64, "t_end" => 150.0); state = u, verbose = false))[1]
+    @test ending(1.0) == ending(2.0) == "static pattern"
+    @test ending(0.3) == ending(0.01) == "decayed to homogeneous steady state"
 end
 
 @testset "classifying field dynamics" begin

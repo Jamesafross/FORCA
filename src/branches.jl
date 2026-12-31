@@ -58,12 +58,13 @@ function _stretches(values, states, width; n = 50)
     return out
 end
 
-# Points added by Newton where neighbouring ones are further than `step` apart (BifurcationKit takes long steps on a straight branch)
+# Points added by Newton where neighbouring ones are further than `step` apart (BifurcationKit takes long steps on a straight
+# branch), or where the state changes too much between them: `_solve_onset` cannot follow it across a gap of 0.05
 function _fill_in(m, p, name, values, states, step)
     vs, us = Float64[], Vector{Float64}[]
     for i in eachindex(values)
         if i > 1
-            n = ceil(Int, abs(values[i] - values[i-1]) / step)
+            n = ceil(Int, max(abs(values[i] - values[i-1]) / step, _state_distance(states[i-1], states[i]) / 0.02))
             for t in (1:n-1) ./ n
                 v = (1 - t) * values[i-1] + t * values[i]
                 u, ok = newton(m, set_param(p, name, v), (1 - t) .* states[i-1] .+ t .* states[i])
@@ -403,6 +404,7 @@ end
 function _cycle_warning(c::CycleBranch, name, (lo, hi))
     all(iszero, c.multiplier) && return ""             # found by simulation: only stable ones, as far as they go
     !isempty(c.events) && c.events[end].type in (:snic, :homoclinic) && return ""
+    c.shrank && return ""                              # to nothing, at another Hopf point
     at, near = c.values[end], 0.01 * (hi - lo)
     value = @sprintf("%s = %.6g", name, at)
     if min(at - lo, hi - at) <= near

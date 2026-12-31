@@ -677,9 +677,12 @@ function classify_field_run(res)
     s0 = max(maximum(x0) - minimum(x0), abs(sum(x0) / N - res.u[r]), 1e-300)
     tol = 1e-8 * (1 + abs(μ))
     dev = max(spread, abs(μ - res.u[r]), tvar)
-    dev < max(tol, 0.5s0) && return ("decayed to homogeneous steady state", 0.0)
+    # a start as large as a pattern says nothing about growth: such a run decayed if it is still shrinking or almost gone
+    large = s0 > 0.1 * (1 + abs(res.u[r]))
+    first_dev = (y = _grid_field(res, ys[w[1]], r); max(maximum(y) - minimum(y), abs(sum(y) / N - res.u[r])))
+    dev < max(tol, large ? max(1e-3 * s0, 0.7first_dev) : 0.5s0) && return ("decayed to homogeneous steady state", 0.0)
     kdom = spread > 1e-3 * max(dev, tol) ? kdom : 0.0
-    dev < 20s0 && return ("still near onset: raise t_end", kdom)
+    !large && dev < 20s0 && return ("still near onset: raise t_end", kdom)
     spread < 1e-3 * dev && return (tvar < 1e-3 * dev ? "new homogeneous steady state" : "bulk oscillation", 0.0)
     # static if the shape of the pattern (mean removed, normalised) does not
     # change over the window; a fixed shape still growing or saturating counts
