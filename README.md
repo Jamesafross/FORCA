@@ -84,6 +84,8 @@ anything else that reads JSON ([docs/src/results.md](docs/src/results.md)).
 
 ## The browser app
 
+![The browser app showing the bifurcation diagram and the two-parameter diagram of the Wilson–Cowan model](docs/src/assets/app/wilson_cowan.png)
+
 ```
 forca app-setup                       # first time: Python packages + the app's Julia environment
 forca app                             # opens in your browser (or: make app-setup, make app)

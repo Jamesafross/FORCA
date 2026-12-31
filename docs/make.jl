@@ -15,6 +15,7 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Getting started" => "getting_started.md",
+        "The browser app" => "app.md",
         "Examples" => [
             "Overview" => "projects/index.md",
             "1: Rabbits and foxes" => "projects/rabbits_foxes.md",
@@ -50,7 +51,6 @@ makedocs(;
             "Delay differential equations" => "delays.md",
             "PDEs and spatial DDEs" => "space.md",
             "Field instabilities" => "field.md",
-            "The browser app" => "app.md",
         ],
         "API reference" => [
             "Models, continuation, exploration" => "api.md",
