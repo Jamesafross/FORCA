@@ -206,9 +206,10 @@ function _cycle_events(values, period, low, high, μ)
     n < 2 && return CycleEvent[]
     swing = vec(maximum(high .- low, dims = 2))
     tiny = swing .< 0.02 * maximum(swing)      # next to the Hopf point the parameter wobbles and a multiplier is close to 1
-    # distance along the branch, by the two numbers that do not depend on the mesh
-    relative(x) = x ./ max(maximum(x) - minimum(x), eps())
-    s = [0.0; cumsum(hypot.(diff(relative(values)), diff(relative(period)), 1e-9))]
+    # distance along the branch, by numbers that hardly depend on the mesh. The size of the cycle is one of them: with a constant
+    # period the parameter alone turns back on itself at a fold. A number that only changes by rounding does not count.
+    relative(x) = x ./ max(maximum(x) - minimum(x), 1e-6 * maximum(abs, x), eps())
+    s = [0.0; cumsum(hypot.(diff(relative(values)), diff(relative(period)), diff(relative(swing)), 1e-9))]
     found = Tuple{Float64,CycleEvent}[]
     turns = _turns(values, tiny)
     for i in turns

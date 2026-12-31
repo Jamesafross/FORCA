@@ -15,7 +15,7 @@
       y: x + mu*y + y*(x^2 + y^2) - y*(x^2 + y^2)^2
     record: [x]
     """)
-    write(joinpath(dir, "m.toml"), "model = \"m.yaml\"\n[continuation]\nparam1 = \"mu\"\nrange1 = [-0.4, 0.4]\ndsmax_po = 0.05\nmax_steps_po = 60\n")
+    write(joinpath(dir, "m.toml"), "model = \"m.yaml\"\n[continuation]\nparam1 = \"mu\"\nrange1 = [-0.4, 0.4]\ndsmax_po = 0.02\nmax_steps_po = 150\n")
     cfg = load_config(joinpath(dir, "m.toml"); results_root = joinpath(dir, "results"))
     found = run_continue(cfg, :all)
     f = only(found.followed)
