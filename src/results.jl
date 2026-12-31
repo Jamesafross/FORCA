@@ -1,10 +1,12 @@
 # results.jl
-# A bifurcation diagram as plain data: a dictionary with every branch and every bifurcation, in the same
-# layout for each kind of `forca continue`, and as one JSON file (results.json), so that it can be plotted or
-# analysed elsewhere. The CSV files and figures of each command are written by the command itself.
+# A bifurcation diagram as plain data: a dictionary with every branch and every bifurcation,
+# in the same layout for each kind of `forca continue`, and as one JSON file (results.json),
+# so that it can be plotted or analysed elsewhere. The CSV files and figures of each command
+# are written by the command itself.
 
 const RESULTS_FILE = "results.json"
-const RESULTS_FORMAT = 1            # goes up when the layout changes in a way that breaks programs that read it
+# goes up when the layout changes in a way that breaks programs that read it
+const RESULTS_FORMAT = 1
 
 const _Dict = OrderedDict{String,Any}
 
@@ -92,16 +94,20 @@ end
 """
     results_dict(res)
 
-A bifurcation diagram as a dictionary of plain numbers, strings and vectors. `res` is what [`explore`](@ref),
-[`continue_all`](@ref), [`two_parameter_curves`](@ref) or [`explore_space`](@ref) returns, or the matching `run_…` function.
-The layout is the same for all of them:
+A bifurcation diagram as a dictionary of plain numbers, strings and vectors. `res` is what
+[`explore`](@ref), [`continue_all`](@ref), [`two_parameter_curves`](@ref) or
+[`explore_space`](@ref) returns, or the matching `run_…` function. The layout is the same
+for all of them:
 
-- `"model"`, `"variables"`, `"parameters"` (every value of the set), `"param_name"` and `"param_range"`, the parameter that was moved
+- `"model"`, `"variables"`, `"parameters"` (every value of the set), `"param_name"` and
+  `"param_range"`, the parameter that was moved
   (`"param2_name"` and `"param2_range"` for a second one), and `"kind"`: `"steady-state"`, `"branches"`, `"two-par"` or `"space"`;
-- `"branches"`: one dictionary per branch, with `"name"`, `"type"` (`"steady"`, `"cycle"`, `"pattern"` or `"wave"`), and, point by point along it, `"param"`
+- `"branches"`: one dictionary per branch, with `"name"`, `"type"` (`"steady"`, `"cycle"`,
+  `"pattern"` or `"wave"`), and, point by point along it, `"param"`
   and `"stable"`. A steady branch has the state of every variable in `"values"`; the others have `"max"` and `"min"`, and `"from"`, the point they start at.
   Cycles also have their `"period"`, patterns and waves their `"wavenumber"` and a `"profile"`;
-- `"points"`: every bifurcation, with `"name"` (such as `"H1"`), `"type"`, `"branch"`, `"param"` and its `"state"`, or `"max"` and `"min"`;
+- `"points"`: every bifurcation, with `"name"` (such as `"H1"`), `"type"`, `"branch"`,
+  `"param"` and its `"state"`, or `"max"` and `"min"`;
 - `"curves"`: two-parameter curves, with `"name"`, `"type"`, `"param"` and `"param2"`;
 - `"curve_points"`: the codimension-two points, with `"type"`, `"param"` and `"param2"`.
 
@@ -161,7 +167,9 @@ function _steady_state_dict(res)
             "param" => Float64(sp.param),
             "state" => _state(m, sp.x),
         )
-        sp.type == :hopf && (q["omega"] = abs(imag(_hopf_eig(m, br, sp))))
+        if sp.type == :hopf
+            q["omega"] = abs(imag(_hopf_eig(m, br, sp)))
+        end
         push!(d["points"], q)
     end
     for o in res.orbits
@@ -302,8 +310,12 @@ function results_dict(found::BranchMap)
             "state" => _state(m, o.state),
             "unstable_side" => o.unstable_above ? "above" : "below",
         )
-        o.k > 0 && (q["wavenumber"] = o.k)
-        o.ω > 0 && (q["omega"] = o.ω)
+        if o.k > 0
+            q["wavenumber"] = o.k
+        end
+        if o.ω > 0
+            q["omega"] = o.ω
+        end
         push!(d["points"], q)
     end
     for f in found.followed
@@ -427,7 +439,8 @@ end
 
 results_dict(map::TwoParMap) = results_dict([map])
 
-# One map, or one for a line and one for a sheet (`both`): each curve, point and grid of regions then says its dimension
+# One map, or one for a line and one for a sheet (`both`): each curve, point and grid of
+# regions then says its dimension
 function results_dict(maps::AbstractVector{TwoParMap})
     first_ = first(maps)
     d = _header("two-par", first_.model, first_.params, first_.names, first_.ranges)
@@ -486,7 +499,8 @@ end
 # --------------------------------------------------------------------------
 # JSON
 
-# JSON has no NaN or infinity: NaN becomes null, and an infinite number the string "Inf" or "-Inf"
+# JSON has no NaN or infinity: NaN becomes null, and an infinite number the string "Inf" or
+# "-Inf"
 _to_json(x::AbstractFloat) =
     if isnan(x)
         nothing
@@ -523,12 +537,15 @@ _from_json(x) = x
 """
     save_results(res, path = "results.json")
 
-Write a bifurcation diagram, every branch and every bifurcation, to one JSON file. `res` is as for [`results_dict`](@ref), which says what is in it,
-or such a dictionary. Returns the path. `forca continue` does this by itself, in the folder of its results.
-JSON has no NaN and no infinity: they are written as `null` and `"Inf"`, and [`load_results`](@ref) turns them back.
+Write a bifurcation diagram, every branch and every bifurcation, to one JSON file. `res` is
+as for [`results_dict`](@ref), which says what is in it, or such a dictionary. Returns the
+path. `forca continue` does this by itself, in the folder of its results. JSON has no NaN
+and no infinity: they are written as `null` and `"Inf"`, and [`load_results`](@ref) turns
+them back.
 """
 function save_results(d::AbstractDict, path=RESULTS_FILE)
-    # a line for each entry, and for each branch, point and curve: small enough, and still readable
+    # a line for each entry, and for each branch, point and curve: small enough, and still
+    # readable
     line(v) =
         if v isa AbstractVector && !isempty(v) && all(x -> x isa AbstractDict, v)
             "[\n    " * join(JSON.json.(v), ",\n    ") * "\n  ]"
@@ -550,8 +567,9 @@ save_results(res, path=RESULTS_FILE) = save_results(results_dict(res), path)
 """
     load_results(path)
 
-Read a bifurcation diagram saved by [`save_results`](@ref) or by `forca continue`: `path` is the JSON file, or the folder of the results.
-Returns the dictionary described at [`results_dict`](@ref).
+Read a bifurcation diagram saved by [`save_results`](@ref) or by `forca continue`: `path` is
+the JSON file, or the folder of the results. Returns the dictionary described at
+[`results_dict`](@ref).
 """
 function load_results(path)
     file = isdir(path) ? joinpath(path, RESULTS_FILE) : path

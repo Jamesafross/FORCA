@@ -248,7 +248,10 @@ end
 # delays are constant in time) gets a number j, and x(t - tau_j) becomes the
 # symbol x_lag<j>.
 
-"Delays found while parsing a model: the distinct delay expressions and one symbol per (variable, delay)."
+"""
+Delays found while parsing a model: the distinct delay expressions and one symbol per
+(variable, delay).
+"""
 mutable struct LagRegistry
     vars::Dict{Symbol,Int}           # variable name -> index
     names::Vector{Symbol}
@@ -326,7 +329,8 @@ struct DelayParts
     taus_oop::Any          # p -> [τ₁, τ₂, …]
     rhs_oop::Any           # (u, lagged, p) -> du        point model
     rhs_iip::Any           # (du, u, lagged, p)
-    jac_now::Any           # (u, p) -> ∂f/∂u(t)          at a steady state (constant history)
+    # (u, p) -> ∂f/∂u(t)          at a steady state (constant history)
+    jac_now::Any
     jac_lag::Any           # (u, p) -> [∂f/∂u(t-τ₁) … ]  n × (n·m), at a steady state
     local_rhs_iip::Any     # (du, u, lagged, ψ, p)       field inputs given explicitly
     local_jac_now::Any     # (u, ψ, p)
@@ -364,7 +368,9 @@ function _variable(name, spec)
     elseif spec isa Number
         error("Variable '$name': give a range [lo, hi], not a single number")
     end
-    spec isa AbstractDict || (spec = Dict{Any,Any}())
+    if !(spec isa AbstractDict)
+        spec = Dict{Any,Any}()
+    end
     r = _range(get(spec, "range", get(spec, "guess", [-10.0, 10.0])))
     positive = Bool(get(spec, "positive", false))
     log_scale = String(get(spec, "scale", positive && r[1] > 0 ? "log" : "linear")) == "log"
@@ -394,7 +400,9 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
     )
     # an empty section (e.g. `expressions:` with nothing under it) reads as nothing
     for k in ("parameters", "expressions", "quantities", "field", "diffusion")
-        isnothing(get(y, k, 0)) && (y[k] = _YAMLDict())
+        if isnothing(get(y, k, 0))
+            y[k] = _YAMLDict()
+        end
     end
     name = String(get(y, "name", splitext(basename(path))[1]))
     description = String(get(y, "description", ""))
@@ -518,10 +526,13 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
     )
 end
 
-# One entry of the `quantities` section: `name: expression`, or a mapping with `value`, `range` and `cyclic`
+# One entry of the `quantities` section: `name: expression`, or a mapping with `value`,
+# `range` and `cyclic`
 function _quantity(name, spec, env)
     what = "quantity '$name'"
-    spec isa AbstractDict || (spec = _YAMLDict("value" => spec))
+    if !(spec isa AbstractDict)
+        spec = _YAMLDict("value" => spec)
+    end
     bad = setdiff(String.(keys(spec)), ("value", "range", "cyclic"))
     isempty(bad) || error(
         "Unknown setting(s) of $what: $(join(bad, ", ")). Known: value, range, cyclic"
@@ -718,7 +729,8 @@ function _compile(
     # point model: input = weight × source
     wsym = psym[(end - m + 1):end]
     subs = Dict(ψsym[j] => wsym[j] * S[j] for j in 1:m)
-    Fdelay = m == 0 ? F : [Symbolics.substitute(f, subs) for f in F]   # point model, delays kept
+    # point model, delays kept
+    Fdelay = m == 0 ? F : [Symbolics.substitute(f, subs) for f in F]
     Fpoint = nolag(Fdelay)
     Jpoint = Symbolics.jacobian(Fpoint, usym)
 
@@ -830,7 +842,9 @@ function set_kernel!(m::Model, kernel; input="all")
     k in KERNELS || error("Unknown kernel '$k'. Known: $(join(KERNELS, ", "))")
     old = [inp.kernel for inp in m.inputs]
     for inp in m.inputs
-        (input == "all" || String(inp.name) == String(input)) && (inp.kernel = k)
+        if (input == "all" || String(inp.name) == String(input))
+            inp.kernel = k
+        end
     end
     try
         m.nonnegative_kernels && check_kernel_signs(m.inputs; model=m.name)

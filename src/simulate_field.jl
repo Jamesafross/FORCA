@@ -301,7 +301,9 @@ function add_field_mode!(y, F::FieldRHS, v, j, a)
     for inp in F.inputs
         for r in 1:inp.nz
             y[inp.zoff + (cc - 1) * inp.nz + r] += a * real(v[off + r])
-            sc == 0 || (y[inp.zoff + (sc - 1) * inp.nz + r] -= a * imag(v[off + r]))
+            if sc != 0
+                y[inp.zoff + (sc - 1) * inp.nz + r] -= a * imag(v[off + r])
+            end
         end
         off += inp.nz
     end
@@ -357,7 +359,9 @@ function field_sim_settings(cfg)
         _section(cfg, "simulate_field"),
     )
     fL = Float64(get(_section(cfg, "field"), "domain_length", 0.0))
-    fL > 0 && !haskey(sc, "domain_length") && (sc["domain_length"] = fL)
+    if fL > 0 && !haskey(sc, "domain_length")
+        sc["domain_length"] = fL
+    end
     return sc
 end
 
@@ -379,7 +383,9 @@ function choose_ring(u, m::Model, p, fs::FieldSettings, sc)
     σ = _scales(m, p)
     growth = real.(dispersion(u, m, p, fs))
     kc = ktarget isa Number ? Float64(ktarget) : fs.ks[argmax(growth)]
-    L > 0 || (L = kc > 0 ? nw * 2π / kc : nw * 2π * maximum(σ))
+    if !(L > 0)
+        L = kc > 0 ? nw * 2π / kc : nw * 2π * maximum(σ)
+    end
     automatic = automatic_ring_points(m, p, fs, growth, kc, L)
     N = nx isa Number ? Int(nx) : automatic
     2N < automatic &&
@@ -511,7 +517,10 @@ function describe_patch(m::Model, sc, s, shape)
     )
 end
 
-"The `noise_length` of a `[simulate_field]` section: 0 (the default) gives every grid point its own random number."
+"""
+The `noise_length` of a `[simulate_field]` section: 0 (the default) gives every grid point
+its own random number.
+"""
 function noise_length(sc)
     len = Float64(get(sc, "noise_length", 0.0))
     len >= 0 || error("simulate_field.noise_length must be 0 or a length, got $len")
@@ -521,8 +530,8 @@ end
 """
     random_shapes(sc, seed, dims, L, n)
 
-The shapes of `perturb = "random"` for `n` variables ([`random_shape`](@ref)): the same for all of
-them, or with `independent_noise = true` a new one for each.
+The shapes of `perturb = "random"` for `n` variables ([`random_shape`](@ref)): the same for
+all of them, or with `independent_noise = true` a new one for each.
 """
 function random_shapes(sc, seed, dims, L, n)
     rng, len = Random.MersenneTwister(seed), noise_length(sc)
@@ -535,8 +544,9 @@ end
     random_shape(rng, dims, L, len)
 
 Random numbers with standard deviation 1 on a periodic grid with `dims` points and
-sides of length `L`: the shape of the starting noise. With `len > 0` they are smoothed by a Gaussian of that
-width, so points closer than about `len` start alike, and scaled back to standard deviation 1.
+sides of length `L`: the shape of the starting noise. With `len > 0` they are smoothed by a
+Gaussian of that width, so points closer than about `len` start alike, and scaled back to
+standard deviation 1.
 """
 function random_shape(rng, dims, L, len)
     noise = randn(rng, dims...)
@@ -583,15 +593,15 @@ Simulate the field model on a ring (or on a sheet if `field.dimension = 2`:
 (`state`, else `which_state`), the ring and target mode
 ([`choose_ring`](@ref)), perturbs according to `perturb`:
 `"eigenvector"` (default; the exact linear mode at the target k),
-`"cos"`, `"random"` ([`random_shapes`](@ref)) or `"none"`, with size `amplitude`, after setting the
-variables named by `start` ([`starting_state`](@ref)) and putting the middle
+`"cos"`, `"random"` ([`random_shapes`](@ref)) or `"none"`, with size `amplitude`, after
+setting the variables named by `start` ([`starting_state`](@ref)) and putting the middle
 `patch_width` of the ring in another steady state if `patch_state` is given
-([`patch_state`](@ref)). With `boundary = "absorbing"` the ring becomes a line
-whose ends let activity leave ([`absorbing_edges`](@ref)); the strips outside
-the ends are simulated but not returned. Integrates to `t_end`, saving every `save_every` from `save_from` (default 0). Returns a
-NamedTuple with the solution `sol`, grid `g`, steady state `u`, target
-mode `j`, `k`, predicted eigenvalue `λ` and more. `verbose = false` prints
-nothing, not even the progress bar (for sampling many runs). `monitor`: see [`simulate_sheet`](@ref).
+([`patch_state`](@ref)). With `boundary = "absorbing"` the ring becomes a line whose ends
+let activity leave ([`absorbing_edges`](@ref)); the strips outside the ends are simulated
+but not returned. Integrates to `t_end`, saving every `save_every` from `save_from` (default
+0). Returns a NamedTuple with the solution `sol`, grid `g`, steady state `u`, target mode
+`j`, `k`, predicted eigenvalue `λ` and more. `verbose = false` prints nothing, not even the
+progress bar (for sampling many runs). `monitor`: see [`simulate_sheet`](@ref).
 """
 function simulate_field(
     m::Model,
@@ -611,7 +621,8 @@ function simulate_field(
     L, N, j = choose_ring(u, m, p, fs, sc)
     g = RingGrid(L, N)
     edges = absorbing_edges(u, m, p, sc, L, N)
-    G = isnothing(edges) ? g : RingGrid(enlarged(edges, L, N)...)     # the grid that is simulated
+    # the grid that is simulated
+    G = isnothing(edges) ? g : RingGrid(enlarged(edges, L, N)...)
     F = field_rhs(m, p, G; edges)
     k = 2π * j / L
     λ, v = field_mode(u, m, p, k)
@@ -810,7 +821,9 @@ function measured_growth(res)
         pk = [
             i for i in 2:(length(d) - 1) if d[i] >= d[i - 1] && d[i] >= d[i + 1] && d[i] > 0
         ]
-        abs(imag(res.λ)) < 1e-9 && (pk = collect(eachindex(d))[d .> 0])
+        if abs(imag(res.λ)) < 1e-9
+            pk = collect(eachindex(d))[d .> 0]
+        end
         amp, tt = d[pk], t[pk]
     else
         cc, sc = mode_columns(g, res.j)
@@ -861,7 +874,8 @@ function classify_field_run(res)
     s0 = max(maximum(x0) - minimum(x0), abs(sum(x0) / N - res.u[r]), 1e-300)
     tol = 1e-8 * (1 + abs(μ))
     dev = max(spread, abs(μ - res.u[r]), tvar)
-    # a start as large as a pattern says nothing about growth: such a run decayed if it is still shrinking or almost gone
+    # a start as large as a pattern says nothing about growth: such a run decayed if it is
+    # still shrinking or almost gone
     large = s0 > 0.1 * (1 + abs(res.u[r]))
     first_dev = (
         y=_grid_field(res, ys[w[1]], r);
@@ -1156,7 +1170,9 @@ function labelled_state(m::Model, p, fs::FieldSettings, label; steady=SteadyStat
     for (u, λ, l) in zip(states, curves, labels)
         matches(l) || continue
         gu = maximum(real.(λ))
-        gu < g && ((best, g) = (u, gu))
+        if gu < g
+            (best, g) = (u, gu)
+        end
     end
     return best
 end
@@ -1176,7 +1192,8 @@ function field_simulation_set!(cfg, sc, steady)
         m, p, fs = cfg["_model"], model_params(cfg), field_settings(cfg)
         println("Bank set \"$name\" ($(get(entry, "label", ""))) from $bfile")
         isempty(get(entry, "note", "")) || println("  ", entry["note"])
-        for (nm, v) in sort(collect(cfg["parameters"]))       # with the values given on the command line
+        # with the values given on the command line
+        for (nm, v) in sort(collect(cfg["parameters"]))
             @printf("  %-10s = %.6g\n", nm, v)
         end
         label = get(entry, "label", "")
@@ -1191,7 +1208,10 @@ function field_simulation_set!(cfg, sc, steady)
             ov in _parameter_overrides(cfg)
         )
         for (nm, v) in sort(collect(vals))
-            nm in given && (v = getproperty(p, Symbol(nm)))   # name=value on the command line wins, as for a bank set
+            # name=value on the command line wins, as for a bank set
+            if nm in given
+                v = getproperty(p, Symbol(nm))
+            end
             p = set_param(p, nm, v)
             cfg["parameters"][nm] = v           # so params_used.toml reproduces the run
             @printf("  %-10s = %.6g\n", nm, v)

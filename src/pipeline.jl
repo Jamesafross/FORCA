@@ -281,8 +281,10 @@ function run_simpast(cfg; events=nothing)
     end
     for (ei, ev) in enumerate(events)
         ev.type in types || continue
-        length(rows) >= maxsims &&
-            (println("Reached max_sims = $maxsims; skipping the rest"); break)
+        if length(rows) >= maxsims
+            println("Reached max_sims = $maxsims; skipping the rest")
+            break
+        end
         past = _past_event(L, p, s1, ev, δ)
         if isnothing(past)
             println(

@@ -83,7 +83,8 @@ function _rebase_entry(entry, from, to)
     return e
 end
 
-# (name => (entry, file)) over both banks, yours first; a copy of yours under the old name of a set counts under the new one
+# (name => (entry, file)) over both banks, yours first; a copy of yours under the old name
+# of a set counts under the new one
 function _all_bank_entries(cfg)
     file, shared_file = bank_file(cfg), shared_bank_file(cfg)
     mine = load_bank(file)
@@ -98,7 +99,8 @@ function _all_bank_entries(cfg)
     return out
 end
 
-# the name that set `name` of `bank` has now: a renamed set lists its earlier names under `old_names`
+# the name that set `name` of `bank` has now: a renamed set lists its earlier names under
+# `old_names`
 function _name_in_bank(bank, name)
     haskey(bank, name) && return String(name)
     for (now, entry) in bank
@@ -169,7 +171,9 @@ function bank_add!(cfg; name, from="", note="", replace=false)
     model_path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
     kern = Dict(k => v for (k, v) in _section(cfg, "field") if startswith(k, "kernel"))
     probe = Dict{String,Any}("model" => model_path, "parameters" => params)
-    isempty(kern) || (probe["kernels"] = kern)
+    if !isempty(kern)
+        probe["kernels"] = kern
+    end
     for (other, (e, f)) in _all_bank_entries(cfg)
         other == name && continue
         _same_set(e, f, probe, "/") && error("This set is already in $f as \"$other\"")
@@ -185,8 +189,12 @@ function bank_add!(cfg; name, from="", note="", replace=false)
         "parameters" => params,
         "runs" => Any[],
     )
-    isempty(screen) || (entry["screen_label"] = screen)
-    isempty(kern) || (entry["kernels"] = kern)
+    if !isempty(screen)
+        entry["screen_label"] = screen
+    end
+    if !isempty(kern)
+        entry["kernels"] = kern
+    end
     bank[name] = entry
     save_bank(file, bank)
     println("Saved \"$name\" ($label) in $file")
@@ -266,7 +274,8 @@ function bank_record_run!(cfg, name, run)
         bank[name] = _rebase_entry(entry, from, file)
         delete!(bank[name], "old_names")
     end
-    # a new list: an empty one read from TOML can have a type that nothing can be added to (Julia 1.11)
+    # a new list: an empty one read from TOML can have a type that nothing can be added to
+    # (Julia 1.11)
     bank[name]["runs"] = Any[earlier; get(bank[name], "runs", Any[]); run]
     save_bank(file, bank)
     return file
@@ -351,7 +360,10 @@ end
 "`make bank` (list)."
 run_bank_list(cfg) = list_bank(cfg)
 
-"`make bank MODE=add`: [`bank_add!`](@ref) with `bank.name`, `bank.from`, `bank.note`, `bank.replace`."
+"""
+`make bank MODE=add`: [`bank_add!`](@ref) with `bank.name`, `bank.from`, `bank.note`,
+`bank.replace`.
+"""
 function run_bank_add(cfg)
     bc = _section(cfg, "bank")
     return bank_add!(

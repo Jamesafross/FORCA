@@ -67,7 +67,8 @@ end
 end
 
 @testset "delays on a sheet against the full history" begin
-    # ψ̂(t) = Ŵ(k, 0) ŝ(0) + ∫₀ᵗ (c²τ/σ²) e^{-cτ/σ} J₀(kcτ) (ŝ(t - τ) - ŝ(0)) dτ with every past value of ŝ, from a disk with a sharp edge
+    # ψ̂(t) = Ŵ(k, 0) ŝ(0) + ∫₀ᵗ (c²τ/σ²) e^{-cτ/σ} J₀(kcτ) (ŝ(t - τ) - ŝ(0)) dτ with every
+    # past value of ŝ, from a disk with a sharp edge
     bessel_j0(x) = sum(cos(x * sin((i - 0.5) * π / 200)) for i in 1:200) / 200
     m = sheet_model("gap-ii-conductance")
     p = model_params(m; c=1.0)
@@ -120,7 +121,8 @@ end
             return dy
         end
         ψ = drive()
-        for _ in 1:steps                                    # Heun's method; ψ(t + h) needs earlier sources only
+        # Heun's method; ψ(t + h) needs earlier sources only
+        for _ in 1:steps
             push!(past, source(y) .- s₀)
             ψ_next, f = drive(), rate(y, ψ)
             y += h / 2 .* (f .+ rate(y .+ h .* f, ψ_next))
@@ -135,11 +137,13 @@ end
     @test own_error < 1e-8
     @test distance(0) < 1e-7
     @test distance(24) < 1e-6
-    past = with_waves(0; delays=:history)                 # the solver that keeps the past, with adaptive steps
+    # the solver that keeps the past, with adaptive steps
+    past = with_waves(0; delays=:history)
     @test maximum(abs, past .- reference) < 1e-7
     @test Forca.bessel_j0(2.404825557695773) ≈ 0 atol = 1e-13
     @test Forca.bessel_j0(300.0) ≈ -0.03329855487630567 atol = 1e-12
-    @test distance(2) > 1e-4                                # the comparison does see a wrong kernel
+    # the comparison does see a wrong kernel
+    @test distance(2) > 1e-4
 end
 
 @testset "field.dimension" begin
@@ -460,7 +464,8 @@ end
     @test outcome((x, y, t) -> 1e-3 * exp(0.1t) * cos(k * x)) == "unfinished"
     # grows too slowly for "developing", but is not at rest either
     @test outcome((x, y, t) -> 0.05 * exp(0.01t) * cos(k * x)) == "unfinished"
-    @test outcome((x, y, t) -> 0.0) == "unfinished"       # still at the unstable starting state
+    # still at the unstable starting state
+    @test outcome((x, y, t) -> 0.0) == "unfinished"
     @test outcome((x, y, t) -> 0.2) == "uniform"
     shape, size = pattern_change(
         run((x, y, t) -> 0.1 * exp(0.01t) * cos(k * x)); window=60.0
@@ -501,7 +506,8 @@ end
     )
     @test looks ≈ [10, 20, 30] && res.trace.t[end] ≈ 30 && res.sol.t ≈ [0; 20:2:30]
 
-    # sorts the turing sets of a search and saves the static ones; this one has no turing mode
+    # sorts the turing sets of a search and saves the static ones; this one has no turing
+    # mode
     root = cfg["_results_root"]
     file = joinpath(root, "neural-field", "sample", "sets_by_regime.toml")
     save_regime_sets(
@@ -509,7 +515,8 @@ end
     )
     checks = run_static(cfg)
     @test only(checks).outcome == "error"
-    @test collect(keys(load_regime_sets(file))) == ["turing"]     # an old list of static sets is replaced
+    # an old list of static sets is replaced
+    @test collect(keys(load_regime_sets(file))) == ["turing"]
     @test startswith(readlines(joinpath(dirname(file), "static.csv"))[2], "1,,error")
     set_field_dimension!(cfg["_model"], 1)
     @test_throws ErrorException run_static(cfg)
@@ -584,7 +591,8 @@ end
     )
     @test runs[1].res.model.record == [:RE, :syncI]
     @test all(r -> all(x -> 0 <= x <= 1, Forca.shown_range(r.res, 2)), runs)
-    @test_throws ErrorException run_compare(config("compare.vary=c"))              # c = Inf: no factor changes it
+    # c = Inf: no factor changes it
+    @test_throws ErrorException run_compare(config("compare.vary=c"))
     @test_throws ErrorException run_compare(
         config("compare.vary=etaI,etaE", "compare.values=[1,2]")
     )
@@ -635,7 +643,8 @@ end
     base = only(compare_field(m, p, fs, sc, "etaI", [p.etaI])).res
     again = compare_field(m, p, fs, sc, "etaE", [p.etaE, p.etaE + 1]; base)
     @test again[1].res === base && again[2].res !== base
-    # the set's own value joins the list of a parameter, but not the values asked for directly
+    # the set's own value joins the list of a parameter, but not the values asked for
+    # directly
     @test Forca.compared_values(
         Dict("values_for" => Dict("etaI" => [1, 2])), "etaI", 1.5
     ) == [1.0, 1.5, 2.0]
@@ -675,7 +684,8 @@ end
             end
         @test all(==(0), first_frame(:A))
         @test all(x -> 2.8 < x < 3.2, first_frame(:K)) && !allequal(first_frame(:K))
-        @test all(x -> isapprox(x, res.u[1]; rtol=0.06), first_frame(:RE))      # not named: the steady state
+        # not named: the steady state
+        @test all(x -> isapprox(x, res.u[1]; rtol=0.06), first_frame(:RE))
     end
     m = model(SLOW_MODEL)
     u = find_steady_states(m, model_params(m))[1]
@@ -714,7 +724,8 @@ end
         @test inside + count(x -> isapprox(x, states[1][1]; rtol=1e-4), RE) == N
         @test isapprox(inside / N, dimension == 1 ? 0.5 : π / 16; atol=0.05)
         @test run("patch_state" => "highest", "patch_width" => 0.5).sol.u[1] == res.sol.u[1]
-        @test_throws ErrorException run("patch_state" => 1)                          # the state of the rest
+        # the state of the rest
+        @test_throws ErrorException run("patch_state" => 1)
         @test_throws ErrorException run("patch_state" => 4)
         @test_throws ErrorException run("patch_state" => 3, "patch_width" => 1.5)
     end
@@ -777,7 +788,8 @@ end
         @test_throws ErrorException run("boundary" => "open")
         @test_throws ErrorException run("edge_width" => -1.0)
         dimension == 2 && continue
-        # a pulse leaves on the right: it comes back on a ring, and not on a line, which agrees with a ring 4 times as long
+        # a pulse leaves on the right: it comes back on a ring, and not on a line, which
+        # agrees with a ring 4 times as long
         function pulse(L_total, n_total, x0, edges)
             H = Forca.RingGrid(L_total, n_total)
             f, x = field_rhs(m, p, H; edges), H.x .- x0
@@ -896,7 +908,8 @@ end
     N = 2H
     modes = [j < H ? j : j - N for j in 0:(N - 1)]
     F = [cis(2π * a * x / N) for x in 0:(N - 1), a in modes]
-    # convolution of something with wavenumbers k(modes + shift) across the stripes and qy along them, as a plain sum
+    # convolution of something with wavenumbers k(modes + shift) across the stripes and qy
+    # along them, as a plain sum
     conv(shift, qy) =
         F * (
             sheet_transfer.(:wizard_hat, 1.0, Inf, hypot.(o.k .* (modes .+ shift), qy)) .*
@@ -917,7 +930,8 @@ end
         ],
     )
     @test stripe_growth(m, pv, o.k, q.U) ≈ worst atol = 1e-6
-    # with delays: "stripes" without any contrast grow like the exact modes of the uniform state
+    # with delays: "stripes" without any contrast grow like the exact modes of the uniform
+    # state
     cfg = load_config(
         joinpath(NF, "params", "neural-field-turing.toml"); overrides=["field.dimension=2"]
     )

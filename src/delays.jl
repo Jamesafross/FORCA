@@ -129,7 +129,9 @@ function (e::DelayEig)(J, nev; iter=nothing, state=nothing, kwargs...)
     return λ, V, true, 1
 end
 
-"Delays of `m` at parameters `q`, keeping their number type (for automatic differentiation)."
+"""
+Delays of `m` at parameters `q`, keeping their number type (for automatic differentiation).
+"""
 _taus(m::Model, q) = collect(m.delays.taus_oop(collect(promote(values(q)...))))
 
 # --------------------------------------------------------------------------
@@ -175,7 +177,10 @@ function _hopf_residual(X, q, m::Model, name1, cr, ci)
     )
 end
 
-"Spectrum summary at a point of a DDE codim-2 curve: unstable roots (all and real), excluding the critical ones."
+"""
+Spectrum summary at a point of a DDE codim-2 curve: unstable roots (all and real), excluding
+the critical ones.
+"""
 function _curve_spectrum(m::Model, u, q; settings=DelaySpectrumSettings())
     # past a negative delay the curve stops (see _delays_valid); mark the point
     any(<(0), delay_values(m, q)) && return (unstable_roots=-1, unstable_real_roots=-1)
@@ -237,7 +242,9 @@ end
 # points, and whether a Hopf curve ended at ω → 0 (`ends_at_bt`).
 function _trim_curve(c, name1; hopf)
     ok = c.unstable_roots .>= 0
-    hopf && (ok .&= c.ω .> 1e-6)
+    if hopf
+        ok .&= c.ω .> 1e-6
+    end
     ends_at_bt =
         hopf &&
         any(i -> !ok[i] && c.unstable_roots[i] >= 0 && c.ω[i] <= 1e-6, eachindex(ok))
@@ -248,7 +255,9 @@ function _trim_curve(c, name1; hopf)
         unstable_real_roots=c.unstable_real_roots[ok],
     )
     cols = merge(NamedTuple{(name1,)}((getproperty(c, name1)[ok],)), cols)
-    hopf && (cols = merge(cols, (ω=c.ω[ok],)))
+    if hopf
+        cols = merge(cols, (ω=c.ω[ok],))
+    end
     return merge(cols, (specialpoint=c.specialpoint, ends_at_bt=ends_at_bt))
 end
 
@@ -325,7 +334,8 @@ end
 
 Codimension-two points along a DDE fold or Hopf curve, from changes of the
 spectrum between consecutive points: `:hh` (another complex pair crosses),
-`:zh` (a real root crosses zero on a Hopf curve, or a pair crosses on a fold curve) and `:bt` (ω → 0 on a Hopf curve, a second real root at zero on a fold curve).
+`:zh` (a real root crosses zero on a Hopf curve, or a pair crosses on a fold curve) and
+`:bt` (ω → 0 on a Hopf curve, a second real root at zero on a fold curve).
 """
 function dde_codim2_points(c, kind, name1)
     out = NamedTuple[]
@@ -382,7 +392,8 @@ simulation: for `n` values of parameter `name` on the unstable side of the
 Hopf point (within `prange`), start next to the steady state, integrate to
 `t_end` and record the maximum and minimum of the first record variable
 over the final `window` (for every record variable) and the period.
-Returns a [`CycleBranch`](@ref); values where the run settles to a steady state are left out.
+Returns a [`CycleBranch`](@ref); values where the run settles to a steady state are left
+out.
 """
 function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, window=100.0)
     r = m.record[1]
@@ -394,7 +405,10 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
     for s in (+1, -1)
         q = set_param(p, name, sp.param + s * δ)
         u, ok = newton(m, q, us)
-        ok && real(leading_eigenvalue(u, m, q)) > 0 && (side=s; break)
+        if ok && real(leading_eigenvalue(u, m, q)) > 0
+            side = s
+            break
+        end
     end
     stop = side > 0 ? prange[2] : prange[1]
     vals = range(sp.param + side * δ, stop; length=n)
@@ -406,7 +420,9 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
     for v in vals
         q = set_param(p, name, v)
         u2, ok = newton(m, q, u)
-        ok && (u = u2)
+        if ok
+            u = u2
+        end
         λ, w = leading_point_mode(u, m, q)
         sol = _try("simulation at $name = $v") do
             return simulate(
@@ -428,5 +444,6 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
     end
     o = sortperm(P)
     columns(v) = reduce(hcat, [x[o] for x in v])
-    return CycleBranch(P[o], T[o], columns(mn), columns(mx), zeros(length(o)), CycleEvent[])     # simulated, so stable
+    # simulated, so stable
+    return CycleBranch(P[o], T[o], columns(mn), columns(mx), zeros(length(o)), CycleEvent[])
 end

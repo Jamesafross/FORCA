@@ -36,9 +36,15 @@ function field_settings(cfg::AbstractDict)
     f = _section(cfg, "field")
     m, p = cfg["_model"], model_params(cfg)
     kw = Dict{Symbol,Any}()
-    haskey(f, "k_max") && (kw[:k_max] = Float64(f["k_max"]))
-    haskey(f, "n_k") && (kw[:n_k] = Int(f["n_k"]))
-    haskey(f, "domain_length") && (kw[:domain_length] = Float64(f["domain_length"]))
+    if haskey(f, "k_max")
+        kw[:k_max] = Float64(f["k_max"])
+    end
+    if haskey(f, "n_k")
+        kw[:n_k] = Int(f["n_k"])
+    end
+    if haskey(f, "domain_length")
+        kw[:domain_length] = Float64(f["domain_length"])
+    end
     # a PDE model: the modes its domain supports
     if !isnothing(m.space) && !haskey(kw, :domain_length)
         ks = grid_modes(space_grid(cfg, p), domain_length(m, p); k_max=get(kw, :k_max, Inf))
@@ -214,7 +220,10 @@ function field_mode(u, m::Model, p, k)
     return λ[1], v ./ v[argmax(abs.(v[1:n]))]
 end
 
-"Chebyshev nodes used for the delay spectrum in dispersion curves (scans evaluate it many times)."
+"""
+Chebyshev nodes used for the delay spectrum in dispersion curves (scans evaluate it many
+times).
+"""
 const DELAY_SCAN_NODES = Ref(16)
 
 """

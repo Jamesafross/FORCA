@@ -16,8 +16,10 @@ automatic bifurcation exploration on top of BifurcationKit.jl.
 - [`run_sim_sample`](@ref): simulate many random parameter sets and classify
   what the field does at the end (steady, Hopf, Turing, Turing–Hopf)
 - [`run_onset`](@ref): the exact bifurcations around one parameter set
-- [`run_continue`](@ref): name every bifurcation along a parameter; follow the static patterns, limit cycles and travelling waves from them
-- [`run_two_par`](@ref): onset curves of the uniform state in two parameters, with codimension-two points
+- [`run_continue`](@ref): name every bifurcation along a parameter; follow the static
+  patterns, limit cycles and travelling waves from them
+- [`run_two_par`](@ref): onset curves of the uniform state in two parameters, with
+  codimension-two points
 - [`run_pipeline`](@ref): select → events → simulate just past each bifurcation
 - [`simulate`](@ref), [`simulate_field`](@ref): time simulation with the same parameters
 - delay differential equations: write `x(t - tau)` in an equation; exact
@@ -54,7 +56,10 @@ using SIMD: Vec, VecRange, vload, vstore
 "Folder with the example models and parameter files shipped with Forca."
 const EXAMPLES_DIR = joinpath(dirname(@__DIR__), "examples")
 
-"Folders searched for a model given by name: examples/models, then the models/ of every project ([`Forca.CLI.project_dirs`](@ref))."
+"""
+Folders searched for a model given by name: examples/models, then the models/ of every
+project ([`Forca.CLI.project_dirs`](@ref)).
+"""
 function model_dirs()
     return [
         joinpath(EXAMPLES_DIR, "models");
@@ -75,9 +80,11 @@ once its results are computed. Used by the command line (make and forca).
 function load_plots_when_needed()
     PLOTTER[] = function (kind, data, path)
         ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")   # draw without a display
-        PLOTTER[] = nothing          # stays so if Plots is not installed: results are still written as CSV
+        # stays so if Plots is not installed: results are still written as CSV
+        PLOTTER[] = nothing
         Core.eval(Main, :(using Plots))                   # the extension sets PLOTTER
-        return Base.invokelatest(PLOTTER[], kind, data, path)    # later figures call it directly
+        # later figures call it directly
+        return Base.invokelatest(PLOTTER[], kind, data, path)
     end
     return nothing
 end
@@ -93,7 +100,8 @@ function save_plot(kind, data, path)
     f = PLOTTER[]
     isnothing(f) && return nothing
     try
-        # invokelatest: Plots may have been loaded since the command started (load_plots_when_needed)
+        # invokelatest: Plots may have been loaded since the command started
+        # (load_plots_when_needed)
         Base.invokelatest(f, kind, data, path)
         return path
     catch err

@@ -3,7 +3,8 @@ using Forca, Test, LinearAlgebra
 const ROOT = pkgdir(Forca)
 const MODELS = joinpath(ROOT, "examples", "models")
 const NF = joinpath(ROOT, "projects", "example-neural-field")
-const GAP_II = joinpath(NF, "params", "neural-field.toml")   # the neural field setup of these tests
+# the neural field setup of these tests
+const GAP_II = joinpath(NF, "params", "neural-field.toml")
 # a model by name: examples/models or projects/*/models
 model(name; kw...) = load_model(Forca.resolve_model_path(name, pwd()); kw...)
 
@@ -17,7 +18,8 @@ function tmp_model(text)
     return path
 end
 
-# gap-ii with two slow variables that spread by diffusion: K, positive, which shifts the drives, and A
+# gap-ii with two slow variables that spread by diffusion: K, positive, which shifts the
+# drives, and A
 const SLOW_MODEL = tmp_model(
     replace(
         read(joinpath(NF, "models", "gap-ii.yaml"), String),
@@ -93,7 +95,8 @@ equations:
         @test any(
             d -> endswith(d, joinpath("example-neural-field", "models")), Forca.model_dirs()
         )
-        # projects in a folder of your own: found by name, results where those of Forca's own projects go
+        # projects in a folder of your own: found by name, results where those of Forca's
+        # own projects go
         mktempdir() do dir
             mkpath(joinpath(dir, "mine", "models"))
             mkpath(joinpath(dir, "mine", "params"))
@@ -273,7 +276,8 @@ equations:
         u = find_steady_states(m, p)[1]
         # k = 0 without delays: the point model's Jacobian
         @test field_matrix(u, m, p, 0.0) ≈ jacobian(u, m, p)
-        # with delays, every eigenvalue solves the characteristic equation det(λ - J_loc - Σ B Ŵ(λ) ∇s) = 0
+        # with delays, every eigenvalue solves the characteristic equation det(λ - J_loc - Σ
+        # B Ŵ(λ) ∇s) = 0
         p = model_params(m; c=1.0)
         k = 0.8
         M = field_matrix(u, m, p, k)
@@ -323,7 +327,8 @@ equations:
         os = find_onsets(mass_level(m), p, "mu", [1.0], (-1.0, 2.0); n_steps=20)
         @test length(os) == 1 && os[1].type == :fold && abs(os[1].param) < 1e-8
 
-        # a Turing–Hopf onset: the solved point satisfies Re λ = 0 at a maximum over continuous k
+        # a Turing–Hopf onset: the solved point satisfies Re λ = 0 at a maximum over
+        # continuous k
         cfg = load_config(
             joinpath(NF, "params", "neural-field-shunting.toml"); overrides=["etaE=0.4"]
         )
@@ -369,7 +374,8 @@ equations:
             unstable_modes(
             [0.0, 1.0, 2.0, 3.0], ComplexF64[-0.05, 0.039, 0.038, 0.0379]
         )[1].type == :local
-        # an unstable bulk oscillation below a Turing peak is listed, unless the peak is itself oscillatory
+        # an unstable bulk oscillation below a Turing peak is listed, unless the peak is
+        # itself oscillatory
         types(λs) =
             [md.type for md in unstable_modes([0.0, 1.0, 2.0, 3.0], ComplexF64.(λs))]
         @test types([0.02 + 0.01im, 0.025, 0.03, -0.1]) == [:hopf, :turing]
@@ -433,7 +439,8 @@ equations:
     end
 
     @testset "the end of a run that starts large" begin
-        # both the uniform state and stripes are stable here: a large start keeps the stripes, a smaller one loses them
+        # both the uniform state and stripes are stable here: a large start keeps the
+        # stripes, a smaller one loses them
         cfg = load_config(
             joinpath(NF, "params", "neural-field-sweep.toml");
             overrides=["simulate_field.set=bank:hysteresis", "etaE=5.5"],
@@ -581,7 +588,8 @@ equations:
     end
 
     @testset "example projects" begin
-        # rabbits and foxes: both live on at R = m/(ab), F = (r/a)(1 - R/K); the foxes die out at m = abK
+        # rabbits and foxes: both live on at R = m/(ab), F = (r/a)(1 - R/K); the foxes die
+        # out at m = abK
         cfg = load_config(
             joinpath(
                 ROOT, "projects", "example-rabbits-foxes", "params", "rabbits-foxes.toml"
@@ -609,7 +617,8 @@ equations:
         @test ending(0.2) ≈ [0.2, 0.4] atol = 1e-5
         @test ending(1.2) ≈ [1.0, 0.0] atol = 1e-5
 
-        # in a wood of length L: rabbits from L = π√(D/r), on the grid 2(n + 1) sin(π / 2(n + 1)); foxes from L = 4.945
+        # in a wood of length L: rabbits from L = π√(D/r), on the grid 2(n + 1) sin(π / 2(n
+        # + 1)); foxes from L = 4.945
         cfg = load_config(
             joinpath(
                 ROOT,
@@ -647,10 +656,12 @@ equations:
             return maximum(U[1:60]), maximum(U[61:120])
         end
         @test maximum(abs, peaks(2.5)) < 1e-6                    # too small for both
-        rabbits, foxes = peaks(4.7; t_end=400.0)               # large enough for rabbits only
+        # large enough for rabbits only
+        rabbits, foxes = peaks(4.7; t_end=400.0)
         @test rabbits > 0.6 && abs(foxes) < 1e-6
         @test peaks(5.2; t_end=400.0)[2] > 0.04                # and for foxes
-        # coat patterns: they grow while Dv (b - a)/(a + b) - (a + b)² > 2√Dv (a + b), i.e. b < 1.5588
+        # coat patterns: they grow while Dv (b - a)/(a + b) - (a + b)² > 2√Dv (a + b), i.e.
+        # b < 1.5588
         cfg = load_config(
             joinpath(
                 ROOT, "projects", "example-coat-patterns", "params", "coat-patterns.toml"
@@ -663,7 +674,8 @@ equations:
             Forca.field_probe(even(q), m, q, Forca.field_settings(cfg)).growth
         )
         @test even(p) ≈ [1.1, 1.0 / 1.1^2] atol = 1e-8
-        @test real(leading_eigenvalue(even(p), m, p)) < 0 && growth(1.0) > 0      # it is the spreading that makes the pattern
+        # it is the spreading that makes the pattern
+        @test real(leading_eigenvalue(even(p), m, p)) < 0 && growth(1.0) > 0
         @test growth(1.555) > 0 && growth(1.5595) < 0
         skin = Forca.simulate_space(
             m,
@@ -706,17 +718,21 @@ equations:
                 options...,
             )
         end
-        @test count_to(4) == ""                                              # over before the first update
+        # over before the first update
+        @test count_to(4) == ""
         @test count_to(4; wait=0.0, shown=false) == ""
-        lines = split(chomp(count_to(4; wait=0.0)), '\n')                  # a log file: plain lines
+        # a log file: plain lines
+        lines = split(chomp(count_to(4; wait=0.0)), '\n')
         @test length(lines) == 5
         @test startswith(lines[2], "  t = 2 of 4 (50%), 0 s elapsed, ~0 s left")
         @test lines[end] == "  t = 4 of 4 (100%), took 0 s"
-        drawn = split(count_to(4; wait=0.0, terminal=true), "\r\e[K")    # a terminal: one line, redrawn
+        # a terminal: one line, redrawn
+        drawn = split(count_to(4; wait=0.0, terminal=true), "\r\e[K")
         @test occursin("[" * "="^12 * " "^12 * "]", drawn[3]) ||
             occursin("[" * "="^15 * " "^15 * "]", drawn[3])
         @test !any(contains('\n'), drawn[1:(end - 1)]) && all(d -> length(d) < 80, drawn)
-        @test endswith(count_to(4, 3; wait=0.0), "  t = 3 of 4 (75%), took 0 s\n")     # ended early
+        # ended early
+        @test endswith(count_to(4, 3; wait=0.0), "  t = 3 of 4 (75%), took 0 s\n")
         # the time left follows the recent speed: 50 units in 10 s, then 10 units in 20 s
         bar = Forca.ProgressBar("t =", 100; io=IOBuffer())
         bar.started, bar.position, bar.marks = 0.0,
@@ -832,8 +848,10 @@ equations:
             !isempty(e["label"])
         @test_throws ErrorException bank_add!(cfg; name="first")
         @test_throws ErrorException bank_add!(cfg; name="bad name")
-        @test_throws ErrorException bank_add!(cfg; name="second")      # same set, another name
-        _, Xd = draw_sets(Dict("a" => (0.0, 0.01)); n=30, decimals=2)   # only 0.0 and 0.01 possible
+        # same set, another name
+        @test_throws ErrorException bank_add!(cfg; name="second")
+        # only 0.0 and 0.01 possible
+        _, Xd = draw_sets(Dict("a" => (0.0, 0.01)); n=30, decimals=2)
         @test size(Xd, 1) == 2
         @test keeps_label("hopf+turing", ["turing"]) &&
             keeps_label("short_wave+turing_hopf", ["turing", "turing_hopf"])
@@ -859,7 +877,8 @@ equations:
             pf; overrides=["kappavI=0.3"], results_root=joinpath(dir, "results")
         )
         use_bank_entry!(cfg2, "first")
-        @test model_params(cfg2).etaE == 2.5 && model_params(cfg2).kappavI == 0.3   # the override still applies
+        # the override still applies
+        @test model_params(cfg2).etaE == 2.5 && model_params(cfg2).kappavI == 0.3
         @test occursin("first", sprint(io -> list_bank(cfg2; io)))
         @test_throws ErrorException bank_entry(cfg2, "missing")
         # shared examples: read, never written; a run of one is recorded in your bank
@@ -894,8 +913,10 @@ equations:
         )
         @test read(joinpath(dir, "bank.toml"), String) == shared_before
         @test length(load_bank(bank_file(cfg2))["example"]["runs"]) == 1
-        @test !occursin("[example]", sprint(io -> list_bank(cfg2; io)))   # your copy now shadows it
-        # a renamed shared set: the old name still works, and the runs recorded under it move to the new one
+        # your copy now shadows it
+        @test !occursin("[example]", sprint(io -> list_bank(cfg2; io)))
+        # a renamed shared set: the old name still works, and the runs recorded under it
+        # move to the new one
         renamed = load_bank(joinpath(dir, "bank.toml"))
         renamed["example-new"] = merge(
             pop!(renamed, "example"), Dict("old_names" => ["example"])
@@ -953,12 +974,14 @@ equations:
         for (name, entry) in load_bank(shared_bank_file(nfcfg))
             c = deepcopy(nfcfg)
             use_bank_entry!(c, name)
-            @test c["_model"].name == first(splitext(basename(entry["model"])))   # each set brings its own model
+            # each set brings its own model
+            @test c["_model"].name == first(splitext(basename(entry["model"])))
         end
     end
 
     @testset "static patterns: branch, folds, stability" begin
-        # one population, u' = -u + w ⊗ f(u): weakly nonlinear theory says which way the pattern branches off
+        # one population, u' = -u + w ⊗ f(u): weakly nonlinear theory says which way the
+        # pattern branches off
         ring = load_model(tmp_model("""
         name: ring
         parameters:
@@ -1021,9 +1044,13 @@ equations:
         @test sort([x.cubic > 0 for x in outcomes]) == [false, true]
         for x in outcomes
             r = bistable_ranges(x.br)
-            x.br.subcritical || (@test isempty(r); continue)
+            if !x.br.subcritical
+                @test isempty(r)
+                continue
+            end
             @test length(r) == 1 && r[1][2] == x.br.onset && r[1][1] == only(x.br.folds)
-            # simulate inside the range: the pattern stays, and the same shape made small dies out
+            # simulate inside the range: the pattern stays, and the same shape made small
+            # dies out
             β = (r[1][1] + r[1][2]) / 2
             q = argmin(q -> abs(q.param - β), filter(q -> q.growth < 0, x.br.points))
             pv, H = Forca.set_param(x.p, "beta", q.param), size(q.U, 1) - 1

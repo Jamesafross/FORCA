@@ -64,7 +64,9 @@ function point_sizes(G::GridModel, p)
     else
         fill(L / (g.boundary == :neumann ? n - 1 : n + 1), n)
     end
-    g.boundary == :neumann && (side[[1, end]] ./= 2)
+    if g.boundary == :neumann
+        side[[1, end]] ./= 2
+    end
     return g.dims == 1 ? side : kron(side, side)
 end
 

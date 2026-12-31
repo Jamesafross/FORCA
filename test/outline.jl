@@ -3,7 +3,8 @@ using SparseArrays: nnz
 
 @testset "region: outline to grid cells" begin
     box(x0, x1, y0, y1) = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    # an island with a lake that has an island in it, and a second island across a strait of 0.4
+    # an island with a lake that has an island in it, and a second island across a strait of
+    # 0.4
     r = Region([
         box(0, 20, 0, 10), box(4, 14, 2, 8), box(8, 10, 4, 6), box(20.4, 30, 0, 10)
     ])
@@ -11,14 +12,16 @@ using SparseArrays: nnz
     h, land = Forca.region_cells(r, 30)
     @test h == 1.0 && size(land) == (30, 10)
     @test count(!iszero, land) == 20 * 10 - 10 * 6 + 2 * 2 + 10 * 10
-    @test length(unique(land)) == 4                                     # sea and three pieces of land
+    # sea and three pieces of land
+    @test length(unique(land)) == 4
     @test land[20, 5] != land[21, 5] && land[9, 5] != land[1, 5]
     g = SpaceGrid(r, 30)
     # nothing leaves the land, and nothing crosses the strait
     @test g.lap == g.lap' && maximum(abs, sum(g.lap, dims=1)) < 1e-12
     west, east = findall(<(20), g.x), findall(>(20), g.x)
     @test nnz(g.lap[west, east]) == 0
-    @test count(<(1e-9), abs.(eigvals(Symmetric(Matrix(g.lap))))) == 3  # one constant for each piece of land
+    # one constant for each piece of land
+    @test count(<(1e-9), abs.(eigvals(Symmetric(Matrix(g.lap))))) == 3
     # the modes of a square are cos(kx), k = nπ/L; those of its cells 2n sin(kL/2n)/L
     square = SpaceGrid(Region([box(0, 1, 0, 1)]), 20)
     @test grid_modes(square, 2.0)[1:2] ≈ [0.0, 2 * 20 * sin(π / 40) / 2] atol = 1e-6
@@ -94,7 +97,8 @@ space:
     U = homogeneous_grid_state(G, [p.K_R, 0.0])
     area = point_sizes(G, p)
     @test sum(area) ≈ 400 * 300 + 150 * 200                             # the land
-    @test maximum(abs, grid_rhs(U, G, p)) < 1e-12                       # reds at capacity: a steady state
+    # reds at capacity: a steady state
+    @test maximum(abs, grid_rhs(U, G, p)) < 1e-12
     total() = sum(area .* grid_values(G, U, :grey))
     releases = [
         Release(:grey, [100.0, 100.0], 0.0; radius=25.0, amount=2),
@@ -134,5 +138,6 @@ space:
         speed -
         3 * (2 * p.D / speed) / 2 * log(times[end] / times[1]) / (times[end] - times[1])
     @test (places[end] - places[1]) / (times[end] - times[1]) ≈ expected rtol = 0.03
-    @test maximum(grid_values(sim.G, sim.sol.u[end], :red)[sim.coords[1] .< 100]) < 0.05 # and the reds are gone behind them
+    # and the reds are gone behind them
+    @test maximum(grid_values(sim.G, sim.sol.u[end], :red)[sim.coords[1] .< 100]) < 0.05
 end

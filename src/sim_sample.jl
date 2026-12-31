@@ -102,7 +102,9 @@ function classify_dynamics(res; window=Inf, variable=nothing, tol=1e-4)
     )
     (string(sol.retcode) == "Success" && length(t) >= 4) || return failed
     idx = findall(>=(t[end] - window), t)
-    length(idx) < 4 && (idx = max(1, length(t) - 3):length(t))
+    if length(idx) < 4
+        idx = max(1, length(t) - 3):length(t)
+    end
     tw = t[idx]
     X = reduce(hcat, [collect(_grid_field(res, sol.u[i], r)) for i in idx])   # N × nt
     all(isfinite, X) || return failed
@@ -209,17 +211,20 @@ function classify_dynamics(res; window=Inf, variable=nothing, tol=1e-4)
             "mixed waves"
         end
     end
-    growing && (detail *= "; still growing: raise t_end")
+    if growing
+        detail *= "; still growing: raise t_end"
+    end
     drifting && label != "steady" && (detail *= if occursin("raise t_end", detail)
         "; mean still drifting"
     else
         "; mean still drifting: raise t_end"
     end)
-    drifting && label == "steady" && (detail = "mean still drifting: raise t_end")
-    has_pattern &&
-        label != "steady" &&
-        jdom >= N ÷ 2 - 2 &&
-        (detail *= "; grid-scale pattern: raise n_x")
+    if drifting && label == "steady"
+        detail = "mean still drifting: raise t_end"
+    end
+    if has_pattern && label != "steady" && jdom >= N ÷ 2 - 2
+        detail *= "; grid-scale pattern: raise n_x"
+    end
     return (; label, detail, k_dom, omega, pattern_amp, bulk_amp, mean=_mean(μ))
 end
 
@@ -380,7 +385,9 @@ function sim_sample_settings(cfg)
         ),
     )
     for (k, v) in _section(cfg, "sim_sample")
-        v isa AbstractDict || (sc[k] = v)
+        if !(v isa AbstractDict)
+            sc[k] = v
+        end
     end
     return sc
 end

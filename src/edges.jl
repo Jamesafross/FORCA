@@ -117,7 +117,8 @@ function in_strips(e::AbsorbingEdges, field)
     return out
 end
 
-# Indices of `slots` (numbers of variables) at the points of the domain, in a state on N points
+# Indices of `slots` (numbers of variables) at the points of the domain, in a state on N
+# points
 function domain_indices(::Nothing, slots, N)
     return reduce(vcat, [((s - 1) * N + 1):(s * N) for s in slots])
 end

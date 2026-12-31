@@ -2,7 +2,8 @@
 
 @testset "two-par: Turing curve of a neural field" begin
     # u' = -u + A w ⊗ f(u) with a balanced kernel: u = 0 is the uniform state, and it
-    # loses stability to a static pattern where β f (1 - f) A W(k_c) = 1, f = 1/(1 + exp(βh))
+    # loses stability to a static pattern where β f (1 - f) A W(k_c) = 1, f = 1/(1 +
+    # exp(βh))
     ring = load_model(tmp_model("""
     name: ring
     parameters:
@@ -42,18 +43,21 @@
         turing.points[[1, end]],
     )
     @test map.set == (0.7, 0.75) && map.names == ("beta", "h")
-    # the fold of the static patterns, where the onset is subcritical (large h): the same as following
-    # the pattern row by row; it ends on the Turing curve where the onset turns supercritical
+    # the fold of the static patterns, where the onset is subcritical (large h): the same as
+    # following the pattern row by row; it ends on the Turing curve where the onset turns
+    # supercritical
     p2 = Forca.set_param(p, "h", 2.0)
     sub = two_parameter_curves(L, p2, [0.0], ("beta", "h"), (0.2, 1.2), (0.0, 2.5))
     fold = only(filter(c -> c.type == :pattern_fold, sub.curves))
     @test "meets Turing" in fold.ends
-    # the regions: past the Turing curve the uniform state grows into a pattern; between it and the fold, both are stable
+    # the regions: past the Turing curve the uniform state grows into a pattern; between it
+    # and the fold, both are stable
     @test issubset(["Turing", "Bistability", "Uniform state"], sub.regions.names)
     @test size(sub.regions.index) == (length(sub.regions.ys), length(sub.regions.xs)) &&
         all(>(0), sub.regions.index)
     @test isempty(sub.warnings)
-    # a box too narrow to reach the fold: no saddle-node curve, a warning, and no claim that only the uniform state is stable
+    # a box too narrow to reach the fold: no saddle-node curve, a warning, and no claim that
+    # only the uniform state is stable
     onset(c) = c.points[argmin([abs(q.p[2] - 1.5) for q in c.points])].p
     T, F = onset(only(filter(c -> c.type == :turing, sub.curves))), onset(fold)
     gap = T[1] - F[1]
@@ -72,7 +76,8 @@
     @test occursin("\nWarning: T1: ", sprint(Forca.describe_two_par, narrow))
     dt = only(q for q in sub.points if q.label == "DT")
     @test 1.0 < dt.p[2] < 1.5
-    low = filter(q -> q.p[2] < 1.6, fold.points)        # above, the Turing curve has turned back: no onset in the row
+    # above, the Turing curve has turned back: no onset in the row
+    low = filter(q -> q.p[2] < 1.6, fold.points)
     @test length(low) > 5
     for q in low[[2, cld(end, 2), end]]
         β, h = q.p

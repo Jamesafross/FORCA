@@ -4,7 +4,8 @@
 # one parameter or for several, one at a time.
 
 const COMPARE_KEYS = ("vary", "values", "factors", "values_for", "show")
-const COMPARE_FACTORS = [0.5, 0.75, 1.0, 1.25, 1.5]   # used when neither values nor factors are given
+# used when neither values nor factors are given
+const COMPARE_FACTORS = [0.5, 0.75, 1.0, 1.25, 1.5]
 const COMPARE_FRAMES = 1000      # frames kept per run when save_every asks for more
 
 """
@@ -83,7 +84,9 @@ function compare_field(
         try
             q = set_param(p, name, value)
             u, followed = follow_state(m, p, u0, name, value)
-            followed || (u = choose_homogeneous_state(m, q, fs, sc; steady, verbose=false))
+            if !followed
+                u = choose_homogeneous_state(m, q, fs, sc; steady, verbose=false)
+            end
             seconds = @elapsed res = simulate_field(m, q, fs, sc; state=u, verbose=false)
             runs[i] = (; value, res, followed)
             lock(lk) do
@@ -132,7 +135,8 @@ function compare_window(runs)
     )
 end
 
-# smallest and largest value of variable number `slot` of m.record over a run, without its noisy start
+# smallest and largest value of variable number `slot` of m.record over a run, without its
+# noisy start
 function shown_range(res, slot)
     frames = res.sol.u[min(2, end):end]
     if res isa SheetRun
@@ -222,7 +226,8 @@ function compared_values(c, name, own; several=false)
     return values
 end
 
-# Files of one parameter: compare.csv, compare.png and compare.gif in `dir`. Returns the end states.
+# Files of one parameter: compare.csv, compare.png and compare.gif in `dir`. Returns the end
+# states.
 function save_compare(dir, name, runs, own, spec, sc)
     m = runs[1].res.model
     window = compare_window(runs)
@@ -358,7 +363,9 @@ function run_compare(cfg)
         sum(length, values) - length(names) + 1,
         Threads.nthreads()
     )
-    isnothing(state) && (state = choose_homogeneous_state(m, p, fs, sc; steady))
+    if isnothing(state)
+        state = choose_homogeneous_state(m, p, fs, sc; steady)
+    end
     base, rows, panels = nothing, NamedTuple[], []
     for (i, (name, vals)) in enumerate(zip(names, values))
         @printf(
@@ -378,7 +385,9 @@ function run_compare(cfg)
             continue
         end
         k = findfirst(r -> r.value == own(name), runs)
-        isnothing(k) || (base = runs[k].res)
+        if !isnothing(k)
+            base = runs[k].res
+        end
         ends = save_compare(mkpath(joinpath(dir, name)), name, runs, own(name), spec, sc)
         append!(rows, [(; name, r.value, e.label, e.detail) for (r, e) in zip(runs, ends)])
         push!(panels, (; name, runs=[overview_panel(r, own(name)) for r in runs]))

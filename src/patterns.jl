@@ -20,8 +20,8 @@
 """
     HalfWave(k, H)
 
-Half a wavelength of a pattern of wavenumber `k` (on a sheet: of straight stripes), resolved with the cosines
-cos(mkx), m = 0…`H`: points `x`, synthesis matrix `C` (point × cosine) and
+Half a wavelength of a pattern of wavenumber `k` (on a sheet: of straight stripes), resolved
+with the cosines cos(mkx), m = 0…`H`: points `x`, synthesis matrix `C` (point × cosine) and
 its inverse `T`.
 """
 struct HalfWave
@@ -37,7 +37,9 @@ function HalfWave(k, H)
     return HalfWave(Float64(k), H, θ ./ k, C, inv(C))
 end
 
-"Transfer function of an input at wavenumber `k` for something that does not move: a number."
+"""
+Transfer function of an input at wavenumber `k` for something that does not move: a number.
+"""
 function _static_transfer(inp::FieldInput, p, k)
     return (inp.dimension == 2 ? sheet_transfer : kernel_transfer)(
         inp.kernel, getproperty(p, inp.scale), Inf, k
@@ -79,13 +81,16 @@ function pattern_residual(m::Model, p, g::HalfWave, U)
         F[x, :] .= du
     end
     for (i, D) in enumerate(diffusion_coefficients(m, p))
-        iszero(D) || (F[:, i] .-= D .* (g.C * ((g.k .* (0:g.H)) .^ 2 .* (g.T * U[:, i]))))
+        if !iszero(D)
+            F[:, i] .-= D .* (g.C * ((g.k .* (0:g.H)) .^ 2 .* (g.T * U[:, i])))
+        end
     end
     return F
 end
 
-# The matrices of a model function at every point of a pattern, as plain arrays: the function's own type is
-# not known to the compiler, so loops over what it returns would be slow
+# The matrices of a model function at every point of a pattern, as plain arrays: the
+# function's own type is not known to the compiler, so loops over what it returns would be
+# slow
 _matrices(f, points)::Vector{Matrix{Float64}} = [Matrix{Float64}(f(x)) for x in points]
 
 # Jacobian of `pattern_residual`; with ! written into J
@@ -132,11 +137,11 @@ end
 
 One static pattern on a branch: parameter value `param`, profile `U`
 (half-wave point × variable), `growth` (largest real part of the
-pattern's own spectrum for perturbations of its period, sliding excluded; on a sheet also those
-that break up stripes), `bending`, on a sheet, the growth rate of slow bends of the stripes,
-and the `uniform` state at the same value with its growth over all
-wavenumbers, `uniform_growth`. All but the first two are NaN or empty until
-[`pattern_stability!`](@ref) computes them.
+pattern's own spectrum for perturbations of its period, sliding excluded; on a sheet also
+those that break up stripes), `bending`, on a sheet, the growth rate of slow bends of the
+stripes, and the `uniform` state at the same value with its growth over all wavenumbers,
+`uniform_growth`. All but the first two are NaN or empty until [`pattern_stability!`](@ref)
+computes them.
 """
 mutable struct PatternPoint
     param::Float64
@@ -152,9 +157,10 @@ end
 PatternPoint(param, U) = PatternPoint(param, U, NaN, NaN, Float64[])
 
 # Newton for (U, parameter) with one extra linear condition c·z = d on
-# z = [vec(U); parameter]. Returns (U, value, iterations, tangent) or nothing. The tangent is
-# the direction ż of the branch: F_U U̇ + F_v v̇ = 0, with the length and sign that make c·ż = 1.
-# It costs one more solve with the last matrix of Newton, which is that of the solution.
+# z = [vec(U); parameter]. Returns (U, value, iterations, tangent) or nothing. The tangent
+# is the direction ż of the branch: F_U U̇ + F_v v̇ = 0, with the length and sign that make
+# c·ż = 1. It costs one more solve with the last matrix of Newton, which is that of the
+# solution.
 function _pattern_newton(m::Model, p, name, g::HalfWave, U, v, c, d; max_iter=12, tol=1e-11)
     U = copy(U)
     N = length(U)
@@ -221,7 +227,8 @@ function _pattern_growth_and_error(m::Model, p, k, U, q; slide)
         even = _perturbation_spectrum(m, p, P, U, 1:(H + 1), C, k .* (0:H))
         odd = _perturbation_spectrum(m, p, P, U, 2:H, S, k .* (1:(H - 1)))
         error = 0.0
-        if slide                                      # sliding the pattern is exactly neutral
+        # sliding the pattern is exactly neutral
+        if slide
             i = argmin(abs.(odd))
             error = abs(odd[i])
             deleteat!(odd, i)
@@ -229,7 +236,8 @@ function _pattern_growth_and_error(m::Model, p, k, U, q; slide)
         return (; growth=max(maximum(real, even), maximum(real, odd)), error)
     end
     N = 2H                                               # the whole wavelength
-    points = [x <= H + 1 ? x : 2H + 2 - x for x in 1:N]  # second half: mirror image of the first
+    # second half: mirror image of the first
+    points = [x <= H + 1 ? x : 2H + 2 - x for x in 1:N]
     modes = [(j <= H ? j : j - N) for j in 0:(N - 1)]
     E = [cis(2π * mode * (x - 1) / N) for x in 1:N, mode in modes]
     return (;
@@ -247,8 +255,9 @@ function _perturbation_spectrum(m::Model, p, P, U, points, E, ks)
     return eigvals!(_perturbation_matrix(m, p, P, U, points, E, ks))
 end
 
-# The matrix of that. With `rate`, a real growth rate λ, the inputs are those of perturbations that grow like e^{λt}, conduction
-# delays exactly included: λ is then an eigenvalue of its own matrix.
+# The matrix of that. With `rate`, a real growth rate λ, the inputs are those of
+# perturbations that grow like e^{λt}, conduction delays exactly included: λ is then an
+# eigenvalue of its own matrix.
 function _perturbation_matrix(m::Model, p, P, U, points, E, ks; rate=nothing)
     n, N = size(U, 2), length(points)
     Ei = inv(E)
@@ -297,33 +306,46 @@ function _perturbation_matrix(m::Model, p, P, U, points, E, ks; rate=nothing)
             A[z, z] .= a
             for l in 1:n, x in 1:N
                 s = Ss[x][j, l]
-                iszero(s) || (A[z, (l - 1) * N + x] .+= b .* (Ei[c, x] * s))
+                if !iszero(s)
+                    A[z, (l - 1) * N + x] .+= b .* (Ei[c, x] * s)
+                end
             end
             for i in 1:n, x in 1:N
                 β = Bs[x][i, j]
-                iszero(β) || (A[(i - 1) * N + x, z] .+= (β * E[x, c]) .* cc)
+                if !iszero(β)
+                    A[(i - 1) * N + x, z] .+= (β * E[x, c]) .* cc
+                end
             end
         end
         off += N * nz[j]
     end
     for (i, D) in enumerate(diffusion_coefficients(m, p))
-        iszero(D) || (A[rows(i), rows(i)] .-= D .* (E * (ks .^ 2 .* Ei)))
+        if !iszero(D)
+            A[rows(i), rows(i)] .-= D .* (E * (ks .^ 2 .* Ei))
+        end
     end
     return A
 end
 
-# The growth rate λ near `start` of a perturbation with conduction delays, from λ = eigenvalue(matrix(λ))
+# The growth rate λ near `start` of a perturbation with conduction delays, from λ =
+# eigenvalue(matrix(λ))
 function _delayed_growth(matrix, start; tol=1e-7)
     λ, v = start, nothing
     for _ in 1:30
         A = matrix(λ)
-        v === nothing && (v = randn(Random.MersenneTwister(1), size(A, 1)))
-        F, μ = lu(A - (λ + 1e-9) * I), λ                     # inverse iteration for the eigenvalue nearest to λ
+        if v === nothing
+            v = randn(Random.MersenneTwister(1), size(A, 1))
+        end
+        # inverse iteration for the eigenvalue nearest to λ
+        F, μ = lu(A - (λ + 1e-9) * I), λ
         for _ in 1:20
             w = F \ v
             new = λ + 1e-9 + dot(v, v) / dot(v, w)
             v = w ./ norm(w)
-            abs(new - μ) < tol / 10 && (μ=new; break)
+            if abs(new - μ) < tol / 10
+                μ = new
+                break
+            end
             μ = new
         end
         abs(μ - λ) < tol && return μ
@@ -346,22 +368,23 @@ end
 
 Growth rate (largest real part) of perturbations of straight stripes `U` of
 wavenumber `k` on a sheet, sliding excluded: every perturbation with
-wavenumber jk/`n_wavelengths` along the stripes, up to 1.2k, that across them repeats with every
-stripe or every second one. This covers bending, breaking up and turning into
-spots or holes. `p` must be without conduction delays
-([`without_delays`](@ref)): real growth rates change sign at the same place with them,
-oscillating ones may not.
+wavenumber jk/`n_wavelengths` along the stripes, up to 1.2k, that across them repeats with
+every stripe or every second one. This covers bending, breaking up and turning into spots or
+holes. `p` must be without conduction delays ([`without_delays`](@ref)): real growth rates
+change sign at the same place with them, oscillating ones may not.
 """
 function stripe_growth(m::Model, p, k, U; n_wavelengths=6)
     return _stripe_growth(m, p, k, U; n_wavelengths).growth
 end
 
-# The growth rate of `stripe_growth`, split in `bending` (every stripe shifts the same way, by an amount that varies along
-# it) and `breaking` (the rest: stripes that break up, pinch or merge); and `error`, the size of the eigenvalue of sliding,
-# which is zero apart from the error of the grid. All of these move the edges of the
-# stripes, so the grid shifts their growth rates by about the same amount, which is taken off
-# (checked with twice the cosines on the sharp-edged stripes of gap-ii: a tenth to a fifth of it is left, and
-# much less for bending). With `quick`, stops at the first perturbation that clearly breaks them, with bending NaN.
+# The growth rate of `stripe_growth`, split in `bending` (every stripe shifts the same way,
+# by an amount that varies along it) and `breaking` (the rest: stripes that break up, pinch
+# or merge); and `error`, the size of the eigenvalue of sliding, which is zero apart from
+# the error of the grid. All of these move the edges of the stripes, so the grid shifts
+# their growth rates by about the same amount, which is taken off (checked with twice the
+# cosines on the sharp-edged stripes of gap-ii: a tenth to a fifth of it is left, and much
+# less for bending). With `quick`, stops at the first perturbation that clearly breaks them,
+# with bending NaN.
 function _stripe_growth(m::Model, p, k, U; n_wavelengths=6, quick=false)
     growth = _stripe_blocks(m, p, k, U)
     slide = growth(2, 0.0; slide=true)
@@ -388,10 +411,12 @@ function _bend_growth(m::Model, p, k, U; n_wavelengths=6)
     )
 end
 
-# A function (block, q) -> largest real part for perturbations with wavenumber q along the stripes. The blocks:
-# 1 and 2 repeat with every stripe, 3 and 4 with every second one; 1 and 3 are even, 2 and 4 odd about the middle of a
-# stripe. Block 2 at q = 0 holds the slide: `slide` gives its eigenvalue, `others` the largest of the rest.
-# With `delays`, the parameters with the conduction speeds, it is the rate of the same perturbation with delays (real rates only).
+# A function (block, q) -> largest real part for perturbations with wavenumber q along the
+# stripes. The blocks: 1 and 2 repeat with every stripe, 3 and 4 with every second one; 1
+# and 3 are even, 2 and 4 odd about the middle of a stripe. Block 2 at q = 0 holds the
+# slide: `slide` gives its eigenvalue, `others` the largest of the rest. With `delays`, the
+# parameters with the conduction speeds, it is the rate of the same perturbation with delays
+# (real rates only).
 function _stripe_blocks(m::Model, p, k, U)
     H = size(U, 1) - 1
     P = _pattern_inputs(m, p, U, _static_kernels(m, p, HalfWave(k, H)))
@@ -409,7 +434,8 @@ function _stripe_blocks(m::Model, p, k, U)
             0.5:(H - 0.5),
         ),
     )
-    still = Ref{Any}(nothing)                      # the spectrum of block 2 at q = 0, needed twice
+    # the spectrum of block 2 at q = 0, needed twice
+    still = Ref{Any}(nothing)
     return function (b, q; slide=false, others=false, delays=nothing)
         E, points, js = blocks[b]
         ks = sqrt.((k .* js) .^ 2 .+ q^2)
@@ -424,7 +450,9 @@ function _stripe_blocks(m::Model, p, k, U)
                 rate -> _perturbation_matrix(m, delays, P, U, points, E, ks; rate), real(λ)
             )
         end
-        isnothing(still[]) && (still[] = spectrum())
+        if isnothing(still[])
+            still[] = spectrum()
+        end
         i = argmin(abs.(still[]))
         return slide ? real(still[][i]) : maximum(real, deleteat!(copy(still[]), i))
     end
@@ -442,7 +470,8 @@ state there, `points` in order along the branch, `folds` (parameter values
 where the branch turns round), `edges` (every value where the uniform state
 changes stability, at any wavenumber), `subcritical` (it starts towards the side where
 the uniform state is stable), `unstable_above` as in [`Onset`](@ref),
-`ended`, why the branch stops, and `warning`, what may be missing because it stopped there ("" if nothing is).
+`ended`, why the branch stops, and `warning`, what may be missing because it stopped there
+("" if nothing is).
 """
 struct PatternBranch
     name::String
@@ -463,13 +492,14 @@ end
                    n_harmonics = 16, max_steps = 400, max_step = 0.06)
 
 Follow the static patterns of wavenumber `k` that branch off the uniform
-state `u` at the Turing onset `name` = `onset`, stepping along the tangent of the branch, through folds, until `name`
-leaves `range`, the pattern shrinks back to the uniform state, or `max_steps`. A branch that leaves `range` is followed up to
-half its width further, and kept if it turns round there and comes back: a fold just outside does not hide the patterns inside.
-`edges` are the values where the uniform state changes stability (with
-any mode). `scale` is a typical distance in `name` (it sets the step size, with `max_step` the longest step). The number of
-cosines is doubled until the highest ones are negligible. Growth rates are not
-computed here. Returns a [`PatternBranch`](@ref).
+state `u` at the Turing onset `name` = `onset`, stepping along the tangent of the branch,
+through folds, until `name` leaves `range`, the pattern shrinks back to the uniform state,
+or `max_steps`. A branch that leaves `range` is followed up to half its width further, and
+kept if it turns round there and comes back: a fold just outside does not hide the patterns
+inside. `edges` are the values where the uniform state changes stability (with any mode).
+`scale` is a typical distance in `name` (it sets the step size, with `max_step` the longest
+step). The number of cosines is doubled until the highest ones are negligible. Growth rates
+are not computed here. Returns a [`PatternBranch`](@ref).
 """
 function follow_pattern(
     m::Model,
@@ -504,7 +534,10 @@ function follow_pattern(
             max_step,
             max_tail=H < 64 ? 1e-6 : Inf,
         )
-        (tail < 1e-6 || H >= 64) || (H *= 2; continue)
+        if !((tail < 1e-6 || H >= 64))
+            H *= 2
+            continue
+        end
         tail < 1e-6 ||
             @warn "The pattern is not fully resolved with $H harmonics (relative tail $(round(tail, sigdigits = 2)))"
         return br
@@ -552,7 +585,8 @@ function _follow_pattern(
     c = zeros(N + 1)
     c[((r - 1) * M + 1):(r * M)] .= g.T[2, :]
     pts = PatternPoint[]
-    ż = zeros(N + 1)                        # tangent at the last point, towards larger patterns
+    # tangent at the last point, towards larger patterns
+    ż = zeros(N + 1)
     ε = 0.01 * base
     for a in (ε, 2ε)
         U0 = [u[i] + a * φ[i] * g.C[x, 2] for x in 1:M, i in 1:n]
@@ -567,8 +601,9 @@ function _follow_pattern(
     w = vcat(repeat(1 ./ (max.(abs.(φ), 1e-6) .* base); inner=M) ./ sqrt(N), 1 / scale)
     pack(q) = vcat(vec(q.U), q.param)
     unit(ż) = normalize(w .* ż)
-    # predict the point at distance h from q along its unit tangent t, and correct it with Newton on
-    # the plane across t; the new tangent then points the same way along the branch as t
+    # predict the point at distance h from q along its unit tangent t, and correct it with
+    # Newton on the plane across t; the new tangent then points the same way along the
+    # branch as t
     function arc(q, t, h)
         z = pack(q) .+ h .* t ./ w
         cn = t .* w
@@ -577,8 +612,13 @@ function _follow_pattern(
     end
     folds, ended = Float64[], "the step limit"
     far_lo, far_hi = lo - (hi - lo) / 2, hi + (hi - lo) / 2
-    lo >= 0 && (far_lo = max(far_lo, 0.0))         # a parameter that has a sign keeps it
-    hi <= 0 && (far_hi = min(far_hi, 0.0))
+    # a parameter that has a sign keeps it
+    if lo >= 0
+        far_lo = max(far_lo, 0.0)
+    end
+    if hi <= 0
+        far_hi = min(far_hi, 0.0)
+    end
     t = unit(ż)
     h, hmax = norm(w .* (pack(pts[2]) .- pack(pts[1]))), max_step
     for _ in 1:max_steps
@@ -590,7 +630,10 @@ function _follow_pattern(
         end
         if isnothing(s)
             h /= 2
-            h < 1e-7 && (ended="no further solution"; break)
+            if h < 1e-7
+                ended = "no further solution"
+                break
+            end
             continue
         end
         q, its, tq = s
@@ -617,11 +660,17 @@ function _follow_pattern(
         end
         push!(pts, q)
         t = tq
-        lo <= q.param <= hi &&
-            _tail(g, q.U) > max_tail &&
-            (ended="more cosines are needed"; break)
-        far_lo <= q.param <= far_hi || (ended="the edge"; break)
-        its <= 5 && (h = min(1.4h, hmax))
+        if lo <= q.param <= hi && _tail(g, q.U) > max_tail
+            ended = "more cosines are needed"
+            break
+        end
+        if !(far_lo <= q.param <= far_hi)
+            ended = "the edge"
+            break
+        end
+        if its <= 5
+            h = min(1.4h, hmax)
+        end
     end
     ended, warning = _how_it_ended(
         name, pts[end].param, sign(t[end]), folds, subcritical, ended, (lo, hi), max_steps
@@ -653,8 +702,9 @@ function _follow_pattern(
     tail
 end
 
-# Why a branch stopped at parameter value `at`, moving in direction `dir`, in words, and a warning if a turn (fold), and with it the
-# stable patterns, may have been missed. A subcritical branch is unstable until it turns.
+# Why a branch stopped at parameter value `at`, moving in direction `dir`, in words, and a
+# warning if a turn (fold), and with it the stable patterns, may have been missed. A
+# subcritical branch is unstable until it turns.
 function _how_it_ended(
     name, at, dir, folds, subcritical, stop, (lo, hi), max_steps; what="pattern"
 )
@@ -691,8 +741,9 @@ function _how_it_ended(
     "the $what was still unstable at the edge of the range, $edge, and had not turned round. $beyond Stable $(what)s may be missing: try a wider --range."
 end
 
-# The fold in a step of length h: where the tangent's parameter part, `a` at the start and `b` at
-# the end, is zero, by false position (Illinois variant). `solve(x)` gives the point at distance x and its tangent.
+# The fold in a step of length h: where the tangent's parameter part, `a` at the start and
+# `b` at the end, is zero, by false position (Illinois variant). `solve(x)` gives the point
+# at distance x and its tangent.
 function _find_fold(solve, a, h, b)
     lo, hi, best, moved = 0.0, h, nothing, 0
     for _ in 1:30
@@ -703,18 +754,23 @@ function _find_fold(solve, a, h, b)
         (abs(d) < 1e-9 || hi - lo < 1e-9 * h) && break
         if d * a > 0
             lo, a = x, d
-            moved == 1 && (b /= 2)
+            if moved == 1
+                b /= 2
+            end
             moved = 1
         else
             hi, b = x, d
-            moved == -1 && (a /= 2)
+            if moved == -1
+                a /= 2
+            end
             moved = -1
         end
     end
     return best
 end
 
-# Size of the two highest cosines of a pattern against its largest one: small if it is resolved
+# Size of the two highest cosines of a pattern against its largest one: small if it is
+# resolved
 function _tail(g::HalfWave, U)
     coef = maximum(abs.(g.T * U); dims=2)
     return maximum(coef[(end - 1):end]) / maximum(coef[2:end])
@@ -740,7 +796,9 @@ function pattern_stability!(br::PatternBranch, L::Level, p; n_points=60)
     v, u = br.onset, br.uniform
     for q in pts                              # uniform state, followed along the branch
         for v2 in Base.range(v, q.param; length=5)[2:end]
-            isnothing(u) || (u = _follow_state(L, set_param(p, br.name, v2), u))
+            if !isnothing(u)
+                u = _follow_state(L, set_param(p, br.name, v2), u)
+            end
         end
         v = q.param
         isnothing(u) && break
@@ -783,7 +841,8 @@ branch.
 """
 function bistable_ranges(br::PatternBranch)
     pts = filter(q -> !isnan(q.growth) && !isnan(q.uniform_growth), br.points)
-    stable(q) = q.growth < 0 || q.param in br.folds      # a fold is the edge of a stable stretch
+    # a fold is the edge of a stable stretch
+    stable(q) = q.growth < 0 || q.param in br.folds
     out = Tuple{Float64,Float64}[]
     for (a, b) in zip(pts[1:(end - 1)], pts[2:end])
         stable(a) && stable(b) && (a.growth < 0 || b.growth < 0) || continue
@@ -812,18 +871,22 @@ end
 """
     follow_patterns(m, p, name, onsets, range; edges = Float64[], n_harmonics = 16, max_steps = 400)
 
-Follow the static patterns from every Turing onset in `onsets` ([`Onset`](@ref)s in parameter `name`)
-with [`follow_pattern`](@ref). Returns one `(; onset, branch, ends_at, note)` for each: a branch that shrinks
-back to the uniform state ends at another of the onsets, `ends_at`, whose own `branch` is then `nothing`, since it is
-the same one; `note` says why there is no branch. On a sheet the conduction delays are left
-out ([`without_delays`](@ref)).
+Follow the static patterns from every Turing onset in `onsets` ([`Onset`](@ref)s in
+parameter `name`) with [`follow_pattern`](@ref). Returns one `(; onset, branch, ends_at,
+note)` for each: a branch that shrinks back to the uniform state ends at another of the
+onsets, `ends_at`, whose own `branch` is then `nothing`, since it is the same one; `note`
+says why there is no branch. On a sheet the conduction delays are left out
+([`without_delays`](@ref)).
 """
 function follow_patterns(
     m::Model, p, name, onsets, range; edges=Float64[], n_harmonics=16, max_steps=400
 )
     lo, hi = minmax(range...)
-    field_dimension(m) == 2 && (p = without_delays(m, p))
-    covered = Dict{Float64,Float64}()               # onset where a branch ended => onset where it started
+    if field_dimension(m) == 2
+        p = without_delays(m, p)
+    end
+    # onset where a branch ended => onset where it started
+    covered = Dict{Float64,Float64}()
     return map(onsets) do o
         haskey(covered, o.param) && return (;
             onset=o,

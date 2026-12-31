@@ -58,7 +58,10 @@ function SheetCharacteristic(u, m::Model, p)
     )
 end
 
-"Rightmost real part of the continuous spectrum, -c/σ: characteristic roots are only defined to its right."
+"""
+Rightmost real part of the continuous spectrum, -c/σ: characteristic roots are only defined
+to its right.
+"""
 function continuum_edge(C::SheetCharacteristic)
     return maximum(
         -C.c[j] / C.σ[j] for
@@ -114,7 +117,9 @@ end
 
 function _newton_root(C::SheetCharacteristic, k, λ; iters=40, tol=1e-11)
     λ, edge = ComplexF64(λ), continuum_edge(C)
-    real(λ) <= edge && (λ = complex(0.95edge, imag(λ)))
+    if real(λ) <= edge
+        λ = complex(0.95edge, imag(λ))
+    end
     for _ in 1:iters
         G, dG = characteristic(C, k, λ)
         F = lu!(G; check=false)
@@ -134,7 +139,10 @@ function _newton_root(C::SheetCharacteristic, k, λ; iters=40, tol=1e-11)
     return nothing
 end
 
-"First guesses of the rightmost roots at `k`: the approximate matrix and the uncoupled local dynamics."
+"""
+First guesses of the rightmost roots at `k`: the approximate matrix and the uncoupled local
+dynamics.
+"""
 function sheet_guesses(
     C::SheetCharacteristic,
     u,
@@ -185,7 +193,10 @@ function sheet_eigen(
     return λs, V
 end
 
-"Dispersion curve on a sheet with conduction delays; each k also starts from the roots of the previous one."
+"""
+Dispersion curve on a sheet with conduction delays; each k also starts from the roots of the
+previous one.
+"""
 function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
     C = SheetCharacteristic(u, m, p)
     settings = DelaySpectrumSettings(; n_nodes=DELAY_SCAN_NODES[], n_polish=4)
@@ -197,7 +208,9 @@ function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
                 λ = sheet_root(C, k, g)
                 isnothing(λ) && continue
                 push!(found, λ)
-                real(λ) > real(best) && (best = λ)
+                if real(λ) > real(best)
+                    best = λ
+                end
             end
             previous = unique(z -> round(z; sigdigits=6), sort(found; by=real, rev=true))[1:min(
                 end, 3

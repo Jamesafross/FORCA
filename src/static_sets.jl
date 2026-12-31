@@ -125,7 +125,8 @@ function check_static(m::Model, p, fs::FieldSettings, sc; state, t_max=10000.0)
         )
     end
     frames = 200
-    spacing = window / frames       # of the kept frames: a whole number of steps of at most 1
+    # of the kept frames: a whole number of steps of at most 1
+    spacing = window / frames
     settings = merge(
         sc, Dict{String,Any}("t_end" => t_end, "save_every" => spacing / ceil(spacing))
     )
@@ -144,7 +145,9 @@ function check_static(m::Model, p, fs::FieldSettings, sc; state, t_max=10000.0)
         )
     end
     outcome, c, change = window_outcome(res, window)
-    outcome in ("error", "unfinished") || agree(2) || (outcome = "unfinished")
+    if !(outcome in ("error", "unfinished") || agree(2))
+        outcome = "unfinished"
+    end
     return StaticCheck(;
         outcome,
         end_state=c.label,
@@ -231,7 +234,9 @@ function find_static_sets(cfg, file)
     Threads.@threads :dynamic for i in todo
         checks[i] = try
             check, res = check_static(m, starts[i].q, fs, sc; state=starts[i].state, t_max)
-            check.outcome == "static" && (runs[i] = res)
+            if check.outcome == "static"
+                runs[i] = res
+            end
             check
         catch err
             StaticCheck(; outcome="error", detail=first(sprint(showerror, err), 120))
@@ -274,7 +279,9 @@ function find_static_sets(cfg, file)
         end
     end
     delete!(groups, "static")
-    isempty(static) || (groups["static"] = sets[static])
+    if !isempty(static)
+        groups["static"] = sets[static]
+    end
     save_regime_sets(file, groups)
 
     println("\n  turing  outcome      k       settled by  end state")

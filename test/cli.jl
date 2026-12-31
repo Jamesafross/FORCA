@@ -258,10 +258,12 @@ end
             )
             res, _ = run_field_simulation(config())
             @test res.model.record == drawn[picture] == drawn[movie] == [:RE, :RI]
-            # a finished run drawn again with another variable: same folder, no new simulation
+            # a finished run drawn again with another variable: same folder, no new
+            # simulation
             run_field_replot(config("simulate_field.show=RI"))
             @test drawn[picture] == drawn[movie] == [:RI]
-            @test_throws ErrorException run_field_replot(config("simulate_field.show=K"))      # not saved
+            # not saved
+            @test_throws ErrorException run_field_replot(config("simulate_field.show=K"))
             # a variable that the model does not record is saved too
             res, _ = run_field_simulation(config("simulate_field.show=[K,RI]"))
             @test drawn[movie] == [:K, :RI] && res.model.record == [:RE, :RI, :K]

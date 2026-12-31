@@ -35,7 +35,8 @@ end
     LinkedParameters(values, line)
 
 Parameter values (a NamedTuple) of which the second one of `line` follows the first:
-[`set_param`](@ref) and BifurcationKit change both together. Otherwise it is used like the NamedTuple.
+[`set_param`](@ref) and BifurcationKit change both together. Otherwise it is used like the
+NamedTuple.
 """
 struct LinkedParameters{T<:NamedTuple}
     values::T
@@ -65,8 +66,8 @@ function Base.merge(p::LinkedParameters, changes::NamedTuple)
 end
 ConstructionBase.setproperties(p::LinkedParameters, changes::NamedTuple) = merge(p, changes)
 
-# The value of the first parameter at the point of the line nearest to (x, y), each parameter
-# measured by how far it moves along the line, and whether (x, y) is on the line
+# The value of the first parameter at the point of the line nearest to (x, y), each
+# parameter measured by how far it moves along the line, and whether (x, y) is on the line
 function _nearest_on_line(l::ParameterLine, (x, y))
     dx, dy = l.to .- l.from
     t = dy == 0 ? (x - l.from[1]) / dx : ((x - l.from[1]) / dx + (y - l.from[2]) / dy) / 2
@@ -81,8 +82,8 @@ _second_text(l::ParameterLine, v) = @sprintf("%s = %.6g", l.names[2], second_val
 """
     continuation_line(cfg)
 
-The [`ParameterLine`](@ref) of `line = [a1, b1, a2, b2]` in `[continuation]`, in the plane of the
-two parameters of `vary = "a,b"`, or `nothing` without `line`.
+The [`ParameterLine`](@ref) of `line = [a1, b1, a2, b2]` in `[continuation]`, in the plane
+of the two parameters of `vary = "a,b"`, or `nothing` without `line`.
 """
 function continuation_line(cfg)
     e = _section(cfg, "continuation")

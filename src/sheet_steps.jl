@@ -16,13 +16,15 @@
 # spiking populations are hard to extrapolate, so there can be twice as many.
 # Conduction delays are linear equations for each Fourier coefficient, driven by
 # ŝ (simulate_sheet.jl). They are solved exactly for the polynomial through the last
-# six values of ŝ, so a fast conduction speed does not force small steps. With `delays = :history` the past of ŝ is
-# stored and summed instead (sheet_history.jl).
+# six values of ŝ, so a fast conduction speed does not force small steps. With `delays =
+# :history` the past of ŝ is stored and summed instead (sheet_history.jl).
 #
 # Models with diffusion are not handled here: they use Tsit5 on the whole sheet.
 
 const POINTS_AT_ONCE = Vec{8,Float64}
-const DRIVE_CAUTION = 3             # factor on the estimated error of the drive: with 3 a run is as accurate as with Tsit5 at the same reltol
+# factor on the estimated error of the drive: with 3 a run is as accurate as with Tsit5 at
+# the same reltol
+const DRIVE_CAUTION = 3
 
 # Tsitouras's 5(4) pair: stage times, weights of the stages, weights of the error
 const RK_C = (0.0, 0.161, 0.327, 0.9, 0.9800255409045097, 1.0, 1.0)
@@ -89,7 +91,8 @@ struct PointBuffers{V}
     v::PointList{V}
     du::PointList{V}                  # of all variables at stage 1, then at stage 2, …
     d::PointList{V}
-    drive::PointList{V}               # of all inputs, for each coefficient of the polynomial in time
+    # of all inputs, for each coefficient of the polynomial in time
+    drive::PointList{V}
     ψ::PointList{V}
     s::PointList{V}
 end
@@ -99,8 +102,10 @@ end
 
 # The exact step of one delayed input
 struct DelayStep
-    decay::Array{Float64,3}           # shells × (real, imaginary) × waves: e^μ, μ = -(c/σ) h (1 + aq)
-    push::Array{Float64,5}            # shells × (real, imaginary) × powers of time × stages × waves
+    # shells × (real, imaginary) × waves: e^μ, μ = -(c/σ) h (1 + aq)
+    decay::Array{Float64,3}
+    # shells × (real, imaginary) × powers of time × stages × waves
+    push::Array{Float64,5}
 end
 
 """
@@ -112,8 +117,8 @@ Integrator of a neural field on a sheet, starting from the state `y` at t = 0;
 ([`can_step`](@ref)).
 
 Conduction delays are the waves of `F` (`:waves`), or summed over the stored
-past with the exact kernel (`:history`): a solver for delay equations with adaptive steps, which
-needs more memory. It leaves the delay states in `y` as they are.
+past with the exact kernel (`:history`): a solver for delay equations with adaptive steps,
+which needs more memory. It leaves the delay states in `y` as they are.
 """
 mutable struct SheetStepper{R}
     F::R
@@ -132,10 +137,12 @@ mutable struct SheetStepper{R}
     source_of::Vector{Int}            # inputs with the same source share a column
     shells::Vector{Float64}           # the different values of |k| on the grid,
     shell_of::Vector{Int32}           # and the one of each coefficient
-    polynomials::Vector{Matrix{Float64}}      # of each source in time over the step: coefficients × powers (delays only)
+    # of each source in time over the step: coefficients × powers (delays only)
+    polynomials::Vector{Matrix{Float64}}
     delay_steps::Vector{Union{Nothing,DelayStep}}
     delay_h::Float64                  # the step they are for
-    past::Union{Nothing,PastSources}  # with `delays = :history`, instead of the polynomials and tables
+    # with `delays = :history`, instead of the polynomials and tables
+    past::Union{Nothing,PastSources}
     simd::Bool
     eight_points::Vector{PointBuffers{POINTS_AT_ONCE}}      # of each thread
     one_point::Vector{PointBuffers{Float64}}
@@ -157,7 +164,8 @@ function SheetStepper(F::SheetRHS, y; abstol=1e-8, reltol=1e-6, delays=:waves)
     different = unique(texts)
     source_of = [findfirst(==(s), different) for s in texts]
     delayed = any(inp -> inp.stages > 0, F.inputs)
-    keys = round.(Int, (F.g.k .* (F.g.L / 2π)) .^ 2 .* 2^20)  # equal |k| get equal whole numbers, whatever the last digits
+    # equal |k| get equal whole numbers, whatever the last digits
+    keys = round.(Int, (F.g.k .* (F.g.L / 2π)) .^ 2 .* 2^20)
     whole = delayed ? sort(unique(keys)) : Int[]
     shell_of = delayed ? Int32[searchsortedfirst(whole, q) for q in keys] : Int32[]
     buffer(columns) = zeros(N, columns)
@@ -197,9 +205,9 @@ function SheetStepper(F::SheetRHS, y; abstol=1e-8, reltol=1e-6, delays=:waves)
         S.source_grid[:, source_of[j]] .= view(s, :, j)
     end
     to_fourier!(S.sources[1], S.source_grid, F.g.transforms)
-    delays == :history &&
-        delayed &&
-        (S.past = PastSources(F, S.sources[1], source_of, S.shells, shell_of))
+    if delays == :history && delayed
+        S.past = PastSources(F, S.sources[1], source_of, S.shells, shell_of)
+    end
     for (j, inp) in enumerate(F.inputs)
         ψ̂ = view(S.drive_hat, :, j)
         if inp.stages == 0
@@ -272,9 +280,10 @@ function interpolation_coefficients(times, t, h)
     return C
 end
 
-# What an extrapolation error of 1 at the end of the step does over the step, ∫₀¹ Π(θ - θₘ) dθ / Π(1 - θₘ)
-# (`correction`), and what is left of it if the oldest value is left out once ψ(t + h) is known (`remainder`):
-# the correction makes the drive one order better, and the remainder is the error estimate that goes with it
+# What an extrapolation error of 1 at the end of the step does over the step, ∫₀¹ Π(θ - θₘ)
+# dθ / Π(1 - θₘ) (`correction`), and what is left of it if the oldest value is left out once
+# ψ(t + h) is known (`remainder`): the correction makes the drive one order better, and the
+# remainder is the error estimate that goes with it
 function extrapolation_shares(times, t, h)
     integral(poly) = sum(poly ./ eachindex(poly))
     times_factor(poly, θ) = [0.0; poly] .- θ .* [poly; 0.0]
@@ -295,7 +304,8 @@ end
     return v
 end
 
-# One Tsit5 step of the points x, x+1, … (as many as V holds) with the extrapolated drive; returns the squared error
+# One Tsit5 step of the points x, x+1, … (as many as V holds) with the extrapolated drive;
+# returns the squared error
 @inline function _advance_points!(
     S, b::PointBuffers{V}, rhs!::R, source!::Q, p, h, C, x, ::Val{n}, ::Val{ni}
 ) where {V,R,Q,n,ni}
@@ -318,7 +328,9 @@ end
             for i in 1:n
                 v = zero(V)
                 Base.Cartesian.@nexprs 6 r -> (
-                    r < stage && (v = muladd(RK_A[stage][r], b.du[(r - 1) * n + i], v))
+                    if r < stage
+                        v = muladd(RK_A[stage][r], b.du[(r - 1) * n + i], v)
+                    end
                 )
                 b.v[i] = muladd(h, v, b.u[i])
             end
@@ -357,7 +369,8 @@ end
     end
 end
 
-# Corrects the new state for the drive that was extrapolated; returns the squared error that is left
+# Corrects the new state for the drive that was extrapolated; returns the squared error that
+# is left
 @inline function _correct_points!(
     S, b::PointBuffers{V}, rhs!::R, p, weights, C, x, ::Val{n}, ::Val{ni}
 ) where {V,R,n,ni}
@@ -391,7 +404,8 @@ end
     return sum(squares)
 end
 
-# `one_block(buffers, x)` for all points, 8 at a time if possible; returns the sum of what it returns
+# `one_block(buffers, x)` for all points, 8 at a time if possible; returns the sum of what
+# it returns
 function _over_points(one_block::B, S) where {B}
     N = S.F.g.N
     totals = zeros(Threads.nthreads())
@@ -440,7 +454,8 @@ function exponential_moments!(φ, μ)
     return φ
 end
 
-# The step h of dz₁ = r(ŝ - (1 + aq) z₁), dz₂ = r(z₁ - (1 + aq) z₂), … for ŝ = θᵖ, for every |k| and wave
+# The step h of dz₁ = r(ŝ - (1 + aq) z₁), dz₂ = r(z₁ - (1 + aq) z₂), … for ŝ = θᵖ, for every
+# |k| and wave
 function DelayStep(inp::InputOnSheet, scale, shells, h)
     nd, stages, P, n = length(inp.waves), inp.stages, DRIVE_HISTORY, length(shells)
     D = DelayStep(zeros(n, 2, nd), zeros(n, 2, P, stages, nd))
@@ -465,12 +480,13 @@ function DelayStep(inp::InputOnSheet, scale, shells, h)
     return D
 end
 
-# Moves the states of a delayed input on and adds up ψ̂. `polynomial`: coefficients × powers. The coefficients are taken
-# 512 at a time, wave after wave, and 8 at once.
+# Moves the states of a delayed input on and adds up ψ̂. `polynomial`: coefficients ×
+# powers. The coefficients are taken 512 at a time, wave after wave, and 8 at once.
 function _advance_delays!(
     ψ̂, y_new, y, polynomial, inp::InputOnSheet, D::DelayStep, shell_of, h, N
 )
-    decay, push = vec(D.decay), vec(D.push)                  # SIMD reads scattered entries of a plain list only
+    # SIMD reads scattered entries of a plain list only
+    decay, push = vec(D.decay), vec(D.push)
     in_blocks(N, 512) do points, _
         fill!(view(ψ̂, points), 0.0)
         whole = first(points) + length(points) ÷ 8 * 8 - 1
@@ -553,7 +569,8 @@ function _fill_polynomials!(poly, values, C, c, N)
             @simd for i in points
                 poly[i, q] = 0.0
             end
-            q <= size(C, 1) || continue                      # the first steps have fewer values to go through
+            # the first steps have fewer values to go through
+            q <= size(C, 1) || continue
             for m in axes(C, 2)
                 v, w = values[m], C[q, m]
                 @simd for i in points
@@ -651,8 +668,12 @@ Integrate to the time `t`. Returns `false` if the solution blows up.
 function step_to!(S::SheetStepper, t)
     while t - S.t > 1e-12 * max(1.0, abs(t))
         left = t - S.t
-        h = left / ceil(left / S.h - 1e-6)                   # a whole number of equal steps is left
-        isapprox(h, S.h; rtol=1e-9) && (h = S.h)           # exactly the same step, so that the delay tables still hold
+        # a whole number of equal steps is left
+        h = left / ceil(left / S.h - 1e-6)
+        # exactly the same step, so that the delay tables still hold
+        if isapprox(h, S.h; rtol=1e-9)
+            h = S.h
+        end
         err = _try_step!(S, h)
         order = min(length(S.times), DRIVE_HISTORY) + 1
         factor = isfinite(err) ? clamp(0.9 * max(err, 1e-10)^(-1 / order), 0.2, 2.0) : 0.2
@@ -677,7 +698,8 @@ function step_to!(S::SheetStepper, t)
         S.drive_new = oldest
         pushfirst!(S.sources, S.source_new)
         S.source_new = oldest_source
-        # the same step again unless a clearly larger one is possible: a new size costs new delay tables
+        # the same step again unless a clearly larger one is possible: a new size costs new
+        # delay tables
         S.h = factor > 1.25 || factor < 1 ? factor * h : h
     end
     return true

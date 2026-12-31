@@ -99,7 +99,10 @@ end
 
 _lims(v) = isnothing(v) ? nothing : (Float64(v[1]), Float64(v[2]))
 
-"Build [`DiagramSettings`](@ref) from the `[diagram]` section (and default 2-parameter limits from `[continuation]`)."
+"""
+Build [`DiagramSettings`](@ref) from the `[diagram]` section (and default 2-parameter limits
+from `[continuation]`).
+"""
 function diagram_settings(cfg)
     d = _section(cfg, "diagram")
     c = _section(cfg, "continuation")
@@ -198,7 +201,9 @@ function diagram_data(dir, s::DiagramSettings)
                 _column(op, "$(y)_max"),
                 _column(op, "$(y)_min"),
             )
-                t == "fold" && (t = "fold_po")
+                if t == "fold"
+                    t = "fold_po"
+                end
                 push!(
                     points,
                     (

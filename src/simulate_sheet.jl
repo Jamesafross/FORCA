@@ -26,9 +26,9 @@ Fourier coefficient `i` (x index runs fastest).
 
     SheetGrid((Lx, Ly), (nx, ny))
 
-A periodic rectangle, for [`sheet_rhs`](@ref) and [`SheetStepper`](@ref) in scripts, for example with more
-points across stripes than along them. `L`, `n` and `axis` are then those of the x side;
-`forca sim` uses squares only.
+A periodic rectangle, for [`sheet_rhs`](@ref) and [`SheetStepper`](@ref) in scripts, for
+example with more points across stripes than along them. `L`, `n` and `axis` are then those
+of the x side; `forca sim` uses squares only.
 """
 struct SheetGrid
     L::Float64
@@ -59,7 +59,8 @@ struct InputOnSheet
     rate::Float64                     # c/σ
     q::Vector{Float64}                # σ|k| of each coefficient
     waves::Vector{ComplexF64}         # exponent a of each wave (kernel_waves)
-    weights::Matrix{ComplexF64}       # stage × wave: ψ̂ is the real part of the weighted sum, times
+    # stage × wave: ψ̂ is the real part of the weighted sum, times
+    weights::Matrix{ComplexF64}
     exact::Vector{Float64}            # this factor for each coefficient (static_correction)
     offset::Int                       # where its states start
 end
@@ -93,8 +94,9 @@ end
     sheet_rhs(m, p, g::SheetGrid; directions = 0, edges = nothing)
 
 Right-hand side of the field version of model `m` on the sheet `g`, with
-`directions` plane waves per delayed kernel (0: the four fitted waves of [`sheet_transfer`](@ref)), damped in the strips of
-`edges` ([`AbsorbingEdges`](@ref)) if given.
+`directions` plane waves per delayed kernel (0: the four fitted waves of
+[`sheet_transfer`](@ref)), damped in the strips of `edges` ([`AbsorbingEdges`](@ref)) if
+given.
 """
 function sheet_rhs(m::Model, p, g::SheetGrid; directions=0, edges=nothing)
     has_delays(m) && error(
@@ -305,7 +307,9 @@ function add_field_mode!(y, F::SheetRHS, v, j, a)
     for r in (n + 1):length(v)          # delay states: coefficients that are constant in y
         base = (r - 1) * g.N
         y[base + cc] += a * real(v[r])
-        sc == 0 || (y[base + sc] -= a * imag(v[r]))
+        if sc != 0
+            y[base + sc] -= a * imag(v[r])
+        end
     end
     return y
 end
@@ -322,7 +326,9 @@ function choose_sheet(u, m::Model, p, fs::FieldSettings, sc)
     nw, L = Float64(get(sc, "n_wavelengths", 6)), Float64(get(sc, "domain_length", 0.0))
     growth = real.(dispersion(u, m, p, fs))
     kc = ktarget isa Number ? Float64(ktarget) : fs.ks[argmax(growth)]
-    L > 0 || (L = kc > 0 ? nw * 2π / kc : nw * 2π * maximum(_scales(m, p)))
+    if !(L > 0)
+        L = kc > 0 ? nw * 2π / kc : nw * 2π * maximum(_scales(m, p))
+    end
     n = nx isa Number ? Int(nx) : automatic_sheet_points(fs, growth, kc, L)
     jmax = n ÷ 2 - 1
     j = clamp(round(Int, kc * L / 2π), 0, jmax)
@@ -338,10 +344,10 @@ end
 """
     choose_directions(u, m, p, ks; tol = 0.01, tol_other = 0.05, candidates = (0, 6, 8, 12, 16, 24))
 
-The fitted waves (0) or, if they are not good enough, the fewest plane-wave directions for which the simulated growth rates agree with
-the exact dispersion relation at the wavenumbers `ks`. Differences are
-relative to the largest growth rate: at most `tol` at the fastest mode, and
-at most `tol_other` wherever else either of the two is growing. Returns
+The fitted waves (0) or, if they are not good enough, the fewest plane-wave directions for
+which the simulated growth rates agree with the exact dispersion relation at the wavenumbers
+`ks`. Differences are relative to the largest growth rate: at most `tol` at the fastest
+mode, and at most `tol_other` wherever else either of the two is growing. Returns
 `(directions, largest difference)`.
 """
 function choose_directions(
@@ -367,10 +373,10 @@ end
     SheetRun
 
 A finished simulation of a neural field on a sheet. `sol.t` and `sol.u` are
-the saved frames (first the start, then the end of the run): each frame is an `N` × (record variables) Float32 matrix. `trace` holds `t`, the
-spatial `mean`, `low` and `high` of the first record variable and `mode`, the
-size of the target wavenumber, for the whole run. The remaining fields are
-those of a run on the ring ([`simulate_field`](@ref)).
+the saved frames (first the start, then the end of the run): each frame is an `N` × (record
+variables) Float32 matrix. `trace` holds `t`, the spatial `mean`, `low` and `high` of the
+first record variable and `mode`, the size of the target wavenumber, for the whole run. The
+remaining fields are those of a run on the ring ([`simulate_field`](@ref)).
 """
 struct SheetRun{S,T,R}
     model::Model
@@ -386,7 +392,9 @@ struct SheetRun{S,T,R}
     F::R
 end
 
-"Position of `variable` (default: the first) among the saved record variables of a sheet run."
+"""
+Position of `variable` (default: the first) among the saved record variables of a sheet run.
+"""
 function record_slot(res::SheetRun, variable=nothing)
     isnothing(variable) && return 1
     i = findfirst(==(Symbol(variable)), res.model.record)
@@ -406,10 +414,13 @@ Simulate the neural field on a periodic square. Called by
 [`simulate_field`](@ref) when `field.dimension = 2`, with the same settings;
 the default perturbation is `"random"` noise, because `"eigenvector"` and
 `"cos"` give stripes that stay exactly uniform along y. Extra settings:
-`directions` (default `"auto"`, [`choose_directions`](@ref)), `reltol`, and `delays`: `"history"` sums the conduction delays over the stored past and `"waves"` is faster ([`SheetStepper`](@ref)); `"auto"` is `"history"` unless `directions` is a number, the start is an eigenvector or the model has diffusion.
-With `boundary = "absorbing"` activity leaves at the edges ([`absorbing_edges`](@ref)).
-Frames are kept from `save_from` on; by default the last $SHEET_FRAMES, or
-the last `t_plot` time units if that is longer. Returns a [`SheetRun`](@ref).
+`directions` (default `"auto"`, [`choose_directions`](@ref)), `reltol`, and `delays`:
+`"history"` sums the conduction delays over the stored past and `"waves"` is faster
+([`SheetStepper`](@ref)); `"auto"` is `"history"` unless `directions` is a number, the start
+is an eigenvector or the model has diffusion. With `boundary = "absorbing"` activity leaves
+at the edges ([`absorbing_edges`](@ref)). Frames are kept from `save_from` on; by default
+the last $SHEET_FRAMES, or the last `t_plot` time units if that is longer. Returns a
+[`SheetRun`](@ref).
 
 `monitor = (; every, frames, stop)` watches the run instead: only `frames`
 evenly spaced frames of the last `every` time units are kept, and
@@ -436,7 +447,8 @@ function simulate_sheet(
     method in ("auto", "waves", "history") || error(
         "simulate_field.delays must be \"auto\", \"waves\" or \"history\", got \"$method\"",
     )
-    # a start along an eigenvector sets the waves too, and a monitored run belongs to a search through many sets
+    # a start along an eigenvector sets the waves too, and a monitored run belongs to a
+    # search through many sets
     method == "auto" && (
         method =
             if d isa Number ||
@@ -464,7 +476,8 @@ function simulate_sheet(
             "simulate_field.delays = \"history\" does not work with diffusion; use \"waves\"",
         )
     edges = absorbing_edges(u, m, p, sc, L, side; dims=2)
-    G = SheetGrid(enlarged(edges, L, side)...; fields=max(1, length(m.inputs)))     # the grid that is simulated
+    # the grid that is simulated
+    G = SheetGrid(enlarged(edges, L, side)...; fields=max(1, length(m.inputs)))
     F = sheet_rhs(m, p, G; directions=Int(d), edges)
     λ, v = leading_mode(field_matrix(u, m, p, k; directions=F.directions); normalize=1:n)
     kind, a, seed = perturb_settings(sc; default="random")
@@ -584,9 +597,10 @@ function simulate_sheet(
         )
         (t == 0 || t >= t_from - 1e-9) && step % frame_steps == 0 || return nothing
         # drop frames older than the window, but keep the start
-        !isnothing(monitor) &&
-            length(times) > monitor.frames + 1 &&
-            (deleteat!(times, 2); deleteat!(frames, 2))
+        if !isnothing(monitor) && length(times) > monitor.frames + 1
+            deleteat!(times, 2)
+            deleteat!(frames, 2)
+        end
         push!(times, t)
         return push!(frames, reduce(hcat, [saved_values(y, r) for r in m.record]))
     end
@@ -700,7 +714,10 @@ function still_developing(t, sizes, λ)
     return abs(rate) * (t[end] - t[1]) > 0.1 && abs(rate) > 0.25 * real(λ)
 end
 
-"Run length that usually lets a mode with eigenvalue `λ` grow out of small noise and saturate."
+"""
+Run length that usually lets a mode with eigenvalue `λ` grow out of small noise and
+saturate.
+"""
 suggested_t_end(λ) = 15 / real(λ)
 
 """
@@ -711,7 +728,8 @@ phases. A pulse is an upward crossing of the level a quarter of the way from
 the smallest to the largest value; a quiet phase is a wait between pulses
 more than three times the usual (lower quartile) one. Returns
 `(; period, pulses, wait)`, the time from burst to burst, the pulses in each
-and the usual wait between pulses, or `nothing` if fewer than two bursts start inside the series.
+and the usual wait between pulses, or `nothing` if fewer than two bursts start inside the
+series.
 """
 function burst_statistics(t, x)
     low, high = extrema(x)
@@ -858,8 +876,12 @@ function classify_dynamics(res::SheetRun; window=Inf, variable=nothing, tol=1e-4
         moving, rearranging = reshaping && oscillating, reshaping && !oscillating
         moving && (ω = middle(ωs))
     end
-    has_bulk && (ω = oscillation_frequency(t, μ))
-    bursting && (ω = 2π / burst_period)
+    if has_bulk
+        ω = oscillation_frequency(t, μ)
+    end
+    if bursting
+        ω = 2π / burst_period
+    end
     # deviation from the starting state: pattern and mean together
     u0 = isempty(res.u) ? _mean(μ) : res.u[variable_index(res.model, res.model.record[r])]
     developing = !bursting && still_developing(t, [norm(f .- u0) for f in frames], res.λ)
@@ -918,12 +940,15 @@ function classify_dynamics(res::SheetRun; window=Inf, variable=nothing, tol=1e-4
         look *
         (moving && sync > 0.3 ? "; " * in_step(sync) : "")
     end
-    growing && !developing && !bursting && (detail *= "; still growing: raise t_end")
-    drifting && !bursting && (detail *= "; mean still drifting: raise t_end")
-    has_pattern &&
-        0 < k_dom < 1.5 * 2π / g.L &&
-        res.k > 1.5 * 2π / g.L &&
-        (detail *= "; as large as the sheet: raise n_wavelengths to see its own size")
+    if growing && !developing && !bursting
+        detail *= "; still growing: raise t_end"
+    end
+    if drifting && !bursting
+        detail *= "; mean still drifting: raise t_end"
+    end
+    if has_pattern && 0 < k_dom < 1.5 * 2π / g.L && res.k > 1.5 * 2π / g.L
+        detail *= "; as large as the sheet: raise n_wavelengths to see its own size"
+    end
     return (;
         label,
         detail,

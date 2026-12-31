@@ -299,7 +299,10 @@ function main(args; results_root=joinpath(pwd(), "results"))
     end
     cmd = args[1]
     haskey(CLI.REMOVED, cmd) && error("\"$cmd\" is now: $(CLI.REMOVED[cmd])")
-    haskey(COMMANDS, cmd) || (print_usage(); error("Unknown command '$cmd'"))
+    if !haskey(COMMANDS, cmd)
+        print_usage()
+        error("Unknown command '$cmd'")
+    end
     cmd == "models" && return list_models()
     def, modes = COMMANDS[cmd]
     rest = args[2:end]

@@ -203,8 +203,8 @@ end
     space_grid(m, p; points = nothing, boundary = nothing)
 
 The grid of PDE model `m` on the unit domain (the Laplacian is scaled by
-1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points` and `boundary`
-override it (from the `[space]` section of the parameter file).
+1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points`
+and `boundary` override it (from the `[space]` section of the parameter file).
 """
 function space_grid(m::Model, p; points=nothing, boundary=nothing)
     sp = m.space
@@ -325,7 +325,9 @@ function _diffuse!(dU, U, G::GridModel, p)
         iszero(D[i]) && continue
         r = _blk(G, i)
         mul!(view(dU, r), g.lap, view(U, r), D[i], 1.0)
-        G.bvals[i] == 0 || (@views dU[r] .+= (D[i] * G.bvals[i]) .* g.lap_boundary)
+        if G.bvals[i] != 0
+            @views dU[r] .+= (D[i] * G.bvals[i]) .* g.lap_boundary
+        end
     end
     return dU
 end
@@ -518,7 +520,8 @@ function _masked_modes(g::SpaceGrid)
     ks[ks .< 1e-5 * maximum(ks)] .= 0.0
     ks = sort(unique(round.(ks; digits=9)))
     coarse === g && return ks
-    # a wave needs several cells to be right: trust the coarse grid up to a quarter of its shortest one
+    # a wave needs several cells to be right: trust the coarse grid up to a quarter of its
+    # shortest one
     trusted = filter(<=(π * coarse.n_side / 4), ks)
     return vcat(trusted, range(last(trusted), π * g.n_side; length=200)[2:end])
 end

@@ -32,7 +32,8 @@ record: [u, v]
         return p.mu + p.A * real(W(k, -im * Ω, p)), Ω        # r², Ω
     end
     r2, Ω = exact(p)
-    # the wave turns the other way round for u + iv and u - iv; both run to the right for Ω > 0
+    # the wave turns the other way round for u + iv and u - iv; both run to the right for Ω
+    # > 0
     onset = let a = -3.0, b = 0.5
         for _ in 1:80
             x = (a + b) / 2
@@ -59,11 +60,13 @@ record: [u, v]
     for q in br.points[1:5:end]
         r2q, Ωq = exact(merge(p, (mu=q.param,)))
         @test q.speed ≈ Ωq / k rtol = 1e-7
-        @test maximum(abs, q.U[:, 1]) ≈ sqrt(r2q) rtol = 1e-2          # the crest lies between two points
+        # the crest lies between two points
+        @test maximum(abs, q.U[:, 1]) ≈ sqrt(r2q) rtol = 1e-2
         @test sum(abs2, q.U) / size(q.U, 1) ≈ r2q rtol = 1e-7
     end
 
-    # stability: with z = (r + a e^{μt + iqx} + b̄ e^{μ̄t - iqx}) e^{i(kx - Ωt)} the rates solve a 2 × 2 problem
+    # stability: with z = (r + a e^{μt + iqx} + b̄ e^{μ̄t - iqx}) e^{i(kx - Ωt)} the rates
+    # solve a 2 × 2 problem
     i = argmin([abs(q.param - 0.5) for q in br.points])
     q0 = br.points[i]
     p0 = merge(p, (mu=q0.param,))
@@ -82,7 +85,8 @@ record: [u, v]
     end
     for q in (0.0, 0.25k, 0.5k)
         rate = wave_growth(L, lock; q)
-        # the rate found is a zero of the exact determinant for one of the wavenumbers q + nk
+        # the rate found is a zero of the exact determinant for one of the wavenumbers q +
+        # nk
         @test rate.growth < 0 && rate.unstable == 0
         near = minimum(
             abs(det2(complex(rate.growth, sg * rate.ω), q + n * k)) for
@@ -91,7 +95,8 @@ record: [u, v]
         @test near < 1e-4
     end
     @test maximum(ring_growths(m, p, br, q0; n_wavelengths=4)) < 1e-3
-    # just past the onset of a wavenumber that is not the first to grow, the wave is unstable to its neighbours (Eckhaus), and the rate is again exact
+    # just past the onset of a wavenumber that is not the first to grow, the wave is
+    # unstable to its neighbours (Eckhaus), and the rate is again exact
     small = br.points[4]
     ps = merge(p, (mu=small.param,))
     r2, Ω = exact(ps)
@@ -149,7 +154,8 @@ end
     @test occursin("Supercritical", text) &&
         occursin("on a ring of 3 wavelengths: stable", text) &&
         occursin("nearest the set (mu = ", text)
-    # the same wave found by a simulation at the set, and followed both ways to the same branch
+    # the same wave found by a simulation at the set, and followed both ways to the same
+    # branch
     nm, s = only(run("continuation.from=set", "continuation.range=[0.3,0.8]").waves)
     @test nm == "set" &&
         isnan(s.onset) &&

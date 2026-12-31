@@ -1,8 +1,8 @@
 # forca continue pattern | cycle | all (src/branches.jl)
 
 @testset "limit cycles and their multipliers" begin
-    # Hopf normal form with a fifth-order term: r' = r (μ + r² - r⁴), so cycles have r² = (1 ± √(1 + 4μ))/2,
-    # a fold at μ = -1/4, and multiplier exp(2π (2r² - 4r⁴))
+    # Hopf normal form with a fifth-order term: r' = r (μ + r² - r⁴), so cycles have r² = (1
+    # ± √(1 + 4μ))/2, a fold at μ = -1/4, and multiplier exp(2π (2r² - 4r⁴))
     dir = mktempdir()
     write(
         joinpath(dir, "m.yaml"),
@@ -53,7 +53,8 @@ record: [x]
 end
 
 @testset "limit cycles that end with an infinite period" begin
-    # Morris–Lecar, class I: the cycles end on the fold of the steady states at I = 39.96 when potassium is slow, on a saddle when it is fast
+    # Morris–Lecar, class I: the cycles end on the fold of the steady states at I = 39.96
+    # when potassium is slow, on a saddle when it is fast
     file = joinpath(ROOT, "examples", "params", "morris-lecar.toml")
     function last_event(phi)
         change = ["gCa=4.0", "V3=12.0", "V4=17.4", "phi=$phi"]
@@ -87,7 +88,8 @@ end
 end
 
 @testset "bifurcations of limit cycles in continue steady-state" begin
-    # Rössler: the period doubling at a = 0.10964 (BifurcationKit's own detection by bisection gives the same)
+    # Rössler: the period doubling at a = 0.10964 (BifurcationKit's own detection by
+    # bisection gives the same)
     m = load_model(tmp_model("""
     name: roessler
     parameters: {a: 0.05, b: 0.2, c: 5.7}
@@ -117,7 +119,8 @@ end
 end
 
 @testset "bulk states with conduction delays" begin
-    # the Hopf of the field at k = 0 and the one of the ordinary model with extra delay variables are the same
+    # the Hopf of the field at k = 0 and the one of the ordinary model with extra delay
+    # variables are the same
     cfg = load_config(
         joinpath(NF, "params", "neural-field-turing.toml");
         overrides=["continuation.set=bank:stripes"],
@@ -144,7 +147,8 @@ end
 end
 
 @testset "onsets where the steady state changes fast" begin
-    # near etaE = -2 the uniform state climbs steeply, and the branch takes steps that Newton cannot follow at once
+    # near etaE = -2 the uniform state climbs steeply, and the branch takes steps that
+    # Newton cannot follow at once
     cfg = load_config(
         joinpath(NF, "params", "neural-field-sweep.toml");
         overrides=["continuation.set=bank:hysteresis", "field.n_k=60"],
@@ -154,13 +158,15 @@ end
     found = sort([(o.param, o.type) for o in br.onsets])
     @test last.(found) == [:turing, :hopf, :hopf, :turing]
     @test first.(found) ≈ [-2.2024783, -2.0175133, 0.5765344, 3.4078186] atol = 1e-5
-    # the cycles between the two Hopf points end where they meet the second one, not in a false bifurcation of the steady state
+    # the cycles between the two Hopf points end where they meet the second one, not in a
+    # false bifurcation of the steady state
     H2 = only(q for q in Forca.named_points([br]) if q.name == "H2")
     c = Forca.follow_cycle(L, p, "etaE", (-10.0, 15.0), H2, br)
     @test all(c.high .> c.low) && minimum(c.values) > -2.0176
     @test [e.type for e in c.events] == [:fold] && isapprox(c.events[1].value, 0.68; atol=2e-3)
     @test c.shrank && isempty(Forca._cycle_warning(c, "etaE", (-10.0, 15.0)))
-    # the same in two parameters: every curve reaches the edge of the box, and the regions beside the steep part have names
+    # the same in two parameters: every curve reaches the edge of the box, and the regions
+    # beside the steep part have names
     map = two_parameter_curves(
         L, p, u, ("etaE", "sigmaIE"), (-10.0, 15.0), (1.5, 8.0); patterns=false
     )
@@ -228,7 +234,8 @@ record: [u]
         x in ("summary.txt", "pattern_T1.csv", "profile_T1.csv")
     )
     @test occursin("on a ring of 3 wavelengths", read(joinpath(out, "summary.txt"), String))
-    # a range that ends just before the fold: the branch comes back into it with the same stable patterns
+    # a range that ends just before the fold: the branch comes back into it with the same
+    # stable patterns
     fold = f.pattern.folds[1]
     edge = f.pattern.subcritical ? o.param + 0.9 * (fold - o.param) : NaN
     @test f.pattern.subcritical
@@ -332,7 +339,8 @@ record: [x]
         ),
         :all,
     )
-    found = run_h("continuation.line=[-1.0,0.0,1.0,0.5]")            # b = (a + 1)/4: a + 2b = 0 at a = -1/3
+    # b = (a + 1)/4: a + 2b = 0 at a = -1/3
+    found = run_h("continuation.line=[-1.0,0.0,1.0,0.5]")
     f = only(found.followed)
     @test f.point.name == "H1"
     @test f.point.onset.param ≈ -1 / 3 atol = 1e-7
@@ -356,8 +364,9 @@ record: [x]
         "continuation.line=[-1.0,0.0,1.0,0.5]", "continuation.vary=a"
     )
 
-    # the range of a kernel, conduction delays and all: the onset is where the peak growth is zero at both values,
-    # and a line along one parameter is the same as moving that one alone
+    # the range of a kernel, conduction delays and all: the onset is where the peak growth
+    # is zero at both values, and a line along one parameter is the same as moving that one
+    # alone
     ring(ov...) = load_config(
         joinpath(NF, "params", "neural-field-turing.toml");
         overrides=["continuation.set=bank:stripes", "continuation.from=T1", ov...],
@@ -387,7 +396,8 @@ record: [x]
 end
 
 @testset "limit cycles on the lower side of a Hopf point (Wilson–Cowan)" begin
-    # Small cycles there: started towards the Hopf point the branch fell back onto the steady state
+    # Small cycles there: started towards the Hopf point the branch fell back onto the
+    # steady state
     cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
     e = cfg["continuation"]
     res = explore(
@@ -398,9 +408,12 @@ end
         settings=Forca.continuation_settings(cfg),
     )
     c = only(res.orbits).branch
-    @test maximum(c.values) ≈ 1.8793 atol = 2e-3                        # the trace of the Jacobian is zero there
-    @test c.events[end].type == :homoclinic && 1.0675 < c.events[end].value < 1.069 # by direct integration: rest below, cycles above
+    # the trace of the Jacobian is zero there
+    @test maximum(c.values) ≈ 1.8793 atol = 2e-3
+    # by direct integration: rest below, cycles above
+    @test c.events[end].type == :homoclinic && 1.0675 < c.events[end].value < 1.069
     @test all(Forca.is_stable(c))
     i = argmin(abs.(c.values .- 1.5))
-    @test c.high[i, 1] ≈ 0.2823 atol = 1e-3                             # largest E at P = 1.5, direct integration
+    # largest E at P = 1.5, direct integration
+    @test c.high[i, 1] ≈ 0.2823 atol = 1e-3
 end

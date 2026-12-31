@@ -13,7 +13,10 @@ const PO_LABELS = Dict(
     :homoclinic => "homoclinic orbit",
 )
 
-"A bifurcation on a branch of limit cycles: `type` (a key of `PO_LABELS`), parameter `value`, and the `low` and `high` of every recorded variable there."
+"""
+A bifurcation on a branch of limit cycles: `type` (a key of `PO_LABELS`), parameter `value`,
+and the `low` and `high` of every recorded variable there.
+"""
 struct CycleEvent
     type::Symbol
     value::Float64
@@ -24,10 +27,12 @@ end
 """
     CycleBranch
 
-Limit cycles in order along their branch: parameter `values`, `period`, the lowest and highest value of every recorded variable
-(`low`, `high`: a row for each cycle), the size of the largest Floquet `multiplier` apart from the one that is always 1 (below 1: stable;
-0 for cycles found by simulation), and the `events` where the branch turns round or a multiplier crosses the unit circle ([`CycleEvent`](@ref)),
-the last of them `:snic` or `:homoclinic` if the branch ends there with an infinite period ([`cycle_end`](@ref)).
+Limit cycles in order along their branch: parameter `values`, `period`, the lowest and
+highest value of every recorded variable (`low`, `high`: a row for each cycle), the size of
+the largest Floquet `multiplier` apart from the one that is always 1 (below 1: stable; 0 for
+cycles found by simulation), and the `events` where the branch turns round or a multiplier
+crosses the unit circle ([`CycleEvent`](@ref)), the last of them `:snic` or `:homoclinic` if
+the branch ends there with an infinite period ([`cycle_end`](@ref)).
 """
 struct CycleBranch
     values::Vector{Float64}
@@ -36,18 +41,21 @@ struct CycleBranch
     high::Matrix{Float64}
     multiplier::Vector{Float64}
     events::Vector{CycleEvent}
-    shrank::Bool                # ends where the cycles shrink to nothing, at another Hopf point
+    # ends where the cycles shrink to nothing, at another Hopf point
+    shrank::Bool
 end
 function CycleBranch(values, period, low, high, multiplier, events)
     return CycleBranch(values, period, low, high, multiplier, events, false)
 end
 
-# A multiplier counts as unstable above this: the numerical error of one that is exactly 1 is far smaller
+# A multiplier counts as unstable above this: the numerical error of one that is exactly 1
+# is far smaller
 const MULTIPLIER_LIMIT = 1 + 1e-4
 
 is_stable(c::CycleBranch) = c.multiplier .< MULTIPLIER_LIMIT
 
-# Radau IIA with 3 stages: implicit, so the fast decaying delay variables do not force tiny steps
+# Radau IIA with 3 stages: implicit, so the fast decaying delay variables do not force tiny
+# steps
 const RADAU_C = [(4 - √6) / 10, (4 + √6) / 10, 1.0]
 const RADAU_A = [
     (88 - 7√6) / 360 (296 - 169√6) / 1800 (-2 + 3√6) / 225
@@ -58,9 +66,10 @@ const RADAU_A = [
 """
     floquet_multipliers(m, p, times, states; substeps = 2)
 
-Floquet multipliers of the periodic orbit of `m` that passes through the columns of `states` at `times` (the last is
-the first again), largest first and without the one that belongs to a shift in time. The linearised equations are integrated along the
-orbit (cubic between the given points), with `substeps` Radau steps from each point to the next.
+Floquet multipliers of the periodic orbit of `m` that passes through the columns of `states`
+at `times` (the last is the first again), largest first and without the one that belongs to
+a shift in time. The linearised equations are integrated along the orbit (cubic between the
+given points), with `substeps` Radau steps from each point to the next.
 """
 function floquet_multipliers(m::Model, p, times, states; substeps=2)
     n = n_variables(m)
@@ -97,15 +106,17 @@ end
 """
     cycles_from_hopf(m, p, name, br, i, range; settings, folds = [])
 
-The [`CycleBranch`](@ref) of point model `m` that starts at Hopf point number `i` of the BifurcationKit branch `br`
-of steady states, over `range` of parameter `name`. BifurcationKit follows the cycles by collocation
-(`po_mesh`); their stability is from [`floquet_multipliers`](@ref).
-`folds` are the folds of the steady states, `(value, state)`, where the cycles may end ([`cycle_end`](@ref)).
+The [`CycleBranch`](@ref) of point model `m` that starts at Hopf point number `i` of the
+BifurcationKit branch `br` of steady states, over `range` of parameter `name`.
+BifurcationKit follows the cycles by collocation (`po_mesh`); their stability is from
+[`floquet_multipliers`](@ref). `folds` are the folds of the steady states, `(value, state)`,
+where the cycles may end ([`cycle_end`](@ref)).
 """
 function cycles_from_hopf(
     m::Model, p, name, br, i, range; settings=ContinuationSettings(), folds=[]
 )
-    # COPBLS eliminates each mesh interval first: ten times faster than the default dense solve
+    # COPBLS eliminates each mesh interval first: ten times faster than the default dense
+    # solve
     options = opts_po(range, settings, n_variables(m))
     po = continuation(
         br,
@@ -124,7 +135,8 @@ function cycles_from_hopf(
     good = good[1:_steps_that_count(
         values[good], [orbits[j].t[end] - orbits[j].t[1] for j in good]
     )]
-    # where the cycles shrink to nothing at another Hopf point, the last steps can be the steady state itself: not cycles
+    # where the cycles shrink to nothing at another Hopf point, the last steps can be the
+    # steady state itself: not cycles
     swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
     swings = swing.(states[good])
     last_cycle = something(findlast(>(1e-6 * maximum(swings; init=0.0)), swings), 0)
@@ -145,7 +157,8 @@ function cycles_from_hopf(
         nothing
     end
     if !isnothing(ending)
-        # so close to an infinite period rounding swamps the multipliers, which only go on to 0 or infinity: keep the last good ones
+        # so close to an infinite period rounding swamps the multipliers, which only go on
+        # to 0 or infinity: keep the last good ones
         far = findlast(
             v -> abs(v - values[end]) > 1e-3 * (maximum(values) - minimum(values)), values
         )
@@ -156,20 +169,23 @@ function cycles_from_hopf(
     return CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
 end
 
-# The side of a Hopf point its cycles are on: 1 for larger parameter values, -1 for smaller. The branch has to be started that way:
-# started towards the Hopf point the cycles shrink, and can end up on the steady state.
+# The side of a Hopf point its cycles are on: 1 for larger parameter values, -1 for smaller.
+# The branch has to be started that way: started towards the Hopf point the cycles shrink,
+# and can end up on the steady state.
 function _side_of_cycles(br, i)
     nf = BK.get_normal_form(br, i).nf
     return real(nf.a) * real(nf.b) > 0 ? -1 : 1
 end
 
-# Stop a Newton iteration that runs away, before the equations overflow: the step is then tried again, shorter
+# Stop a Newton iteration that runs away, before the equations overflow: the step is then
+# tried again, shorter
 function _newton_stays_near(s; kwargs...)
     return all(isfinite, s.x) && s.residual <= 100 * max(first(s.residuals), 1.0)
 end
 
-# How many cycles of a branch to keep. Where the period grows without bound the parameter settles: once its steps are below 1e-5 of
-# the branch and it stays there, the rest is the same end again, with multipliers that are ever harder to compute.
+# How many cycles of a branch to keep. Where the period grows without bound the parameter
+# settles: once its steps are below 1e-5 of the branch and it stays there, the rest is the
+# same end again, with multipliers that are ever harder to compute.
 function _steps_that_count(values, period)
     size, shortest = maximum(values) - minimum(values), Inf
     for i in 2:length(values)
@@ -186,13 +202,17 @@ end
 """
     cycle_end(m, p, name, values, period, times, states, folds)
 
-How a branch of limit cycles of `m` ends, if its period grows without bound: `(:snic, value)`, `(:homoclinic, value)`, or `nothing`
-if it does not grow (less than three times the shortest) or fits neither. `values` and `period` are those along the branch, `times` and
-`states` (columns) the last cycle, and `folds` the folds of the steady states, `(value, state)`.
+How a branch of limit cycles of `m` ends, if its period grows without bound: `(:snic,
+value)`, `(:homoclinic, value)`, or `nothing` if it does not grow (less than three times the
+shortest) or fits neither. `values` and `period` are those along the branch, `times` and
+`states` (columns) the last cycle, and `folds` the folds of the steady states, `(value,
+state)`.
 
-- SNIC: where the last cycle is slowest it passes a fold of the steady states, and the period grows like
+- SNIC: where the last cycle is slowest it passes a fold of the steady states, and the
+  period grows like
   1/√distance to the fold.
-- Homoclinic: where it is slowest it passes a saddle, and the period grows like −log(distance)/λ, with λ the rate of the saddle that
+- Homoclinic: where it is slowest it passes a saddle, and the period grows like
+  −log(distance)/λ, with λ the rate of the saddle that
   sets it (the slower of leaving and coming back).
 """
 function cycle_end(m::Model, p, name, values, period, times, states, folds)
@@ -224,7 +244,8 @@ function cycle_end(m::Model, p, name, values, period, times, states, folds)
     λ = real.(eigvals(jacobian(u, m, q)))
     any(>(0), λ) && any(<(0), λ) || return nothing
     rate = min(minimum(filter(>(0), λ)), -maximum(filter(<(0), λ)))
-    j = i[2:end]          # value = end + C exp(-rate * period), so its slope falls off at the same rate
+    # value = end + C exp(-rate * period), so its slope falls off at the same rate
+    j = i[2:end]
     slope, wrong = _straight(
         (period[j] .+ period[j .- 1]) ./ 2,
         log.(abs.((values[j] .- values[j .- 1]) ./ (period[j] .- period[j .- 1]))),
@@ -232,7 +253,8 @@ function cycle_end(m::Model, p, name, values, period, times, states, folds)
     return wrong < 0.1 && 0.7 < -slope / rate < 1.4 ? (:homoclinic, Float64(at)) : nothing
 end
 
-# The slope of the straight line through (x, y), and its largest error as a fraction of the spread of y
+# The slope of the straight line through (x, y), and its largest error as a fraction of the
+# spread of y
 function _straight(x, y)
     A = [x ones(length(x))]
     c = A \ y
@@ -257,8 +279,8 @@ _crossing_type(z) =
         :bp
     end
 
-# Where the branch turns round, as indices. Two turns closer together in the parameter than 1/1000 of what
-# the branch spans are noise of the mesh (it is adapted from step to step).
+# Where the branch turns round, as indices. Two turns closer together in the parameter than
+# 1/1000 of what the branch spans are noise of the mesh (it is adapted from step to step).
 function _turns(values, skip)
     turns = [
         i for i in 2:(length(values) - 1) if
@@ -280,9 +302,11 @@ function _cycle_events(values, period, low, high, μ)
     n = length(values)
     n < 2 && return CycleEvent[]
     swing = vec(maximum(high .- low; dims=2))
-    tiny = swing .< 0.02 * maximum(swing)      # next to the Hopf point the parameter wobbles and a multiplier is close to 1
-    # distance along the branch, by numbers that hardly depend on the mesh. The size of the cycle is one of them: with a constant
-    # period the parameter alone turns back on itself at a fold. A number that only changes by rounding does not count.
+    # next to the Hopf point the parameter wobbles and a multiplier is close to 1
+    tiny = swing .< 0.02 * maximum(swing)
+    # distance along the branch, by numbers that hardly depend on the mesh. The size of the
+    # cycle is one of them: with a constant period the parameter alone turns back on itself
+    # at a fold. A number that only changes by rounding does not count.
     relative(x) = x ./ max(maximum(x) - minimum(x), 1e-6 * maximum(abs, x), eps())
     s = [
         0.0;
@@ -307,18 +331,21 @@ function _cycle_events(values, period, low, high, μ)
         tiny[i - 1] && continue
         n1, n2 = (count(>(MULTIPLIER_LIMIT) ∘ abs, μ[j]) for j in (i - 1, i))
         n1 == n2 && continue
-        k = max(n1, n2)                         # the multiplier that crosses, sorted by size
+        # the multiplier that crosses, sorted by size
+        k = max(n1, n2)
         size(j) = log(abs(μ[j][k]))
         a, b = size(i - 1), size(i)
         type = _crossing_type(abs(a) < abs(b) ? μ[i - 1][k] : μ[i][k])
-        type == :bp && any(j -> i - 2 <= j <= i + 1, turns) && continue       # the fold itself
+        # the fold itself
+        type == :bp && any(j -> i - 2 <= j <= i + 1, turns) && continue
         t = clamp(-a / (b - a), 0, 1)
         v = values[i - 1] + t * (values[i] - values[i - 1])
         four = (i - 2):(i + 1)
         if first(four) >= 1 &&
             last(four) <= n &&
             all(j -> _crossing_type(μ[j][k]) == type && isfinite(size(j)), four)
-            left, right = s[i - 1], s[i]          # the cubic through four points, by bisection between the middle two
+            # the cubic through four points, by bisection between the middle two
+            left, right = s[i - 1], s[i]
             for _ in 1:50
                 x = (left + right) / 2
                 if (_lagrange(s[four], size.(four), x) > 0) == (a > 0)

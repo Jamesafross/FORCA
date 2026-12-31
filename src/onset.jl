@@ -44,7 +44,8 @@ function _leading(L::Level, u, p, k)
     end
 end
 
-# Wavenumbers for a level that finds the peaks of the growth rate between them: closest where k is small
+# Wavenumbers for a level that finds the peaks of the growth rate between them: closest
+# where k is small
 function _few_wavenumbers(L::Level, n)
     (isnothing(L.field) || length(L.field.ks) <= n) && return L
     top = L.field.ks[end]
@@ -81,7 +82,8 @@ The peak growth of each kind of mode at the steady state `u`, positive or
 negative: a Dict from mode type (see [`Probe`](@ref)) to the `Probe` of the
 highest local maximum of Re λ(k) of that type. With `continuous_k` a
 maximum inside the k range is refined between grid points: `only` those of one mode type
-if given, and with `sign_only` just those that could turn out positive while negative on the grid.
+if given, and with `sign_only` just those that could turn out positive while negative on the
+grid.
 """
 function mode_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=false)
     ks = _level_ks(L)
@@ -92,7 +94,8 @@ function mode_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=f
     for i in 1:n
         (i == 1 || g[i] >= g[i - 1]) && (i == n || g[i] >= g[i + 1]) || continue
         k, λ = ks[i], λs[i]
-        # a smooth peak rises above its highest grid point by less than the drops to the two next to it
+        # a smooth peak rises above its highest grid point by less than the drops to the two
+        # next to it
         clear =
             sign_only &&
             (g[i] > 0 || g[i] + 2max(g[i] - g[i - (i > 1)], g[i] - g[i + (i < n)]) < 0)
@@ -105,10 +108,12 @@ function mode_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=f
             real(λr) > real(λ) && ((k, λ) = (kr, λr))
         end
         t = _mode_type(ks, i, λ)
-        (!haskey(peaks, t) || peaks[t].growth < real(λ)) &&
-            (peaks[t] = Probe(real(λ), t, abs(imag(λ)), k))
+        if (!haskey(peaks, t) || peaks[t].growth < real(λ))
+            peaks[t] = Probe(real(λ), t, abs(imag(λ)), k)
+        end
     end
-    # a bulk oscillation from which Re λ rises to a static peak is another branch than that peak (see unstable_modes)
+    # a bulk oscillation from which Re λ rises to a static peak is another branch than that
+    # peak (see unstable_modes)
     if n > 1 && g[2] > g[1] && ks[1] == 0 && _is_complex(λs[1])
         i = findfirst(i -> i == n || g[i] >= g[i + 1], 2:n) + 1
         _mode_type(ks, i, λs[i]) == :turing &&
@@ -165,11 +170,15 @@ function _solve_onset(L::Level, p, name, type, a, b, ua; continuous_k)
         abs(g) <= 1e-14 && break
         if (g > 0) == up
             a, ga, u = x, g, w
-            moved == 1 && (gb /= 2)
+            if moved == 1
+                gb /= 2
+            end
             moved = 1
         else
             b, gb = x, g
-            moved == -1 && (ga /= 2)
+            if moved == -1
+                ga /= 2
+            end
             moved = -1
         end
         abs(b - a) <= 1e-13 * (1 + abs(a)) && break
@@ -223,8 +232,9 @@ function _type_change(L::Level, p, name, type, a, b, u; continuous_k)
     return (a + b) / 2
 end
 
-# Every mode type that starts or stops growing between two neighbouring points (value, state, peaks) of a branch:
-# its exact onset goes to `out`, and all changes to `changes` (see OnsetWalk) unless that is nothing
+# Every mode type that starts or stops growing between two neighbouring points (value,
+# state, peaks) of a branch: its exact onset goes to `out`, and all changes to `changes`
+# (see OnsetWalk) unless that is nothing
 function _crossings!(
     out, changes, L::Level, p, name, v0, (v, w, peaks), (vn, wn, pn); continuous_k
 )
@@ -291,7 +301,8 @@ function find_onsets(
             if isnothing(wn)
                 h /= 2
                 h > 1e-13 * (1 + abs(v)) && continue
-                # no neighbouring state however small the step: a fold if an eigenvalue vanishes
+                # no neighbouring state however small the step: a fold if an eigenvalue
+                # vanishes
                 pv = set_param(p, name, v)
                 if minimum(abs, eigvals(jacobian(w, L.model, pv))) < 1e-3
                     filter!(
@@ -394,12 +405,13 @@ function _onset_range(cfg, name, v0; section="onset")
         isnothing(r) && haskey(sec, name) && (r = sec[name])
     end
     for i in 1:2
-        isnothing(r) &&
-            get(cont, "param$i", "") == name &&
-            haskey(cont, "range$i") &&
-            (r = cont["range$i"])
+        if isnothing(r) && get(cont, "param$i", "") == name && haskey(cont, "range$i")
+            r = cont["range$i"]
+        end
     end
-    isnothing(r) && (r = v0 == 0 ? (-1.0, 1.0) : minmax(0.5v0, 1.5v0))
+    if isnothing(r)
+        r = v0 == 0 ? (-1.0, 1.0) : minmax(0.5v0, 1.5v0)
+    end
     return (min(Float64(r[1]), v0), max(Float64(r[2]), v0))
 end
 
@@ -446,10 +458,10 @@ set` is "label:number" of sets_by_regime.toml or "bank:name" (default: the
 file's own `[parameters]`), and `vary` the parameter to move, a list, or
 "all" (every parameter in `[onset.ranges]` or `[sample.ranges]`; the
 default). Each is moved alone over its range (`range = [lo, hi]`, else `[onset.ranges]`,
-`[sample.ranges]`, the continuation range, or ±50 % of its value) with [`find_onsets`](@ref);
-the results are listed by how small a change reaches them, as a share of
-the range. Of several steady states the least unstable one is followed (the
-one that gives the set its label) unless `which_state` gives its number.
+`[sample.ranges]`, the continuation range, or ±50 % of its value) with
+[`find_onsets`](@ref); the results are listed by how small a change reaches them, as a share
+of the range. Of several steady states the least unstable one is followed (the one that
+gives the set its label) unless `which_state` gives its number.
 
 Saves onsets.csv and, for the nearest bifurcation of each parameter,
 onset_<parameter>.toml: a complete parameter file sitting at the bifurcation.

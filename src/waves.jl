@@ -21,7 +21,8 @@
 """
     WaveGrid(k, H)
 
-One wavelength of a wave of wavenumber `k`, resolved with harmonics up to `H`: 2H + 1 points `ξ`.
+One wavelength of a wave of wavenumber `k`, resolved with harmonics up to `H`: 2H + 1 points
+`ξ`.
 """
 struct WaveGrid
     k::Float64
@@ -39,8 +40,8 @@ end
 """
     WaveSplit(m, p)
 
-Which variables of `m` have linear equations with constant coefficients and are no source of a field input
-(`linear`), and which have not (`core`).
+Which variables of `m` have linear equations with constant coefficients and are no source of
+a field input (`linear`), and which have not (`core`).
 """
 struct WaveSplit
     core::Vector{Int}
@@ -62,7 +63,9 @@ function WaveSplit(m::Model, p)
     linear = [i for i in 1:n if same(i) && !source(i)]
     A = Matrix{Float64}(looks[1][1][linear, linear])
     # they must have one steady state of their own
-    isempty(linear) || cond(A) < 1e10 || (linear = Int[])
+    if !(isempty(linear) || cond(A) < 1e10)
+        linear = Int[]
+    end
     return WaveSplit(setdiff(1:n, linear), linear)
 end
 
@@ -73,8 +76,9 @@ function _wave_transfer(inp::FieldInput, p, k, λ)
     )
 end
 
-# For each harmonic h of `hs`, the matrix from [core variables; sources] to [linear variables; inputs] in the frame of a wave of
-# speed s, for something that grows like e^{μt + iqξ} there (the wave itself: μ = q = 0). `coupled = false` leaves the inputs out.
+# For each harmonic h of `hs`, the matrix from [core variables; sources] to [linear
+# variables; inputs] in the frame of a wave of speed s, for something that grows like e^{μt
+# + iqξ} there (the wave itself: μ = q = 0). `coupled = false` leaves the inputs out.
 function _wave_response(
     m::Model, p, g::WaveGrid, sp::WaveSplit, s, hs; μ=0.0, q=0.0, coupled=true
 )
@@ -138,7 +142,8 @@ end
 """
     wave_residual(m, p, g::WaveGrid, U, s)
 
-How far `U` (point × variable) moving at speed `s` is from a wave of model `m`: s U' + f(U, ψ), the same shape as `U`.
+How far `U` (point × variable) moving at speed `s` is from a wave of model `m`: s U' + f(U,
+ψ), the same shape as `U`.
 """
 function wave_residual(m::Model, p, g::WaveGrid, U, s)
     Ŝ = FFTW.rfft(_wave_sources(m, p, U), 1)
@@ -155,7 +160,9 @@ function _wave_local(m::Model, p, g::WaveGrid, U, P, s)
         F[x, :] .+= du
     end
     for (i, D) in enumerate(diffusion_coefficients(m, p))
-        iszero(D) || (F[:, i] .+= D .* _wave_slope(g, _wave_slope(g, U[:, i:i]))[:, 1])
+        if !iszero(D)
+            F[:, i] .+= D .* _wave_slope(g, _wave_slope(g, U[:, i:i]))[:, 1]
+        end
     end
     return F
 end
@@ -166,7 +173,8 @@ function _core_residual(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
     return _wave_local(m, p, g, U, P, s)[:, sp.core]
 end
 
-# Matrix of a convolution on the grid, from its coefficients at the harmonics 0…H, -H…-1 (their order in an FFT)
+# Matrix of a convolution on the grid, from its coefficients at the harmonics 0…H, -H…-1
+# (their order in an FFT)
 function _circulant!(K::Matrix{T}, c) where {T}
     N = length(c)
     w = FFTW.ifft(c)
@@ -180,7 +188,8 @@ _wave_harmonics(g::WaveGrid) = [0:g.H; (-g.H):-1]
 """
     WaveLinear(m, p, g, sp, Uc, s)
 
-The wave with core variables `Uc` and speed `s`, and the matrices of the model's functions at each of its points.
+The wave with core variables `Uc` and speed `s`, and the matrices of the model's functions
+at each of its points.
 """
 struct WaveLinear{P}
     m::Model
@@ -207,8 +216,9 @@ function WaveLinear(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
     )
 end
 
-# The linearised equations of the core variables for perturbations e^{μt + iqξ} w(ξ), w of the wave's period, written into J: a matrix
-# M(μ, q) with M w = 0 for an eigenvalue μ. With μ = q = 0 it is the Jacobian of `_core_residual`.
+# The linearised equations of the core variables for perturbations e^{μt + iqξ} w(ξ), w of
+# the wave's period, written into J: a matrix M(μ, q) with M w = 0 for an eigenvalue μ. With
+# μ = q = 0 it is the Jacobian of `_core_residual`.
 function _core_matrix!(
     J::AbstractMatrix{T}, L::WaveLinear; μ=0.0, q=0.0, coupled=true
 ) where {T}
@@ -258,9 +268,11 @@ end
 """
     WavePoint
 
-One travelling wave on a branch: parameter value `param`, `speed` (positive: to the right), `U`, its core variables over one
-wavelength (point × variable), `growth`, the largest growth rate of a perturbation that fits the ring, sliding excluded, and `lock`, that of
-the difference between two neighbouring points that feel the same input ([`local_growth`](@ref)). The last two are NaN until worked out.
+One travelling wave on a branch: parameter value `param`, `speed` (positive: to the right),
+`U`, its core variables over one wavelength (point × variable), `growth`, the largest growth
+rate of a perturbation that fits the ring, sliding excluded, and `lock`, that of the
+difference between two neighbouring points that feel the same input
+([`local_growth`](@ref)). The last two are NaN until worked out.
 """
 mutable struct WavePoint
     param::Float64
@@ -271,8 +283,9 @@ mutable struct WavePoint
 end
 WavePoint(param, speed, U) = WavePoint(param, speed, U, NaN, NaN)
 
-# Newton for z = [vec(Uc); speed; parameter] with two extra linear conditions: `slide`·vec(Uc - U0) = 0 (the wave may not
-# slide along) and c·z = d. Returns (Uc, speed, value, iterations, tangent) or nothing; the tangent is scaled to c·ż = 1.
+# Newton for z = [vec(Uc); speed; parameter] with two extra linear conditions:
+# `slide`·vec(Uc - U0) = 0 (the wave may not slide along) and c·z = d. Returns (Uc, speed,
+# value, iterations, tangent) or nothing; the tangent is scaled to c·ż = 1.
 function _wave_newton(
     m::Model, p, name, g::WaveGrid, sp::WaveSplit, U0, s, v, c, d; max_iter=12, tol=1e-10
 )
@@ -312,8 +325,10 @@ end
 """
     WaveChange
 
-A change of stability along a branch of waves: at parameter value `param` and `speed`, `kind` `:unlock` (neighbouring points stop or start to fall
-into step, [`local_growth`](@ref)) or `:growth` (a perturbation of the wave's own period starts or stops growing, with frequency `ω` in the moving frame).
+A change of stability along a branch of waves: at parameter value `param` and `speed`,
+`kind` `:unlock` (neighbouring points stop or start to fall into step,
+[`local_growth`](@ref)) or `:growth` (a perturbation of the wave's own period starts or
+stops growing, with frequency `ω` in the moving frame).
 """
 struct WaveChange
     kind::Symbol
@@ -325,10 +340,13 @@ end
 """
     WaveBranch
 
-Travelling waves of wavenumber `k` along parameter `name` ([`follow_wave`](@ref)): `onset`, the value where they branch off the
-uniform state, with frequency `ω` (both NaN for a branch that was entered in the middle, from a wave), `points` in order along the branch, `folds`
-(parameter values where it turns round), `split`, which variables the points hold ([`WaveSplit`](@ref)), `subcritical`, `ended` and `warning` as
-in [`PatternBranch`](@ref), and the `changes` of stability ([`WaveChange`](@ref)), found by [`wave_stability!`](@ref) at the `variables` that unlock.
+Travelling waves of wavenumber `k` along parameter `name` ([`follow_wave`](@ref)): `onset`,
+the value where they branch off the uniform state, with frequency `ω` (both NaN for a branch
+that was entered in the middle, from a wave), `points` in order along the branch, `folds`
+(parameter values where it turns round), `split`, which variables the points hold
+([`WaveSplit`](@ref)), `subcritical`, `ended` and `warning` as in [`PatternBranch`](@ref),
+and the `changes` of stability ([`WaveChange`](@ref)), found by [`wave_stability!`](@ref) at
+the `variables` that unlock.
 """
 struct WaveBranch
     name::String
@@ -345,7 +363,10 @@ struct WaveBranch
     variables::Vector{Symbol}
 end
 
-"All variables (point × variable) over one wavelength of point `q` of a branch of waves, for the set's parameters `p`."
+"""
+All variables (point × variable) over one wavelength of point `q` of a branch of waves, for
+the set's parameters `p`.
+"""
 function wave_profile(m::Model, p, br::WaveBranch, q::WavePoint)
     return _wave_fields(
         m,
@@ -366,7 +387,8 @@ function _resample(U, H)
     return FFTW.irfft(out, 2H + 1, 1)
 end
 
-# Size of the two highest harmonics of a wave against the largest one, for the worst variable
+# Size of the two highest harmonics of a wave against the largest one, for the worst
+# variable
 function _wave_tail(U)
     c = abs.(FFTW.rfft(U, 1))
     return maximum(
@@ -380,8 +402,9 @@ _harmonic(y) = 2FFTW.rfft(y)[2] / length(y)
 const WAVE_SHRANK = "the wave shrank back to the uniform state"
 const WAVE_TAIL = 1e-5       # a wave is resolved when its highest harmonics are this small
 
-# What every step along a branch needs: `size`, a typical swing of each core variable, `speed` a typical speed and `scale` a typical distance
-# in the parameter, for measuring distances along the branch; `rec`, the core variable that is recorded
+# What every step along a branch needs: `size`, a typical swing of each core variable,
+# `speed` a typical speed and `scale` a typical distance in the parameter, for measuring
+# distances along the branch; `rec`, the core variable that is recorded
 struct WaveWalk{P}
     m::Model
     p::P
@@ -400,7 +423,8 @@ function _weights(W::WaveWalk, N)
 end
 _grid_of(W::WaveWalk, U) = WaveGrid(W.k, size(U, 1) ÷ 2)
 
-# The wave at a given parameter value from a guess, or nothing; with its unit tangent towards larger values
+# The wave at a given parameter value from a guess, or nothing; with its unit tangent
+# towards larger values
 function _wave_at(W::WaveWalk, U, speed, value)
     c = [zeros(length(U) + 1); 1.0]
     s = _wave_newton(W.m, W.p, W.name, _grid_of(W, U), W.sp, U, speed, value, c, value)
@@ -411,7 +435,8 @@ function _wave_at(W::WaveWalk, U, speed, value)
     end
 end
 
-# The point at distance h from q along its unit tangent t, corrected on the plane across t, the number of Newton steps and the new tangent
+# The point at distance h from q along its unit tangent t, corrected on the plane across t,
+# the number of Newton steps and the new tangent
 function _wave_arc(W::WaveWalk, q::WavePoint, t, h)
     w, n = _weights(W, size(q.U, 1)), length(q.U)
     z = _pack(q) .+ h .* t ./ w
@@ -439,7 +464,8 @@ end
 function _finer(W::WaveWalk, q::WavePoint, t, H)
     n, nc = length(q.U), size(q.U, 2)
     U = _resample(q.U, H)
-    exact = _wave_at(W, U, q.speed, q.param)           # fails right at a fold, where the interpolated wave has to do
+    # fails right at a fold, where the interpolated wave has to do
+    exact = _wave_at(W, U, q.speed, q.param)
     r = isnothing(exact) ? WavePoint(q.param, q.speed, U) : exact[1]
     ż = t ./ _weights(W, size(q.U, 1))
     return r,
@@ -449,16 +475,22 @@ function _finer(W::WaveWalk, q::WavePoint, t, H)
     )
 end
 
-# Steps along the branch from q in direction t. Returns the points after q, the folds, why it stopped, the last direction in the
-# parameter and the value where the harmonics ran out (NaN if never).
+# Steps along the branch from q in direction t. Returns the points after q, the folds, why
+# it stopped, the last direction in the parameter and the value where the harmonics ran out
+# (NaN if never).
 function _walk_waves(
     W::WaveWalk, q::WavePoint, t, h, (lo, hi); smallest, max_harmonics, max_steps, max_step
 )
     pts, folds, ended, unresolved = [q], Float64[], "the step limit", NaN
     largest = abs(_harmonic(q.U[:, W.rec]))
     far_lo, far_hi = lo - (hi - lo) / 2, hi + (hi - lo) / 2
-    lo >= 0 && (far_lo = max(far_lo, 0.0))             # a parameter that has a sign keeps it
-    hi <= 0 && (far_hi = min(far_hi, 0.0))
+    # a parameter that has a sign keeps it
+    if lo >= 0
+        far_lo = max(far_lo, 0.0)
+    end
+    if hi <= 0
+        far_hi = min(far_hi, 0.0)
+    end
     for _ in 1:max_steps
         H = size(pts[end].U, 1) ÷ 2
         if _wave_tail(pts[end].U) > WAVE_TAIL
@@ -469,13 +501,17 @@ function _walk_waves(
             isnan(unresolved) && (unresolved = pts[end].param)
         end
         s = _wave_arc(W, pts[end], t, h)
-        if !isnothing(s)                               # refuse a jump: the new point must continue roughly along t
+        # refuse a jump: the new point must continue roughly along t
+        if !isnothing(s)
             Δ = _weights(W, 2H + 1) .* (_pack(s[1]) .- _pack(pts[end]))
             dot(Δ, t) < 0.8 * norm(Δ) && (s = nothing)
         end
         if isnothing(s)
             h /= 2
-            h < 1e-6 && (ended="no further solution"; break)
+            if h < 1e-6
+                ended = "no further solution"
+                break
+            end
             continue
         end
         next, its, tn = s
@@ -490,12 +526,14 @@ function _walk_waves(
                 h,
                 tn[end],
             )
-            isnothing(f) &&
-                (f = t[end] * (next.param - pts[end].param) > 0 ? next : pts[end])
+            if isnothing(f)
+                f = t[end] * (next.param - pts[end].param) > 0 ? next : pts[end]
+            end
             push!(folds, f.param)
             push!(pts, WavePoint(f.param, f.speed, f.U))
         end
-        # shrunk to nothing, or through nothing to the same wave half a wavelength further on
+        # shrunk to nothing, or through nothing to the same wave half a wavelength further
+        # on
         if abs(after) < smallest || real(conj(before) * after) < 0
             ended = WAVE_SHRANK
             # the parameter stands still at zero size too: the end of the branch, not a fold
@@ -508,13 +546,19 @@ function _walk_waves(
         push!(pts, next)
         largest = max(largest, abs(after))
         t = tn
-        far_lo <= next.param <= far_hi || (ended="the edge"; break)
-        its <= 5 && (h = min(1.4h, max_step))
+        if !(far_lo <= next.param <= far_hi)
+            ended = "the edge"
+            break
+        end
+        if its <= 5
+            h = min(1.4h, max_step)
+        end
     end
     return pts[2:end], folds, ended, sign(t[end]), unresolved
 end
 
-# Leave out what lies outside the range at the end of a walk, apart from one point, so that the branch reaches the edge
+# Leave out what lies outside the range at the end of a walk, apart from one point, so that
+# the branch reaches the edge
 function _trim_walk!(pts, folds, (lo, hi), ended)
     (isempty(pts) || lo <= pts[end].param <= hi || ended == WAVE_SHRANK) && return nothing
     inside = findlast(x -> lo <= x.param <= hi, pts)
@@ -556,11 +600,14 @@ end
     follow_wave(m, p, name, onset, k, ω, u, range; unstable_above, scale, n_harmonics = 16, max_harmonics = 200,
                 max_steps = 400, max_step = 0.15)
 
-Follow the travelling waves of wavenumber `k` that branch off the uniform state `u` at the Turing–Hopf onset `name` = `onset`, where the
-mode of that wavenumber has frequency `ω`: shape and speed along the branch, round folds, until `name` leaves `range`, the wave shrinks back
-to the uniform state or `max_steps`. As in [`follow_pattern`](@ref), a branch that leaves `range` is followed a little further in case it
-comes back. The number of harmonics is raised along the way, up to `max_harmonics`, when the highest ones are no longer negligible. The waves run to
-the right; those that run to the left are their mirror images. Stability: [`wave_stability!`](@ref). Returns a [`WaveBranch`](@ref).
+Follow the travelling waves of wavenumber `k` that branch off the uniform state `u` at the
+Turing–Hopf onset `name` = `onset`, where the mode of that wavenumber has frequency `ω`:
+shape and speed along the branch, round folds, until `name` leaves `range`, the wave shrinks
+back to the uniform state or `max_steps`. As in [`follow_pattern`](@ref), a branch that
+leaves `range` is followed a little further in case it comes back. The number of harmonics
+is raised along the way, up to `max_harmonics`, when the highest ones are no longer
+negligible. The waves run to the right; those that run to the left are their mirror images.
+Stability: [`wave_stability!`](@ref). Returns a [`WaveBranch`](@ref).
 """
 function follow_wave(
     m::Model,
@@ -583,7 +630,10 @@ function follow_wave(
     sp = WaveSplit(m, p)
     r, rec = _recorded_core(m, sp)
     λ, φ = _onset_mode(u, m, set_param(p, name, onset), k, ω)
-    imag(λ) > 0 && (φ = conj.(φ))                      # Re φ e^{i(kx - ωt)}: to the right
+    # Re φ e^{i(kx - ωt)}: to the right
+    if imag(λ) > 0
+        φ = conj.(φ)
+    end
     abs(φ[r]) > 1e-10 * maximum(abs, φ) ||
         error("the critical mode does not involve $(m.record[1])")
     φ = φ[sp.core] ./ φ[r]
@@ -663,8 +713,9 @@ end
 """
     follow_wave(m, p, name, k, U, speed, range; scale, ...)
 
-The same from a wave that is known roughly, such as the end of a simulation ([`simulated_wave`](@ref)): `U` (point × variable, over one wavelength) running to the
-right at `speed`, at the parameters `p`. The branch is followed both ways from there.
+The same from a wave that is known roughly, such as the end of a simulation
+([`simulated_wave`](@ref)): `U` (point × variable, over one wavelength) running to the right
+at `speed`, at the parameters `p`. The branch is followed both ways from there.
 """
 function follow_wave(
     m::Model,
@@ -720,7 +771,8 @@ function follow_wave(
     ]
     texts, warnings = String[], String[]
     for (pts, folds, stop, dir, unresolved) in walks
-        # which side is stable is not known here, so no missed turn is reported: `isodd` says that it has turned
+        # which side is stable is not known here, so no missed turn is reported: `isodd`
+        # says that it has turned
         ended, warning = _how_it_ended(
             name,
             isempty(pts) ? v : pts[end].param,
@@ -769,10 +821,12 @@ end
 """
     local_growth(L::WaveLinear)
 
-`(growth, variables)`: growth rate of a small difference at a single point while its inputs stay those of the wave. Two neighbouring points
-feel almost the same inputs, so below 0 they fall into step (they are locked to the wave), and above 0 they drift
-apart: the wave stops being smooth, whatever the other growth rates say. It is the Floquet exponent of the local equations driven by the wave
-that passes, and the growth rate of perturbations of very short wavelength. `variables` names the core variables of that difference.
+`(growth, variables)`: growth rate of a small difference at a single point while its inputs
+stay those of the wave. Two neighbouring points feel almost the same inputs, so below 0 they
+fall into step (they are locked to the wave), and above 0 they drift apart: the wave stops
+being smooth, whatever the other growth rates say. It is the Floquet exponent of the local
+equations driven by the wave that passes, and the growth rate of perturbations of very short
+wavelength. `variables` names the core variables of that difference.
 """
 function local_growth(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s; n_steps=2048)
     U, P = _wave_fields(m, p, g, sp, Uc, s)
@@ -814,12 +868,14 @@ function local_growth(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s; n_steps=20
     [m.variables[keep[j]].name for j in eachindex(keep) if v[j] > 1e-6 * maximum(v)]
 end
 
-# D(μ) = det M(μ, q) / det M₀(μ, q), M₀ without the inputs. Its zeros are the growth rates μ of perturbations; it has no poles right of the
-# local growth rate, and goes to 1 far up and down, because the inputs do not follow fast changes.
+# D(μ) = det M(μ, q) / det M₀(μ, q), M₀ without the inputs. Its zeros are the growth rates μ
+# of perturbations; it has no poles right of the local growth rate, and goes to 1 far up and
+# down, because the inputs do not follow fast changes.
 struct WaveEvans{P}
     L::WaveLinear{P}
     q::Float64
-    alone::Union{Nothing,Vector{ComplexF64}}      # eigenvalues of M₀ where M₀(μ) = M₀(0) - μ
+    # eigenvalues of M₀ where M₀(μ) = M₀(0) - μ
+    alone::Union{Nothing,Vector{ComplexF64}}
 end
 function WaveEvans(L::WaveLinear, q)
     n = length(L.sp.core) * n_points(L.g)
@@ -851,7 +907,9 @@ function _log_det!(A)
         z = F.factors[i, i]
         d += log(abs(z))
         phase *= z / abs(z)
-        F.ipiv[i] == i || (phase = -phase)
+        if F.ipiv[i] != i
+            phase = -phase
+        end
     end
     return d, phase
 end
@@ -869,11 +927,14 @@ end
 """
     wave_growth(L::WaveLinear, lock; q = 0, δ = 1e-3)
 
-`(growth, ω, unstable)` of the perturbations e^{μt + iqξ} w(ξ) of a wave, w of its own period: the largest growth rate Re μ found, sliding
-excluded, with its frequency in the moving frame, and the number of growth rates above `δ`. `lock` is the wave's [`local_growth`](@ref); where it is positive that is the answer.
+`(growth, ω, unstable)` of the perturbations e^{μt + iqξ} w(ξ) of a wave, w of its own
+period: the largest growth rate Re μ found, sliding excluded, with its frequency in the
+moving frame, and the number of growth rates above `δ`. `lock` is the wave's
+[`local_growth`](@ref); where it is positive that is the answer.
 
-The number is exact, not a search: it is how often D(μ), the determinant of the linearised equations divided by that without inputs, winds round 0 as
-μ goes along the line Re μ = δ. The conduction delays are exact in D, as in the wave itself.
+The number is exact, not a search: it is how often D(μ), the determinant of the linearised
+equations divided by that without inputs, winds round 0 as μ goes along the line Re μ = δ.
+The conduction delays are exact in D, as in the wave itself.
 """
 function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
     lock > -δ && return (; growth=lock, ω=NaN, unstable=lock > 0 ? typemax(Int) : 0)
@@ -908,7 +969,8 @@ function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
     end
     turn = sum(angle(ds[i + 1] / ds[i]) for i in 1:(length(ws) - 1)) * (q == 0 ? 2 : 1)
     unstable = round(Int, -turn / 2π)
-    # the zeros themselves: Newton from the smallest |D| on the line, each one found divided out
+    # the zeros themselves: Newton from the smallest |D| on the line, each one found divided
+    # out
     found = q == 0 ? ComplexF64[0] : ComplexF64[]
     low = [
         i for i in eachindex(ws) if (i == 1 || abs(ds[i]) <= abs(ds[i - 1])) &&
@@ -932,7 +994,10 @@ function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
     q == 0 && popfirst!(found)
     filter!(z -> real(z) > lock, found)
     best = isempty(found) ? complex(lock, NaN) : argmax(real, found)
-    unstable > 0 && real(best) <= δ && (best = complex(δ, NaN))        # counted, but not found
+    # counted, but not found
+    if unstable > 0 && real(best) <= δ
+        best = complex(δ, NaN)
+    end
     return (; growth=real(best), ω=abs(imag(best)), unstable)
 end
 
@@ -943,15 +1008,18 @@ function _evans_zero(D, μ, found, step)
         a, b = _threaded(f, [μ + h, μ - h])
         d = (a + b) / 2 / ((a - b) / 2h)
         isfinite(d) || return nothing
-        abs(d) > step && (d *= step / abs(d))
+        if abs(d) > step
+            d *= step / abs(d)
+        end
         μ -= d
         abs(d) < 1e-7 && return any(y -> abs(y - μ) < 1e-6, found) ? nothing : μ
     end
     return nothing
 end
 
-# The linearised equations at wave `q` of a branch on as few points as its growth rates need: those that hold every harmonic above 3e-4 of the
-# largest one. The wave is solved for again on them, so that sliding stays exactly neutral.
+# The linearised equations at wave `q` of a branch on as few points as its growth rates
+# need: those that hold every harmonic above 3e-4 of the largest one. The wave is solved for
+# again on them, so that sliding stays exactly neutral.
 function _coarse_linear(m::Model, p, br::WaveBranch, U, speed, value)
     c = abs.(FFTW.rfft(U, 1))
     H =
@@ -972,7 +1040,8 @@ function _coarse_linear(m::Model, p, br::WaveBranch, U, speed, value)
     )
 end
 
-# The stability of the wave (U, speed) at parameter value v: growth, frequency, local growth and the variables of the last
+# The stability of the wave (U, speed) at parameter value v: growth, frequency, local growth
+# and the variables of the last
 function _wave_rates(m::Model, p, br::WaveBranch, U, speed, v; q=0.0)
     lock, variables = local_growth(
         m, set_param(p, br.name, v), WaveGrid(br.k, size(U, 1) ÷ 2), br.split, U, speed
@@ -984,8 +1053,10 @@ end
 """
     wave_stability!(branch, m, p; n_points = 40)
 
-Work out the stability of the waves on `branch`: the local growth rate ([`local_growth`](@ref)) at every point, the growth rate of perturbations of the
-wave's own period ([`wave_growth`](@ref)) at `n_points` spread along it and beside every fold, and the places where either changes sign (`branch.changes`).
+Work out the stability of the waves on `branch`: the local growth rate
+([`local_growth`](@ref)) at every point, the growth rate of perturbations of the wave's own
+period ([`wave_growth`](@ref)) at `n_points` spread along it and beside every fold, and the
+places where either changes sign (`branch.changes`).
 """
 function wave_stability!(br::WaveBranch, m::Model, p; n_points=40)
     pts = br.points
@@ -1069,8 +1140,9 @@ function wave_stability!(br::WaveBranch, m::Model, p; n_points=40)
     return br
 end
 
-# (parameter value, speed) between the points a and b of a branch where `rate(U, speed, value)` is zero, by false position (Illinois variant);
-# by interpolation where Newton does not find the waves in between
+# (parameter value, speed) between the points a and b of a branch where `rate(U, speed,
+# value)` is zero, by false position (Illinois variant); by interpolation where Newton does
+# not find the waves in between
 function _wave_change(m::Model, p, br::WaveBranch, a::WavePoint, b::WavePoint, rate, ra, rb)
     H = max(size(a.U, 1), size(b.U, 1)) ÷ 2
     g = WaveGrid(br.k, H)
@@ -1093,11 +1165,15 @@ function _wave_change(m::Model, p, br::WaveBranch, a::WavePoint, b::WavePoint, r
         (abs(r) < 1e-7 || hi - lo < 1e-7) && break
         if (r > 0) == (ra > 0)
             lo, ra = x, r
-            moved == 1 && (rb /= 2)
+            if moved == 1
+                rb /= 2
+            end
             moved = 1
         else
             hi, rb = x, r
-            moved == -1 && (ra /= 2)
+            if moved == -1
+                ra /= 2
+            end
             moved = -1
         end
     end
@@ -1107,8 +1183,10 @@ end
 """
     simulated_wave(m, p, u, k; t_end = 600, n_x = 128, amplitude = 0.3)
 
-A travelling wave of wavenumber `k` from a simulation on a ring of one wavelength, started from the uniform state `u` with its mode of that wavenumber
-added: `(U, speed)`, running to the right, for [`follow_wave`](@ref). An error if the end of the run is not a wave of fixed shape.
+A travelling wave of wavenumber `k` from a simulation on a ring of one wavelength, started
+from the uniform state `u` with its mode of that wavenumber added: `(U, speed)`, running to
+the right, for [`follow_wave`](@ref). An error if the end of the run is not a wave of fixed
+shape.
 """
 function simulated_wave(m::Model, p, u, k; t_end=600.0, n_x=128, amplitude=0.3)
     _check_wave_model(m)
@@ -1147,7 +1225,9 @@ function simulated_wave(m::Model, p, u, k; t_end=600.0, n_x=128, amplitude=0.3)
         "a simulation at the set does not settle on one wave of fixed shape (it still changes by $(round(100drift, digits = 1)) % in 40 time units); try weaker gaps or another --k",
     )
     U = profile(res.sol.u[end])
-    speed < 0 && (U = reverse(U; dims=1))
+    if speed < 0
+        U = reverse(U; dims=1)
+    end
     # an odd number of points
     c = FFTW.rfft(U, 1)[1:(n_x ÷ 2), :]
     return FFTW.irfft(c .* ((n_x - 1) / n_x), n_x - 1, 1), abs(speed)
@@ -1159,14 +1239,17 @@ end
 """
     wave_is_stable(br::WaveBranch)
 
-Which waves of a branch are stable, after [`wave_stability!`](@ref). A point takes the answer of the nearest one between the same folds whose growth rate is clearly not
-zero (above 1e-3 or below -1e-3), since close to an onset or a fold the sign is not reliable. A fold is the edge of a stable stretch.
+Which waves of a branch are stable, after [`wave_stability!`](@ref). A point takes the
+answer of the nearest one between the same folds whose growth rate is clearly not zero
+(above 1e-3 or below -1e-3), since close to an onset or a fold the sign is not reliable. A
+fold is the edge of a stable stretch.
 """
 function wave_is_stable(br::WaveBranch)
     pts = br.points
     out = falses(length(pts))
     at_fold = [q.param in br.folds for q in pts]
-    piece = cumsum(at_fold)                            # which stretch between folds a point is on
+    # which stretch between folds a point is on
+    piece = cumsum(at_fold)
     known = [i for (i, q) in enumerate(pts) if !isnan(q.growth) && !at_fold[i]]
     clear = filter(i -> abs(pts[i].growth) >= 1e-3, known)
     for i in eachindex(pts)
@@ -1231,7 +1314,10 @@ function _describe_wave(io, br::WaveBranch, m::Model, v0, range)
     if any(st)
         i = 1
         while i <= length(st)
-            st[i] || (i += 1; continue)
+            if !st[i]
+                i += 1
+                continue
+            end
             j = i
             while j < length(st) && st[j + 1]
                 j += 1
@@ -1374,7 +1460,8 @@ end
 """
     ring_growths(m, p, br::WaveBranch, q; n_wavelengths = 6)
 
-Growth rates of wave `q` of a branch on a ring that holds `n_wavelengths` of it, one for each perturbation wavenumber jk/`n_wavelengths`.
+Growth rates of wave `q` of a branch on a ring that holds `n_wavelengths` of it, one for
+each perturbation wavenumber jk/`n_wavelengths`.
 """
 function ring_growths(m::Model, p, br::WaveBranch, q::WavePoint; n_wavelengths=6)
     pq, g = set_param(p, br.name, q.param), WaveGrid(br.k, size(q.U, 1) ÷ 2)
@@ -1390,10 +1477,13 @@ end
 """
     follow_waves!(found, level, p, u, settings; from = String[])
 
-Follow travelling waves along the parameter of the [`BranchMap`](@ref) `found` and add them to `found.waves`, with their stability: from the Turing–Hopf points
-named in `from`, by default the one nearest the set. With `from = ["set"]`, or if the range has no such point, the wave is simulated at the set
-from its steady state `u` ([`simulated_wave`](@ref)) and followed both ways. `settings`: `k`, `n_wavelengths`, `n_harmonics`, `max_harmonics` and `max_steps_pattern` of
-`[continuation]`. Returns lines that say whether the wave nearest the set is stable on a ring of `n_wavelengths` wavelengths.
+Follow travelling waves along the parameter of the [`BranchMap`](@ref) `found` and add them
+to `found.waves`, with their stability: from the Turing–Hopf points named in `from`, by
+default the one nearest the set. With `from = ["set"]`, or if the range has no such point,
+the wave is simulated at the set from its steady state `u` ([`simulated_wave`](@ref)) and
+followed both ways. `settings`: `k`, `n_wavelengths`, `n_harmonics`, `max_harmonics` and
+`max_steps_pattern` of `[continuation]`. Returns lines that say whether the wave nearest the
+set is stable on a ring of `n_wavelengths` wavelengths.
 """
 function follow_waves!(found, L::Level, p, u, e; from=String[])
     m, name, (lo, hi) = found.model, found.name, found.range

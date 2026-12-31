@@ -25,7 +25,9 @@ function load_config(path; overrides=String[], results_root=joinpath(pwd(), "res
     cfg["_source"] = abspath(path)
     cfg["_overrides"] = String[]
     cfg["_results_root"] = results_root
-    haskey(cfg, "parameters") || (cfg["parameters"] = Dict{String,Any}())
+    if !haskey(cfg, "parameters")
+        cfg["parameters"] = Dict{String,Any}()
+    end
     apply_overrides!(cfg, overrides; reload=false)
     _load_model!(cfg)
     return cfg
@@ -43,7 +45,9 @@ function config_for_model(
     cfg = Dict{String,Any}(
         String(k) => Dict{String,Any}(String(a) => b for (a, b) in v) for (k, v) in sections
     )
-    haskey(cfg, "parameters") || (cfg["parameters"] = Dict{String,Any}())
+    if !haskey(cfg, "parameters")
+        cfg["parameters"] = Dict{String,Any}()
+    end
     cfg["_model"] = model
     cfg["_source"] = joinpath(pwd(), model.name * ".toml")
     cfg["_overrides"] = String[]
@@ -76,9 +80,13 @@ function _load_model!(cfg)
     path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
     f = get(cfg, "field", Dict{String,Any}())
     kernels = Dict{String,String}()
-    haskey(f, "kernel") && (kernels["all"] = String(f["kernel"]))
+    if haskey(f, "kernel")
+        kernels["all"] = String(f["kernel"])
+    end
     for (k, v) in f
-        startswith(k, "kernel_") && (kernels[k[8:end]] = String(v))
+        if startswith(k, "kernel_")
+            kernels[k[8:end]] = String(v)
+        end
     end
     cfg["_model"] = load_model(path; kernels)
     haskey(f, "dimension") && set_field_dimension!(cfg["_model"], f["dimension"])
@@ -94,10 +102,9 @@ end
 """
     apply_overrides!(cfg, overrides)
 
-Apply `key=value` / `section.key=value` / `sample.ranges.key=[lo,hi]` overrides to a loaded config (see
-[`load_config`](@ref)) and record them in `cfg["_overrides"]` (unless
-`record = false`). Changing
-`model` or a kernel reloads the model.
+Apply `key=value` / `section.key=value` / `sample.ranges.key=[lo,hi]` overrides to a loaded
+config (see [`load_config`](@ref)) and record them in `cfg["_overrides"]` (unless `record =
+false`). Changing `model` or a kernel reloads the model.
 """
 function apply_overrides!(cfg, overrides; reload=true, record=true)
     record && append!(cfg["_overrides"], String.(overrides))
@@ -111,11 +118,14 @@ function apply_overrides!(cfg, overrides; reload=true, record=true)
             continue
         end
         section, name = occursin('.', key) ? split(key, '.'; limit=2) : ("parameters", key)
-        haskey(cfg, section) || (cfg[section] = Dict{String,Any}())
-        section == "field" &&
-            (startswith(name, "kernel") || name == "dimension") &&
-            (needs_reload = true)
-        if startswith(name, "ranges.")          # one parameter of a table of ranges: sample.ranges.etaE=[0,5] or 0,5
+        if !haskey(cfg, section)
+            cfg[section] = Dict{String,Any}()
+        end
+        if section == "field" && (startswith(name, "kernel") || name == "dimension")
+            needs_reload = true
+        end
+        # one parameter of a table of ranges: sample.ranges.etaE=[0,5] or 0,5
+        if startswith(name, "ranges.")
             get!(cfg[section], "ranges", Dict{String,Any}())[String(name[8:end])] = _parse_value(
                 startswith(val, "[") ? val : "[$val]"
             )
@@ -232,7 +242,9 @@ function results_dir(cfg, kind)
         base * "__" * replace(join(ovs, "_"), "," => "_", r"[^A-Za-z0-9_.=+-]" => "")
     end
     # file systems allow 255 bytes for a name
-    sizeof(tag) > 200 && (tag = first(tag, 180) * "_" * string(hash(tag); base=16))
+    if sizeof(tag) > 200
+        tag = first(tag, 180) * "_" * string(hash(tag); base=16)
+    end
     dir = joinpath(cfg["_results_root"], tag, kind)
     mkpath(dir)
     write_param_file(cfg, joinpath(dir, "params_used.toml"))
@@ -257,7 +269,9 @@ function write_param_file(cfg, path; values=Dict{String,Float64}())
     for (nm, v) in values
         c["parameters"][String(nm)] = v
     end
-    haskey(c, "pipeline") && (c["pipeline"]["source"] = "current")
+    if haskey(c, "pipeline")
+        c["pipeline"]["source"] = "current"
+    end
     mkpath(dirname(path))
     open(io -> TOML.print(io, c; sorted=true), path, "w")
     return path

@@ -258,8 +258,9 @@ function draw_sets(ranges; n, method="lhs", seed=1, decimals=3)
     for (j, nm) in enumerate(names)
         lo, hi = ranges[nm]
         X[:, j] .= lo .+ U[:, j] .* (hi - lo)
-        decimals >= 0 &&
-            (X[:, j] .= clamp.(round.(X[:, j]; digits=decimals), min(lo, hi), max(lo, hi)))
+        if decimals >= 0
+            X[:, j] .= clamp.(round.(X[:, j]; digits=decimals), min(lo, hi), max(lo, hi))
+        end
     end
     # rounding can make two sets equal: keep the first of each
     keep = unique(i -> X[i, :], 1:size(X, 1))
@@ -306,7 +307,9 @@ else the 6 commonest labels).
 function tick!(pr::Progress, label=nothing; show=nothing)
     lock(pr.lock) do
         pr.done += 1
-        isnothing(label) || (pr.counts[label] = get(pr.counts, label, 0) + 1)
+        if !isnothing(label)
+            pr.counts[label] = get(pr.counts, label, 0) + 1
+        end
         now = time()
         (now - pr.last >= pr.every || pr.done == pr.n) || return nothing
         pr.last = now
@@ -683,7 +686,9 @@ function run_regroup(cfg)
     out = joinpath(dirname(file), "sets_by_regime.toml")
     # sets that a simulation has shown to be static are not in samples.csv
     known = isfile(out) ? load_regime_sets(out) : groups
-    haskey(known, "static") && (groups["static"] = known["static"])
+    if haskey(known, "static")
+        groups["static"] = known["static"]
+    end
     save_regime_sets(out, groups)
     println(
         "Regrouped $(length(rows)) sets from $file",

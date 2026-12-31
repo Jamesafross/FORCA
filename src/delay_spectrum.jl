@@ -44,7 +44,10 @@ function delay_spectrum_settings(cfg)
     )
 end
 
-"Chebyshev points x_i = cos(πi/N), i = 0..N, and the differentiation matrix (Trefethen, Spectral Methods in MATLAB)."
+"""
+Chebyshev points x_i = cos(πi/N), i = 0..N, and the differentiation matrix (Trefethen,
+Spectral Methods in MATLAB).
+"""
 function chebyshev_differentiation(N)
     N == 0 && return [1.0], zeros(1, 1)
     x = [cos(π * i / N) for i in 0:N]
@@ -60,7 +63,10 @@ function chebyshev_differentiation(N)
     return x, D
 end
 
-"Values at `x̂` of the Lagrange basis polynomials on Chebyshev points `x` (barycentric formula)."
+"""
+Values at `x̂` of the Lagrange basis polynomials on Chebyshev points `x` (barycentric
+formula).
+"""
 function chebyshev_basis(x, x̂)
     N = length(x) - 1
     w = [(i == 0 || i == N ? 0.5 : 1.0) * (-1)^i for i in 0:N]

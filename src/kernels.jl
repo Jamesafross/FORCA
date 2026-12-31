@@ -102,8 +102,9 @@ n_states(tf::Number) = 0
 n_states(tf::Tuple) = length(tf[2]) - 1
 n_states(tf::StateSpace) = length(tf.b)
 
-# On a sheet, Ŵ(k, λ) of a delayed kernel is a Laplace transform that contains the Bessel function J₀(kct), which is
-# not that of a finite linear system. Two ways to write J₀(z) as a sum Σ Re(w e^{-az}), each term of which is one:
+# On a sheet, Ŵ(k, λ) of a delayed kernel is a Laplace transform that contains the Bessel
+# function J₀(kct), which is not that of a finite linear system. Two ways to write J₀(z) as
+# a sum Σ Re(w e^{-az}), each term of which is one:
 #   a = i cos θ, plane waves in evenly spaced directions θ: exact for many of them, but short waves need very many;
 #   FITTED_WAVES: four decaying waves that serve all wavenumbers. They minimise the error of Ŵ(k, λ)
 #   for σk up to 300 and λ on the imaginary axis, and `static_correction` makes λ = 0 exact. The error left is
@@ -123,7 +124,10 @@ const FITTED_WAVES = (
     ] ./ 0.9997965150771042,
 )
 
-"The exponents `a` and weights `w` of the waves of a delayed sheet kernel: `directions` plane waves, or `FITTED_WAVES` for 0."
+"""
+The exponents `a` and weights `w` of the waves of a delayed sheet kernel: `directions` plane
+waves, or `FITTED_WAVES` for 0.
+"""
 function kernel_waves(directions)
     return if directions == 0
         FITTED_WAVES
@@ -132,7 +136,8 @@ function kernel_waves(directions)
     end
 end
 
-# Factor that makes the fitted waves exact for a static pattern of wavenumber q/σ. The wizard hat has Ŵ(0, 0) = 0, which the fit keeps, and needs none.
+# Factor that makes the fitted waves exact for a static pattern of wavenumber q/σ. The
+# wizard hat has Ŵ(0, 0) = 0, which the fit keeps, and needs none.
 function static_correction(kind, q, directions)
     directions == 0 && kind == :exponential || return 1.0
     fitted = sum(real(w / (1 + q * a)^2) for (a, w) in zip(FITTED_WAVES.a, FITTED_WAVES.w))
@@ -142,7 +147,10 @@ end
 "cos θ of the `n` directions in the first quadrant (θ and π - θ are handled together)."
 direction_cosines(n) = [cos(π * (d - 0.5) / 2n) for d in 1:n]
 
-"Stages of the cascade that realises one wave of a delayed sheet kernel: 2 or 3 powers of 1/(B + aq)."
+"""
+Stages of the cascade that realises one wave of a delayed sheet kernel: 2 or 3 powers of
+1/(B + aq).
+"""
 sheet_stages(kind::Symbol) = kind == :wizard_hat ? 3 : 2
 
 "Weights of the stages in the input ψ, to be multiplied by the weight of each wave."
@@ -152,9 +160,10 @@ sheet_stage_weights(kind::Symbol) = kind == :wizard_hat ? (0.0, -2.0, 2.0) : (0.
     sheet_transfer(kind, σ, c, k; directions = 0)
 
 Ŵ(k, λ) on a sheet (two space dimensions). A plain number without delays;
-with a finite conduction speed `c`, a [`StateSpace`](@ref) with four fitted waves (`directions = 0`; error
-below 0.0025, and none for static patterns), or that averages the plane-wave response over `directions` angles in
-a quarter turn. Use [`sheet_symbol`](@ref) for the exact value.
+with a finite conduction speed `c`, a [`StateSpace`](@ref) with four fitted waves
+(`directions = 0`; error below 0.0025, and none for static patterns), or that averages the
+plane-wave response over `directions` angles in a quarter turn. Use [`sheet_symbol`](@ref)
+for the exact value.
 """
 function sheet_transfer(kind::Symbol, σ, c, k; directions=0)
     kind == :local && return 1.0
@@ -168,7 +177,8 @@ function sheet_transfer(kind::Symbol, σ, c, k; directions=0)
     n = 2ns * length(waves.a)
     A, b, cv = zeros(n, n), zeros(n), zeros(n)
     for (d, a) in enumerate(waves.a), s in 1:ns
-        re = 2ns * (d - 1) + 2s - 1        # real part of stage s; the imaginary part follows it
+        # real part of stage s; the imaginary part follows it
+        re = 2ns * (d - 1) + 2s - 1
         A[re, re] = A[re + 1, re + 1] = -γ * (1 + q * real(a))
         A[re, re + 1] = γ * q * imag(a)
         A[re + 1, re] = -γ * q * imag(a)

@@ -40,11 +40,12 @@ draw(::Val{K}, data, path) where {K} = draw(K, data, path)
 
 draw(kind::Symbol, data, path) = savefig(figure(Val(kind), data), path)
 
-# The variables to draw of a field simulation: `d.vars` if given, else the first two record variables
+# The variables to draw of a field simulation: `d.vars` if given, else the first two record
+# variables
 _drawn(d) = hasproperty(d, :vars) ? d.vars : d.res.model.record[1:min(2, end)]
 
-# Colours of a variable or quantity: the range the model file gives a quantity, else `limits`;
-# colours that close up for an angle, whose ends -π and π are the same
+# Colours of a variable or quantity: the range the model file gives a quantity, else
+# `limits`; colours that close up for an angle, whose ends -π and π are the same
 function _colours(m, name, limits=:auto)
     q = Forca.find_quantity(m, name)
     isnothing(q) && return (; c=:inferno, clims=limits)
@@ -76,7 +77,8 @@ function draw(::Val{:spacetime_gif}, d, path)
     g, N, t = res.g, res.g.N, res.sol.t
     vars = _drawn(d)
     idx = [Forca.field_index(m, r) for r in vars]
-    X = [reduce(hcat, [y[((i - 1) * N + 1):(i * N)] for y in res.sol.u]) for i in idx]     # N × nt each
+    # N × nt each
+    X = [reduce(hcat, [y[((i - 1) * N + 1):(i * N)] for y in res.sol.u]) for i in idx]
     lims = [_colours(m, r, (minimum(x), maximum(x))).clims for (r, x) in zip(vars, X)]
     pad(l) =
         if l[2] > l[1]
@@ -148,9 +150,10 @@ const POINT_COLORS = Dict(
     "ns" => :brown,
 )
 
-# Draw labelled special points inside the current axis limits. Annotations are not clipped by
-# Plots, so points outside the limits are skipped, and a label is dropped when another
-# label already sits within 3% of the axis span (earlier points, steady-state ones first, win).
+# Draw labelled special points inside the current axis limits. Annotations are not clipped
+# by Plots, so points outside the limits are skipped, and a label is dropped when another
+# label already sits within 3% of the axis span (earlier points, steady-state ones first,
+# win).
 function _draw_points!(pl, points, labels; colors, ms)
     (x0, x1), (y0, y1) = Plots.xlims(pl), Plots.ylims(pl)
     dx, dy = 0.03 * (x1 - x0), 0.03 * (y1 - y0)
@@ -547,7 +550,8 @@ function _compare_sheets(d, rows)
             ),
         )
     end
-    nc, bar = length(d.runs), 0.25      # the colour bars' column is this wide, next to panels of width 1
+    # the colour bars' column is this wide, next to panels of width 1
+    nc, bar = length(d.runs), 0.25
     widths = [fill(1 / (nc + bar), nc); bar / (nc + bar)]
     return plot(
         panels...;
@@ -602,7 +606,8 @@ function figure(::Val{:compare}, d)
     )
 end
 
-# Several parameters, one at a time: a row per parameter, a column per value, one colour range per row
+# Several parameters, one at a time: a row per parameter, a column per value, one colour
+# range per row
 function figure(::Val{:compare_overview}, d)
     nc = maximum(r -> length(r.runs), d.rows)
     panels = Any[]
@@ -720,7 +725,8 @@ function figure(::Val{:dispersion}, d)
     return plot(pd; size=(900, 450))
 end
 
-# All branches along one parameter, with the named bifurcations, and the stable pattern or the wave nearest the set if just one was followed
+# All branches along one parameter, with the named bifurcations, and the stable pattern or
+# the wave nearest the set if just one was followed
 function figure(::Val{:branches}, found)
     m = found.model
     r = variable_index(m, m.record[1])
@@ -745,7 +751,8 @@ function figure(::Val{:branches}, found)
     )
     labelled = Set{String}()
     label(text) = text in labelled ? "" : (push!(labelled, text); text)
-    lines = Vector{NTuple{2,Float64}}[]          # everything drawn, to keep the labels off it
+    # everything drawn, to keep the labels off it
+    lines = Vector{NTuple{2,Float64}}[]
     # a line in two styles: each part also reaches the next point, so that the parts join up
     function styled!(
         x, y, stable, colour, name; solid=:solid, broken=:dot, stable_word="stable"
@@ -840,7 +847,8 @@ function figure(::Val{:branches}, found)
         foreach(y -> styled!(x, y, st, WAVE_COLOR, "travelling wave"), ys)
     end
     xlims!(pb, found.range...)
-    if !isnothing(found.line)         # two parameters move: the value of the second under that of the first
+    # two parameters move: the value of the second under that of the first
+    if !isnothing(found.line)
         at = filter(
             v -> found.range[1] <= v <= found.range[2],
             Plots.optimize_ticks(found.range...; k_min=4, k_max=7)[1],
@@ -977,7 +985,8 @@ end
 const WAVE_COLOR = "#7a4fb5"
 _recorded(w, m) = findfirst(==(variable_index(m, m.record[1])), w.split.core)
 
-# Beside the diagram: the speed along the branch, and the recorded variables over one wavelength of the wave nearest the set
+# Beside the diagram: the speed along the branch, and the recorded variables over one
+# wavelength of the wave nearest the set
 function _with_wave_panels(pb, found)
     m, w = found.model, found.waves[1].second
     look = (;
@@ -1053,7 +1062,8 @@ function _with_wave_panels(pb, found)
     )
 end
 
-# Pastel fills of the regions of a two-parameter diagram; a name not listed takes the next spare colour
+# Pastel fills of the regions of a two-parameter diagram; a name not listed takes the next
+# spare colour
 const REGION_COLORS = Dict(
     "Uniform state" => "#eceef2",
     "Steady state stable" => "#eceef2",
@@ -1071,14 +1081,16 @@ const REGION_COLORS = Dict(
 const SPARE_REGION_COLORS = (
     "#a8dcd6", "#e6b8d6", "#d6dca2", "#c9c9c9", "#f3c49b", "#bfb3d9", "#9fc7e0", "#e3d6a6"
 )
-# a name without a colour of its own takes the spare colour that goes with its numeral (VIII the first)
+# a name without a colour of its own takes the spare colour that goes with its numeral (VIII
+# the first)
 function _region_fill(name, numeral)
     haskey(REGION_COLORS, name) && return REGION_COLORS[name]
     i = something(findfirst(==(numeral[name]), Forca._MORE_NUMERALS), 1)
     return SPARE_REGION_COLORS[mod1(i, length(SPARE_REGION_COLORS))]
 end
 
-# Onset curves in two parameters (forca continue two-par), one panel for each number of dimensions
+# Onset curves in two parameters (forca continue two-par), one panel for each number of
+# dimensions
 const CURVE_STYLES = Dict(
     :turing => :solid,
     :hopf => :dash,
@@ -1142,9 +1154,9 @@ function _tex_name(name)
     end
     return isempty(rest) ? "\$" * head * "\$" : "\$" * head * "_{" * rest * "}\$"
 end
-# Where to put a short label in a two-parameter panel: the candidate farthest from the curves,
-# the region numerals, the set and the labels already placed (in box-scaled coordinates, the
-# text taken as a box of its own size)
+# Where to put a short label in a two-parameter panel: the candidate farthest from the
+# curves, the region numerals, the set and the labels already placed (in box-scaled
+# coordinates, the text taken as a box of its own size)
 struct _LabelPlacer
     lo::Tuple{Float64,Float64}
     span::Tuple{Float64,Float64}
@@ -1156,12 +1168,14 @@ function _LabelPlacer(map, rg)
     span = (map.ranges[1][2] - lo[1], map.ranges[2][2] - lo[2])
     sc(x, y) = ((x - lo[1]) / span[1], (y - lo[2]) / span[2])
     obstacles = Tuple{Float64,Float64}[]
-    for c in map.curves, k in 1:(length(c.points) - 1)        # curves densely enough that no gap hides a line
+    # curves densely enough that no gap hides a line
+    for c in map.curves, k in 1:(length(c.points) - 1)
         a, b = sc(c.points[k].p...), sc(c.points[k + 1].p...)
         m = max(1, ceil(Int, hypot((b .- a)...) / 0.005))
         append!(obstacles, [a .+ (b .- a) .* (j / m) for j in 0:(m - 1)])
     end
-    boxes = [(sc(map.set...)..., 0.03, 0.03)]       # the set: keep labels off it, so nobody reads them as its name
+    # the set: keep labels off it, so nobody reads them as its name
+    boxes = [(sc(map.set...)..., 0.03, 0.03)]
     append!(boxes, [(sc(q.p...)..., 0.012, 0.012) for q in map.points])
     if !isnothing(rg)
         for (x, y, name, style) in rg.labels
@@ -1177,7 +1191,8 @@ function _LabelPlacer(map, rg)
     end
     return _LabelPlacer(lo, span, obstacles, boxes)
 end
-# The same for a one-parameter diagram: `lines` as lists of points (x, y), and the marked `points`
+# The same for a one-parameter diagram: `lines` as lists of points (x, y), and the marked
+# `points`
 function _line_label_placer(xr, yr, lines, points)
     lo, span = Float64.((xr[1], yr[1])), Float64.((xr[2] - xr[1], yr[2] - yr[1]))
     sc((x, y)) = ((x - lo[1]) / span[1], (y - lo[2]) / span[2])
@@ -1190,8 +1205,8 @@ function _line_label_placer(xr, yr, lines, points)
     return _LabelPlacer(lo, span, obstacles, [(sc(q)..., 0.008, 0.012) for q in points])
 end
 _half_size(label) = (0.0095 * length(label) + 0.006, 0.02)
-# Candidates are (x, y, distance, direction): direction an angle in degrees around a point, or
-# with `along` a curve, ±1 for the side of the curve at that point
+# Candidates are (x, y, distance, direction): direction an angle in degrees around a point,
+# or with `along` a curve, ±1 for the side of the curve at that point
 function _place!(
     P::_LabelPlacer, label, cands; along=nothing, room=0.02, near=0.06, overlap=0.0
 )
@@ -1225,12 +1240,16 @@ function _place!(
                 hypot(max(abs(bu - cu) - hw - bw, 0), max(abs(bv - cv) - hh - bh, 0) * 1.4),
             )
         end
-        score <= 0 && (score = -overlap)
+        if score <= 0
+            score = -overlap
+        end
         # enough room is enough: then nearer the point, and nearer the middle of a curve
         score =
             min(score, room) - 0.25 * r -
             (isnothing(along) ? 0.0 : 0.02 * abs(_fraction(along, x, y) - 0.5))
-        score > best_score && ((best, best_score, best_far) = ((cu, cv), score, r > near))
+        if score > best_score
+            (best, best_score, best_far) = ((cu, cv), score, r > near)
+        end
     end
     best_score == -Inf && return ((cands[1][1], cands[1][2]), false)
     push!(P.boxes, (best..., hw, hh))
@@ -1321,7 +1340,8 @@ function figure(::Val{:two_par}, d)
                 label="",
             )
         end
-        # Curve names and codim-2 labels go where they are farthest from every line, numeral and marker
+        # Curve names and codim-2 labels go where they are farthest from every line, numeral
+        # and marker
         place = _LabelPlacer(map, rg)
         for q in map.points
             scatter!(
@@ -1370,7 +1390,8 @@ function figure(::Val{:two_par}, d)
             w = map.ranges[1][2] - map.ranges[1][1]
             for (x, y, name, style) in rg.labels
                 if style == :arrow
-                    # outside the region, towards the middle of the plot, with an arrow to it
+                    # outside the region, towards the middle of the plot, with an arrow to
+                    # it
                     right = x < map.ranges[1][1] + w / 2
                     xt = x + (right ? 1 : -1) * 0.08w
                     plot!(pl, [xt, x], [y, y]; color=:gray25, lw=0.8, label="")
@@ -1405,7 +1426,8 @@ function figure(::Val{:two_par}, d)
                     )
                 end
             end
-            for name in names       # every panel lists every region, so that the panels are equally high
+            # every panel lists every region, so that the panels are equally high
+            for name in names
                 scatter!(
                     pl,
                     [NaN],
@@ -1555,7 +1577,8 @@ function figure(::Val{:sweep}, d)
     vals = [r.value for r in d.runs]
     lo, hi = extrema(vals)
     s1 = Symbol(d.param1)
-    colors = cgrad(cgrad(:inferno)[range(0, 0.85; length=64)])     # without the pale end, too faint for lines on white
+    # without the pale end, too faint for lines on white
+    colors = cgrad(cgrad(:inferno)[range(0, 0.85; length=64)])
     pc = plot(;
         xlabel=d.param1,
         ylabel=d.param2,
@@ -1587,15 +1610,18 @@ end
 # PDE continuation: homogeneous and pattern branches, and the patterns
 function figure(::Val{:space_atlas}, res)
     m, G = res.model, res.G
-    # thick solid where stable, thin dashed where unstable, as in the diagram of a point model
+    # thick solid where stable, thin dashed where unstable, as in the diagram of a point
+    # model
     function draw_branch!(pl, br, y, color)
-        near(ok) = [any(ok[max(i - 1, 1):min(i + 1, end)]) for i in eachindex(ok)]    # so the two meet
+        # so the two meet
+        near(ok) = [any(ok[max(i - 1, 1):min(i + 1, end)]) for i in eachindex(ok)]
         plot!(pl, br.param, ifelse.(br.stable, y, NaN); color=color, lw=2.5)
         return plot!(
             pl, br.param, ifelse.(near(.!br.stable), y, NaN); color=color, lw=1, ls=:dash
         )
     end
-    fixed_ends = G.grid.boundary == :dirichlet      # then the states are profiles, and the minimum is just the edge
+    # then the states are profiles, and the minimum is just the edge
+    fixed_ends = G.grid.boundary == :dirichlet
     r = m.record[1]
     kmax, kmin = Symbol(r, "_max"), Symbol(r, "_min")
     pb = plot(;
@@ -1669,8 +1695,13 @@ function _space_colours(d)
     return map(enumerate(d.vars)) do (k, r)
         lo = minimum(minimum(Forca.grid_values(G, y, r)) for y in sol.u)
         hi = maximum(maximum(Forca.grid_values(G, y, r)) for y in sol.u)
-        abs(lo) < 1e-6 * abs(hi) && (lo = zero(lo))      # round-off next to 0
-        hi - lo > 1e-9 * (1 + abs(hi)) || (hi = lo + 1e-6 * (1 + abs(lo)))
+        # round-off next to 0
+        if abs(lo) < 1e-6 * abs(hi)
+            lo = zero(lo)
+        end
+        if !(hi - lo > 1e-9 * (1 + abs(hi)))
+            hi = lo + 1e-6 * (1 + abs(lo))
+        end
         base = _colours(d.res.model, r, (lo, hi))
         return k <= length(d.colors) ? (; base..., c=d.colors[k]) : base
     end
@@ -1708,7 +1739,8 @@ function _space_map(d, i, k, style; kw...)
     return pl
 end
 
-# (width, height) of a 2D panel `width` pixels wide, with `beside` of them for the colour bar and `above` for the title
+# (width, height) of a 2D panel `width` pixels wide, with `beside` of them for the colour
+# bar and `above` for the title
 function _space_panel_size(d, width; beside, above)
     region = d.res.G.grid.region
     shape = isnothing(region) ? 1.0 : region.height / region.width
@@ -1732,7 +1764,8 @@ function _space_means!(pl, d)
     return pl
 end
 
-# PDE simulation: space-time plots and the final profile (1D), or maps at four times (2D), and the means
+# PDE simulation: space-time plots and the final profile (1D), or maps at four times (2D),
+# and the means
 function figure(::Val{:space_sim}, d)
     G, sol = d.res.G, d.res.sol
     styles = _space_colours(d)

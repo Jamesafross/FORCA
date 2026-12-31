@@ -58,7 +58,10 @@ function pick_state(states, probes, which)
     w == "highest" && return n
     if w in ("stable", "unstable")
         i = findfirst(pr -> (pr.growth < 0) == (w == "stable"), probes)
-        isnothing(i) && (@warn "No $w steady state; using number 1"; return 1)
+        if isnothing(i)
+            @warn "No $w steady state; using number 1"
+            return 1
+        end
         return i
     end
     return error(
@@ -122,8 +125,8 @@ Initial condition from a `[simulate]` section. With `initial =
 - `"none"`: start exactly on the steady state
 
 with `a = amplitude`. `initial` can also be a list of numbers (one per
-variable; for one variable just the number) or a table `{ name = value, ... }` (other variables start at the
-middle of their range).
+variable; for one variable just the number) or a table `{ name = value, ... }` (other
+variables start at the middle of their range).
 """
 function initial_state(m::Model, p, sc; steady=SteadyStateSettings())
     init = initial_setting(sc)
@@ -174,7 +177,9 @@ function initial_state(m::Model, p, sc; steady=SteadyStateSettings())
         )
     end
     for (i, v) in enumerate(m.variables)
-        v.positive && (u0[i] = max(u0[i], 1e-12))
+        if v.positive
+            u0[i] = max(u0[i], 1e-12)
+        end
     end
     return u0
 end
@@ -225,7 +230,8 @@ function describe_end(t, x, name)
     flat(x) && return "Settled to a steady state (or still decaying slowly)."
     T = estimate_period(t, x)
     fifth = (t[end] - t[1]) / 5
-    # flat for at least a whole period: the swings have died away, this is no quiet phase between them
+    # flat for at least a whole period: the swings have died away, this is no quiet phase
+    # between them
     (isnan(T) || fifth >= T) &&
         flat(x[findall(>=(t[end] - fifth), t)]) &&
         return @sprintf(

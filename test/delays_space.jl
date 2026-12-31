@@ -217,7 +217,8 @@ end
     λ = grid_spectrum(U, G, p; nev=4)
     @test real(λ[1]) < 0                          # stable for a short delay
     λl = grid_spectrum(U, G, model_params(m; tau=3.0); nev=4)
-    @test real(λl[1]) > 0 && abs(imag(λl[1])) > 0  # oscillatory instability for a long delay
+    # oscillatory instability for a long delay
+    @test real(λl[1]) > 0 && abs(imag(λl[1])) > 0
 end
 
 @testset "delayed field simulation matches the delay dispersion relation" begin

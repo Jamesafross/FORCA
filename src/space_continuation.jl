@@ -29,10 +29,16 @@ function space_settings(cfg)
     s = _section(cfg, "space")
     kw = Dict{Symbol,Any}()
     for k in ("points", "max_patterns", "max_steps_pattern", "nev")
-        haskey(s, k) && (kw[Symbol(k)] = Int(s[k]))
+        if haskey(s, k)
+            kw[Symbol(k)] = Int(s[k])
+        end
     end
-    haskey(s, "boundary") && (kw[:boundary] = String(s["boundary"]))
-    haskey(s, "ds_pattern") && (kw[:ds_pattern] = Float64(s["ds_pattern"]))
+    if haskey(s, "boundary")
+        kw[:boundary] = String(s["boundary"])
+    end
+    if haskey(s, "ds_pattern")
+        kw[:ds_pattern] = Float64(s["ds_pattern"])
+    end
     return SpaceSettings(; kw...)
 end
 
@@ -313,8 +319,8 @@ end
 
 `make continue` for a PDE model: [`explore_space`](@ref) with the
 `[continuation]` (`param1`, `range1`) and `[space]` sections; saves
-summary.txt, results.json ([`save_results`](@ref)), the CSV files and (with Plots) patterns.png in
-results/<name>/continuation/.
+summary.txt, results.json ([`save_results`](@ref)), the CSV files and (with Plots)
+patterns.png in results/<name>/continuation/.
 """
 function run_space_continuation(cfg)
     m, p = cfg["_model"], model_params(cfg)
@@ -357,7 +363,8 @@ function _steady_grid_start(G::GridModel, m, p, sc, steady)
     println("Using steady state $i")
     U0 = homogeneous_grid_state(G, u)
     if g.boundary == :dirichlet
-        # the homogeneous state does not meet the boundary values: start from the steady profile
+        # the homogeneous state does not meet the boundary values: start from the steady
+        # profile
         U1, ok = grid_newton(G, p, U0)
         if ok
             (
@@ -380,10 +387,10 @@ value moved by amplitude × N(0, 1) × (1 + |value|)), `"cos"` (the Neumann
 or periodic mode number `mode`), or `"none"`. With `initial` (a list of
 numbers or a table, as for the point model) it starts from those values at
 every grid point instead, and `perturb` defaults to `"none"`. The
-[`Release`](@ref)s of `run` add to a variable on the way. Integrates from `run.t_start` to `t_end` with
-Tsit5 (or DelayDiffEq's method of steps for a DDE, with the steady state
-as history). Returns a NamedTuple with the solution `sol`, grid model `G`,
-steady state `u` and the coordinates.
+[`Release`](@ref)s of `run` add to a variable on the way. Integrates from `run.t_start` to
+`t_end` with Tsit5 (or DelayDiffEq's method of steps for a DDE, with the steady state as
+history). Returns a NamedTuple with the solution `sol`, grid model `G`, steady state `u` and
+the coordinates.
 """
 function simulate_space(
     m::Model,
@@ -431,7 +438,9 @@ function simulate_space(
         )
     end
     for (v, var) in enumerate(m.variables)
-        var.positive && (@views U0[_blk(G, v)] .= max.(U0[_blk(G, v)], 1e-12))
+        if var.positive
+            @views U0[_blk(G, v)] .= max.(U0[_blk(G, v)], 1e-12)
+        end
     end
     t_start, t_end = run.t_start, Float64(get(sc, "t_end", 200.0))
     t_end > t_start || error("t_end ($t_end) must be after t_start ($t_start)")
@@ -458,7 +467,8 @@ function simulate_space(
         t_start <= r.t <= t_end || error(
             "Release $(r.name) at t = $(r.t) is outside the run, t = $t_start to $t_end"
         )
-        release_points(r, G, p)             # a place outside the domain is an error now, not half way
+        # a place outside the domain is an error now, not half way
+        release_points(r, G, p)
         r.t == t_start && release!(U0, r, G, p)
     end
     letting_go, tstops = release_callback(filter(r -> r.t > t_start, releases), G)
@@ -514,7 +524,8 @@ function run_space_simulation(cfg)
     sc = _section(cfg, "simulate")
     run = space_run_settings(cfg)
     drawn = isempty(run.show) ? m.record[1:min(2, end)] : run.show
-    foreach(v -> variable_index(m, v), drawn)       # a wrong name is an error now, not after the run
+    # a wrong name is an error now, not after the run
+    foreach(v -> variable_index(m, v), drawn)
     res = simulate_space(
         m, p, sc; space=space_settings(cfg), steady=steady_state_settings(cfg), run
     )
@@ -527,7 +538,8 @@ function run_space_simulation(cfg)
     nt = length(sol.u)
     means = [sum(grid_values(G, y, r)) / length(fin) for y in sol.u[max(1, nt - nt ÷ 5):nt]]
     swing = maximum(means) - minimum(means)
-    one_way = issorted(means) || issorted(means; rev=true)     # still going up or down: not (yet) a full swing
+    # still going up or down: not (yet) a full swing
+    one_way = issorted(means) || issorted(means; rev=true)
     level = 1 + maximum(abs, fin)
     label = if max(spread, change) < 1e-6 * level
         "homogeneous steady state"

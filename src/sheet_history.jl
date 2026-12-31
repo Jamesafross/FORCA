@@ -1,30 +1,36 @@
 # sheet_history.jl
-# Conduction delays on a sheet summed over the stored past (`delays = :history` of SheetStepper).
+# Conduction delays on a sheet summed over the stored past (`delays = :history` of
+# SheetStepper).
 #
-# The input of each kernel is ψ(x, t) = ∫ w(|x - y|) s(y, t - |x - y|/c) dy. In Fourier space it is, without
-# any approximation,
+# The input of each kernel is ψ(x, t) = ∫ w(|x - y|) s(y, t - |x - y|/c) dy. In Fourier
+# space it is, without any approximation,
 #   ψ̂(k, t) = ∫₀^∞ G(k, τ) ŝ(k, t - τ) dτ,   G(k, τ) = c · 2π r w(r) J₀(k r) at the distance r = cτ.
-# This is the method of steps of a solver for delay equations with steps of any size: ŝ is kept at the end of every step,
-# and between those times it is the polynomial through the six nearest values, as good as the
-# steps themselves. The integral over τ is a sum over Gauss–Legendre points, close enough together for the
-# fastest oscillation of J₀ on the grid, so it adds no error of its own. The step size and its error control are
-# those of sheet_steps.jl.
+# This is the method of steps of a solver for delay equations with steps of any size: ŝ is
+# kept at the end of every step, and between those times it is the polynomial through the
+# six nearest values, as good as the steps themselves. The integral over τ is a sum over
+# Gauss–Legendre points, close enough together for the fastest oscillation of J₀ on the
+# grid, so it adds no error of its own. The step size and its error control are those of
+# sheet_steps.jl.
 #
 # Before t = 0 the fields are taken to have been as they are at t = 0, so with a = ŝ - ŝ(0)
 #   ψ̂(k, t) = Ŵ(k, 0) ŝ(k, 0) + ∫₀ᵗ G(k, τ) a(k, t - τ) dτ.
 
 const DRIVE_HISTORY = 6             # values of ψ and ŝ that polynomials in time go through
-const HISTORY_REACH = 20.0          # in scales of the kernel: it is cut off after that, where e^{-20} = 2e-9
+# in scales of the kernel: it is cut off after that, where e^{-20} = 2e-9
+const HISTORY_REACH = 20.0
 const PANEL_POINTS = 16             # Gauss–Legendre points of a panel,
-const PANEL_PHASE = 14.0            # which is so short that k r of the finest wave grows by this much at most
+# which is so short that k r of the finest wave grows by this much at most
+const PANEL_PHASE = 14.0
 
 "The Bessel function J₀(z) for z ≥ 0, to about 1e-14."
 function bessel_j0(z)
-    if z < 30                                                # the average of cos(z sin θ) over θ
+    # the average of cos(z sin θ) over θ
+    if z < 30
         n = ceil(Int, z / 2 + 3cbrt(z) + 20)
         return sum(cos(z * sinpi((i - 0.5) / n)) for i in 1:n) / n
     end
-    # the expansion for large z: sqrt(2/πz) Re(e^{i(z - π/4)} Σ aₙ (i/z)ⁿ), aₙ = Π (-(2j-1)²) / (8j)
+    # the expansion for large z: sqrt(2/πz) Re(e^{i(z - π/4)} Σ aₙ (i/z)ⁿ), aₙ = Π
+    # (-(2j-1)²) / (8j)
     term, total = complex(1.0), complex(1.0)
     for n in 1:14
         term *= -(2n - 1)^2 / (8n) * im / z
@@ -45,12 +51,14 @@ function ring_weight(kind, r, σ)
     return r / σ^2 * exp(-r / σ) * (kind == :wizard_hat ? 2 * (r / 2σ - 1) : 1.0)
 end
 
-# G(k, τ) of one input at the points of the sum, times their weights. Short waves need more panels than long ones, so
-# every shell (value of |k|) belongs to one of a few classes, with a number of panels each.
+# G(k, τ) of one input at the points of the sum, times their weights. Short waves need more
+# panels than long ones, so every shell (value of |k|) belongs to one of a few classes, with
+# a number of panels each.
 struct RingTable
     panels::Vector{Int}                 # of each class
     class_of::Vector{Int}               # of each shell
-    G::Vector{Vector{Float64}}          # of each shell: points of the first panel, then of the second, …
+    # of each shell: points of the first panel, then of the second, …
+    G::Vector{Vector{Float64}}
     reach::Float64                      # in time
 end
 
@@ -89,9 +97,10 @@ end
 """
 The past of the sources of a sheet, and what it takes to sum the delayed inputs over it.
 
-`values` holds a = ŝ - ŝ(0) at the end of every step, one row for each time and one column for each coefficient of each
-source, so that the sum over the past of a coefficient runs through memory in order. The rows in use are `oldest:newest`; the row
-after them is for the step that is being tried.
+`values` holds a = ŝ - ŝ(0) at the end of every step, one row for each time and one column
+for each coefficient of each source, so that the sum over the past of a coefficient runs
+through memory in order. The rows in use are `oldest:newest`; the row after them is for the
+step that is being tried.
 """
 mutable struct PastSources
     tables::Vector{Union{Nothing,RingTable}}    # of each input with a delay
@@ -161,7 +170,10 @@ function try_source!(P::PastSources, t, ŝ)
     end
 end
 
-"Keep the step that was tried, forget what no kernel reaches any more, and make room for the next one."
+"""
+Keep the step that was tried, forget what no kernel reaches any more, and make room for the
+next one.
+"""
 function remember!(P::PastSources)
     P.newest += 1
     reach = maximum(T.reach for T in P.tables if T !== nothing)
@@ -171,7 +183,8 @@ function remember!(P::PastSources)
     end
     P.newest < size(P.values, 1) && return nothing
     rows, used = size(P.values, 1), P.oldest:P.newest
-    values = length(used) > rows ÷ 2 ? zeros(2rows + 1, size(P.values, 2)) : P.values      # a larger table, or the same one from the top
+    # a larger table, or the same one from the top
+    values = length(used) > rows ÷ 2 ? zeros(2rows + 1, size(P.values, 2)) : P.values
     in_blocks(size(values, 2), 1024) do columns, _
         for x in columns
             copyto!(view(values, 1:length(used), x), P.values[used, x])
@@ -182,12 +195,14 @@ function remember!(P::PastSources)
     return nothing
 end
 
-# How the points of a class share out among the stored times. a(t - τ) is the polynomial through the six nearest values:
-# point j gives G[j] * share[q, j] to row first_row[j] + q - 1
+# How the points of a class share out among the stored times. a(t - τ) is the polynomial
+# through the six nearest values: point j gives G[j] * share[q, j] to row first_row[j] + q -
+# 1
 struct PointShares
     first_row::Vector{Int}
     share::Matrix{Float64}
-    # the panel in which t = 0 lies counts only up to there; G is a polynomial in it. Rows (from `P.oldest`) × points of that panel
+    # the panel in which t = 0 lies counts only up to there; G is a polynomial in it. Rows
+    # (from `P.oldest`) × points of that panel
     last_panel::Matrix{Float64}
 end
 
@@ -196,8 +211,10 @@ function PointShares(P::PastSources, T::RingTable, class)
     panels = T.panels[class]
     panel = T.reach / panels
     count = min(length(rows), DRIVE_HISTORY)
-    function nearest(at)                                     # first row and the values of the polynomials there
-        after = searchsortedfirst(view(P.times, rows), at)   # times[after-1] < at ≤ times[after]
+    # first row and the values of the polynomials there
+    function nearest(at)
+        # times[after-1] < at ≤ times[after]
+        after = searchsortedfirst(view(P.times, rows), at)
         first_one =
             first(rows) - 1 + clamp(after - DRIVE_HISTORY ÷ 2, 1, length(rows) - count + 1)
         near = first_one:(first_one + count - 1)
@@ -205,7 +222,9 @@ function PointShares(P::PastSources, T::RingTable, class)
             q > count && return 0.0
             v = 1.0
             for l in near
-                l == near[q] || (v *= (at - P.times[l]) / (P.times[near[q]] - P.times[l]))
+                if l != near[q]
+                    v *= (at - P.times[l]) / (P.times[near[q]] - P.times[l])
+                end
             end
             return v
         end
@@ -237,13 +256,17 @@ function PointShares(P::PastSources, T::RingTable, class)
     return PointShares(first_row, share, last_panel)
 end
 
-"ψ̂ of the input `j`, whose source is number `column`, at the end of the step that is tried ([`try_source!`](@ref))."
+"""
+ψ̂ of the input `j`, whose source is number `column`, at the end of the step that is tried
+([`try_source!`](@ref)).
+"""
 function sum_over_past!(ψ̂, P::PastSources, j, column)
     T = P.tables[j]::RingTable
     N, now = length(ψ̂), P.newest + 1
     shares = [PointShares(P, T, class) for class in eachindex(T.panels)]
     in_reach = searchsortedfirst(view(P.times, P.oldest:now), P.times[now] - T.reach)
-    from = max(P.oldest, P.oldest - 1 + in_reach - DRIVE_HISTORY)      # no older value has a share
+    # no older value has a share
+    from = max(P.oldest, P.oldest - 1 + in_reach - DRIVE_HISTORY)
     weights = [zeros(0) for _ in 1:Threads.nthreads()]
     sums = [zeros(now + DRIVE_HISTORY) for _ in 1:Threads.nthreads()]
     values, before = P.values, P.from_start

@@ -71,12 +71,18 @@ function continuation_settings(cfg)
         haskey(e, k) && (kw[Symbol(k)] = Int(e[k]))
     end
     for k in ("ds", "dsmax", "dsmax_po")
-        haskey(e, k) && (kw[Symbol(k)] = Float64(e[k]))
+        if haskey(e, k)
+            kw[Symbol(k)] = Float64(e[k])
+        end
     end
     for k in ("periodic_orbits", "switch_at_codim2")
-        haskey(e, k) && (kw[Symbol(k)] = Bool(e[k]))
+        if haskey(e, k)
+            kw[Symbol(k)] = Bool(e[k])
+        end
     end
-    haskey(e, "po_mesh") && (kw[:po_mesh] = (Int(e["po_mesh"][1]), Int(e["po_mesh"][2])))
+    if haskey(e, "po_mesh")
+        kw[:po_mesh] = (Int(e["po_mesh"][1]), Int(e["po_mesh"][2]))
+    end
     return ContinuationSettings(; kw...)
 end
 
@@ -591,8 +597,9 @@ end
 """
     continuation_parameter(cfg, p)
 
-The parameter to move and its range, `(name, (lo, hi))`, from `[continuation]`: `vary` (else `param1`), and `range`, else `range1` if
-that is for the same parameter, else the default of [`run_onset`](@ref). `(nothing, nothing)` if there is neither.
+The parameter to move and its range, `(name, (lo, hi))`, from `[continuation]`: `vary` (else
+`param1`), and `range`, else `range1` if that is for the same parameter, else the default of
+[`run_onset`](@ref). `(nothing, nothing)` if there is neither.
 """
 function continuation_parameter(cfg, p)
     e = _section(cfg, "continuation")
@@ -615,7 +622,8 @@ function continuation_parameter(cfg, p)
     return name, Float64.(minmax(r...))
 end
 
-# The number of each point among those of its type, in order of the parameter: (branch, index) => name
+# The number of each point among those of its type, in order of the parameter: (branch,
+# index) => name
 function _point_names(res)
     points = sort([
         (sp.type, sp.param, b, i) for (b, br) in enumerate(res.equilibria) for
@@ -633,12 +641,12 @@ end
 """
     run_continuation(cfg)
 
-`make continue` (`MODE=steady-state`): run [`explore`](@ref) with the model, `[parameters]` and
-`[continuation]` of `cfg` (`param1`, `range1`, optional `param2`,
-`range2`), print the summary and save summary.txt, results.json ([`save_results`](@ref)), the CSV files (see
-[`save_continuation`](@ref)) and, with Plots loaded, the XPP-style
-diagram.png in results/<name>/continuation/. `set`, `vary` and `range` can take the place of the
-file's parameters, `param1` and `range1`, as in [`run_continue`](@ref).
+`make continue` (`MODE=steady-state`): run [`explore`](@ref) with the model, `[parameters]`
+and `[continuation]` of `cfg` (`param1`, `range1`, optional `param2`, `range2`), print the
+summary and save summary.txt, results.json ([`save_results`](@ref)), the CSV files (see
+[`save_continuation`](@ref)) and, with Plots loaded, the XPP-style diagram.png in
+results/<name>/continuation/. `set`, `vary` and `range` can take the place of the file's
+parameters, `param1` and `range1`, as in [`run_continue`](@ref).
 """
 function run_continuation(cfg)
     e = _section(cfg, "continuation")
@@ -651,7 +659,10 @@ function run_continuation(cfg)
     name, range = continuation_parameter(cfg, p)
     isnothing(name) && error("[continuation] needs param1 and range1 (or vary and range)")
     p2 = get(e, "param2", nothing)
-    (p2 == name || p2 == "") && (p2 = nothing)     # param2 = "" (e.g. --param2=): one parameter only
+    # param2 = "" (e.g. --param2=): one parameter only
+    if (p2 == name || p2 == "")
+        p2 = nothing
+    end
     res = explore(
         m,
         p;

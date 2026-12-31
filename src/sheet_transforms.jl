@@ -1,6 +1,6 @@
 # sheet_transforms.jl
-# Fast real Fourier transforms on a square or rectangular grid, for sheets (simulate_sheet.jl),
-# and the loop that shares work between threads.
+# Fast real Fourier transforms on a square or rectangular grid, for sheets
+# (simulate_sheet.jl), and the loop that shares work between threads.
 #
 # The basis of a sheet is the product of the ring's real basis {1, cos, sin, …}
 # in x and in y. Its coefficients are, up to order and scale, what FFTW calls a
@@ -51,7 +51,8 @@ struct LineTransforms{P,Q}
 end
 
 function LineTransforms(n)
-    lines = max(8, cld(512, n))           # at least 4 kB, so that Julia aligns every buffer alike
+    # at least 4 kB, so that Julia aligns every buffer alike
+    lines = max(8, cld(512, n))
     buffers() = [zeros(n, lines) for _ in 1:Threads.nthreads()]
     a = zeros(n, lines)
     before = FFTW.get_num_threads()
@@ -84,7 +85,10 @@ function SheetTransforms(nx, ny=nx; fields=1)
     return SheetTransforms(x, ny == nx ? x : LineTransforms(ny), zeros(nx * ny, fields))
 end
 
-"Fourier coefficients `out` of the fields `X` on the grid, one field per column (or a single vector)."
+"""
+Fourier coefficients `out` of the fields `X` on the grid, one field per column (or a single
+vector).
+"""
 to_fourier!(out, X, F::SheetTransforms) = _transform_fields!(out, X, F, Val(true))
 "The fields `out` on the grid that have the Fourier coefficients `X`."
 to_grid!(out, X, F::SheetTransforms) = _transform_fields!(out, X, F, Val(false))

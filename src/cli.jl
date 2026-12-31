@@ -21,7 +21,8 @@ Base.Experimental.@compiler_options compile = min optimize = 0 infer = false
 using TOML
 
 const ROOT = dirname(@__DIR__)      # the Forca folder
-const MAKE_TARGETS = ("setup", "test", "docs", "app-setup", "app")   # bin/forca passes these on to make
+# bin/forca passes these on to make
+const MAKE_TARGETS = ("setup", "test", "docs", "app-setup", "app")
 
 "A mistake in the arguments: printed without a stack trace."
 struct UsageError <: Exception
@@ -50,7 +51,10 @@ ModeSpec(summary, sections; set="") = ModeSpec(summary, sections, set)
 
 const FIELD_SIM = ["simulate_field", "field", "steady_states"]
 
-"`command => (summary, default mode, mode => ModeSpec)`, the modes in the order they are listed."
+"""
+`command => (summary, default mode, mode => ModeSpec)`, the modes in the order they are
+listed.
+"""
 const COMMANDS = [
     "check" => (
         "steady states and their stability (instant)",
@@ -237,7 +241,10 @@ mode_names(cmd) = [first(m) for m in command_spec(cmd)[3]]
 # Settings: read from params/default.toml, where each is documented by a
 # comment, plus the ones that file leaves out.
 
-"A setting of a section: name, comment, whether it is on/off or a list, and its value in params/default.toml."
+"""
+A setting of a section: name, comment, whether it is on/off or a list, and its value in
+params/default.toml.
+"""
 struct Setting
     name::String
     comment::String
@@ -430,7 +437,10 @@ function read_settings(file)
     section = ""
     for line in eachline(file)
         s = match(r"^\[([\w.]+)\]", line)
-        isnothing(s) || (section=String(s[1]); continue)
+        if !isnothing(s)
+            section = String(s[1])
+            continue
+        end
         kv = match(
             r"^(?:#\s*)?([a-z]\w*)\s*=\s*(\[[^\]]*\]|\"[^\"]*\"|[^#\s]+)\s*(?:#\s*(.*))?$",
             line,
@@ -463,7 +473,8 @@ function known_settings()
     return all
 end
 
-# (section, Setting) of option `name` for a mode, or nothing. Any kernel_<input> is a field setting.
+# (section, Setting) of option `name` for a mode, or nothing. Any kernel_<input> is a field
+# setting.
 function find_setting(settings, spec::ModeSpec, name)
     for section in spec.sections, s in get(settings, section, Setting[])
         s.name == name && return (section, s)
@@ -477,7 +488,10 @@ end
 # --------------------------------------------------------------------------
 # What `forca` remembers between runs
 
-"File with the remembered parameter file and last field simulation (`~/.config/forca/state.toml`)."
+"""
+File with the remembered parameter file and last field simulation
+(`~/.config/forca/state.toml`).
+"""
 function state_file()
     return joinpath(
         get(ENV, "XDG_CONFIG_HOME", joinpath(homedir(), ".config")), "forca", "state.toml"
@@ -512,7 +526,10 @@ function project_roots()
     )
 end
 
-"Every project, a folder with models/ and params/ in one of [`project_roots`](@ref); yours first."
+"""
+Every project, a folder with models/ and params/ in one of [`project_roots`](@ref); yours
+first.
+"""
 function project_dirs()
     return [
         joinpath(root, p) for root in project_roots() for
@@ -520,7 +537,10 @@ function project_dirs()
     ]
 end
 
-"The parameter files found by name, as `name => path`: params/, examples/params/ and the params/ of every project."
+"""
+The parameter files found by name, as `name => path`: params/, examples/params/ and the
+params/ of every project.
+"""
 function param_files()
     dirs = [
         joinpath(ROOT, "params");
@@ -536,7 +556,10 @@ function param_files()
     return out
 end
 
-"Path of a parameter file given as a path, or by the name of one of [`param_files`](@ref); `nothing` if there is none."
+"""
+Path of a parameter file given as a path, or by the name of one of [`param_files`](@ref);
+`nothing` if there is none.
+"""
 function find_params(name)
     path = expanduser(name)
     isfile(path) && endswith(path, ".toml") && return abspath(path)
@@ -562,9 +585,9 @@ end
 
 Where results of parameter file `params` go, whatever folder the command
 runs in: `results/` in the Forca folder for the files in it (as the make
-commands do from there) and in a project of `FORCA_PROJECTS`, else `results/` next to the parameter file. The
-environment variable `FORCA_RESULTS` names another folder than the one in the Forca folder. A file
-that is itself inside a results folder uses that folder.
+commands do from there) and in a project of `FORCA_PROJECTS`, else `results/` next to the
+parameter file. The environment variable `FORCA_RESULTS` names another folder than the one
+in the Forca folder. A file that is itself inside a results folder uses that folder.
 """
 function results_root(params)
     parts = splitpath(params)
@@ -596,11 +619,9 @@ function edit_distance(a, b)
     ]
     for i in eachindex(a), j in eachindex(b)
         D[i + 1, j + 1] = min(D[i, j + 1] + 1, D[i + 1, j] + 1, D[i, j] + (a[i] != b[j]))
-        i > 1 &&
-            j > 1 &&
-            a[i] == b[j - 1] &&
-            a[i - 1] == b[j] &&
-            (D[i + 1, j + 1] = min(D[i + 1, j + 1], D[i - 1, j - 1] + 1))
+        if i > 1 && j > 1 && a[i] == b[j - 1] && a[i - 1] == b[j]
+            D[i + 1, j + 1] = min(D[i + 1, j + 1], D[i - 1, j - 1] + 1)
+        end
     end
     return D[end, end]
 end
@@ -821,7 +842,8 @@ function parse_args(args; state=load_state())
     end
     isempty(set) || push!(overrides, "$(spec.set)=$set")
 
-    # words left over: the name for `bank add`, the file for `bank import`, then a parameter file
+    # words left over: the name for `bank add`, the file for `bank import`, then a parameter
+    # file
     if cmd == "bank" && mode == "add" && !any(startswith("bank.name="), overrides)
         isempty(words) && usage_error(
             "Give the set a name: forca bank add NAME [turing:1] [--note \"…\"]"
@@ -892,7 +914,10 @@ function normalise(overrides)
     return ["$k=$(values[k])" for k in sort!(collect(keys(values)))]
 end
 
-"The parameter file used when none is given: the one of `forca use`, else params/default.toml."
+"""
+The parameter file used when none is given: the one of `forca use`, else
+params/default.toml.
+"""
 function current_params(state=load_state())
     path = get(state, "params", joinpath(ROOT, "params", "default.toml"))
     isfile(path) || usage_error(
@@ -1042,7 +1067,10 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
     println(io, "\nname=value changes a model parameter for this run, e.g. b=2.5")
     settings = known_settings()
     shown = isnothing(mode) ? modes : filter(m -> first(m) == mode, modes)
-    cmd == "pipeline" && (shown = shown[1:1])      # every stage has the same options
+    # every stage has the same options
+    if cmd == "pipeline"
+        shown = shown[1:1]
+    end
     for (md, s) in shown
         isempty(s.sections) && continue
         println(io, "\nOptions", several && cmd != "pipeline" ? " of $cmd $md" : "", ":")
@@ -1076,7 +1104,10 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
         )
         rest = String[]
         for section in others, x in get(settings, section, Setting[])
-            x.name in seen || (push!(seen, x.name); push!(rest, option_name(x.name)))
+            if !(x.name in seen)
+                push!(seen, x.name)
+                push!(rest, option_name(x.name))
+            end
         end
         isempty(rest) || println(io, "  also: ", join(rest, " "))
     end

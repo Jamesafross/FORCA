@@ -40,7 +40,10 @@ const CROSSING_NAMES = Dict(
     Set([:real, :turing_hopf]) => "branch point meets waves",
 )
 
-"One point of a curve: the two parameter values, the critical wavenumber and frequency, the uniform state."
+"""
+One point of a curve: the two parameter values, the critical wavenumber and frequency, the
+uniform state.
+"""
 struct CurvePoint
     p::NTuple{2,Float64}
     k::Float64
@@ -64,7 +67,10 @@ struct OnsetCurve
     ends::Vector{String}
 end
 
-"A codimension-two point: short `label`, long `name`, parameters `p`, `k`, `ω`, and the curves it is on."
+"""
+A codimension-two point: short `label`, long `name`, parameters `p`, `k`, `ω`, and the
+curves it is on.
+"""
 struct Codim2Point
     label::String
     name::String
@@ -83,7 +89,8 @@ set, 1: line, 2: sheet), the `curves`, the codimension-two `points` and the
 `regions` between the curves: `xs`, `ys` (centres of a grid of cells), `index`
 (the region of each cell, row = ys), `names` and `labels` (x, y, name and how to write it:
 `:across`, `:turned` or `:arrow`). `warnings` says what may be missing, such as the
-bistable region of a pattern that did not turn round. `model` and `params` are those of the set.
+bistable region of a pattern that did not turn round. `model` and `params` are those of the
+set.
 """
 struct TwoParMap
     names::NTuple{2,String}
@@ -92,13 +99,15 @@ struct TwoParMap
     dimension::Int
     curves::Vector{OnsetCurve}
     points::Vector{Codim2Point}
-    regions::Any            # what grows where, between the curves (see _regions), or nothing
+    # what grows where, between the curves (see _regions), or nothing
+    regions::Any
     warnings::Vector{String}
     model::Model
     params::Any             # the parameter values of the set
 end
 
-# The problem: level, parameter set, the two names and their ranges; X are the parameters scaled to [0, 1]
+# The problem: level, parameter set, the two names and their ranges; X are the parameters
+# scaled to [0, 1]
 struct _Plane
     L::Level
     p::Any
@@ -114,10 +123,10 @@ function _params(P::_Plane, X)
 end
 _inside(X; tol=1e-9) = all(x -> -tol <= x <= 1 + tol, X)
 
-# The peak of mode `type` at X, the state followed from `u`: (status, growth, probe, state, peaks).
-# `near`, the peak at a point close by, lets it look only near that wavenumber: far faster than
-# the whole dispersion curve (mode_peaks), which a sheet makes slow. Peaks of the other kinds of
-# mode are added by _with_peaks.
+# The peak of mode `type` at X, the state followed from `u`: (status, growth, probe, state,
+# peaks). `near`, the peak at a point close by, lets it look only near that wavenumber: far
+# faster than the whole dispersion curve (mode_peaks), which a sheet makes slow. Peaks of
+# the other kinds of mode are added by _with_peaks.
 function _peak_at(P::_Plane, type, X, u; near=nothing)
     q = _params(P, X)
     w = _follow_state(P.L, q, u)
@@ -180,13 +189,16 @@ function _with_peaks(P::_Plane, X, r)
     )
 end
 
-# Solve growth = 0 on the line X0 + s n, from s = 0, by the secant method; `slope` is a guess of d growth / ds
+# Solve growth = 0 on the line X0 + s n, from s = 0, by the secant method; `slope` is a
+# guess of d growth / ds
 function _correct(P::_Plane, type, X0, n, u, slope, smax; near=nothing)
     s0, r0 = 0.0, _peak_at(P, type, X0, u; near)
     r0.status == :ok || return (ok=false, status=r0.status, r=r0)
     abs(r0.g) < 1e-11 && return (ok=true, X=X0, r=r0, slope=slope)
     s1 = isfinite(slope) && slope != 0 ? clamp(-r0.g / slope, -smax, smax) : 0.1smax
-    s1 == 0 && (s1 = 0.1smax)
+    if s1 == 0
+        s1 = 0.1smax
+    end
     r1 = _peak_at(P, type, X0 .+ s1 .* n, r0.u; near=isnothing(r0.probe) ? near : r0.probe)
     for _ in 1:25
         r1.status == :ok || return (ok=false, status=r1.status, r=r1)
@@ -232,8 +244,8 @@ function _others(peaks, type)
     )
 end
 
-# Follow the onset curve of `type` from X0 (state u0) in direction `dir` (±1 along the tangent).
-# Returns the points (scaled), their results, and how it ended.
+# Follow the onset curve of `type` from X0 (state u0) in direction `dir` (±1 along the
+# tangent). Returns the points (scaled), their results, and how it ended.
 function _follow_onset(P::_Plane, type, X0, u0, dir; step=0.02, max_points=500, start=X0)
     t = _tangent(P, type, X0, u0)
     isnothing(t) && return Vector{Float64}[], Any[], "lost"
@@ -256,14 +268,22 @@ function _follow_onset(P::_Plane, type, X0, u0, dir; step=0.02, max_points=500, 
         end
         Xn = c.X
         if !_inside(Xn)
-            # where the curve leaves the box: on the segment X → Xn, solve on the edge it crosses
+            # where the curve leaves the box: on the segment X → Xn, solve on the edge it
+            # crosses
             e = _edge_point(P, type, X, Xn, r.u, r.probe)
-            isnothing(e) || (push!(Xs, e[1]); push!(rs, _with_peaks(P, e...)))
+            if !isnothing(e)
+                push!(Xs, e[1])
+                push!(rs, _with_peaks(P, e...))
+            end
             ending = "edge"
             break
         end
         τn = (Xn .- X) ./ norm(Xn .- X)
-        dot(τn, τ) < 0.5 && (ds /= 2; ds < dsmin ? (ending="lost"; break) : continue)   # turned too sharply: smaller steps
+        # turned too sharply: smaller steps
+        if dot(τn, τ) < 0.5
+            ds /= 2
+            ds < dsmin ? (ending="lost"; break) : continue
+        end
         push!(Xs, Xn)
         push!(rs, _with_peaks(P, Xn, c.r))
         τ, slope = τn, c.slope
@@ -282,7 +302,9 @@ end
 function _edge_point(P::_Plane, type, X, Y, u, near)
     t = 1.0
     for i in 1:2, b in (0.0, 1.0)
-        (Y[i] - b) * (X[i] - b) < 0 && (t = min(t, (b - X[i]) / (Y[i] - X[i])))
+        if (Y[i] - b) * (X[i] - b) < 0
+            t = min(t, (b - X[i]) / (Y[i] - X[i]))
+        end
     end
     Z = X .+ t .* (Y .- X)
     # along the edge: the coordinate that is on the edge stays, the other moves
@@ -290,7 +312,8 @@ function _edge_point(P::_Plane, type, X, Y, u, near)
     n = zeros(2)
     n[3 - i] = 1.0
     Z[i] = round(Z[i])
-    for reach in (0.05, 0.005, 5e-4)          # shorter where the state changes fast along the edge and is lost
+    # shorter where the state changes fast along the edge and is lost
+    for reach in (0.05, 0.005, 5e-4)
         c = _correct(P, type, Z, n, u, NaN, reach; near)
         c.ok && _inside(c.X; tol=1e-6) && return clamp.(c.X, 0, 1), c.r
     end
@@ -317,7 +340,8 @@ const END_POINTS = Dict(
     "becomes Hopf" => ("TH→H", "waves become uniform (k → 0)"),
 )
 
-# Where another kind of mode starts or stops growing between two points of a curve: the crossing, by bisection
+# Where another kind of mode starts or stops growing between two points of a curve: the
+# crossing, by bisection
 function _crossing(P::_Plane, type, other, Xa, ra, Xb, rb)
     ga(r) =
         if (r.status == :ok || r.status == :gone) &&
@@ -350,7 +374,8 @@ function _crossing(P::_Plane, type, other, Xa, ra, Xb, rb)
         (g > 0) == sa ? (lo=mid; rlo=c.r) : (hi = mid)
         hi - lo < 1e-7 && break
     end
-    # the wavenumber and frequency of both modes: k of the one with a pattern, ω of the one that oscillates
+    # the wavenumber and frequency of both modes: k of the one with a pattern, ω of the one
+    # that oscillates
     probes = filter(!isnothing, [own, r.probe])
     return X,
     maximum((q.k for q in probes); init=0.0),
@@ -359,7 +384,8 @@ end
 
 # ---- folds of the uniform state -------------------------------------------
 
-# F(u, p) = 0 and the bordered test function σ(u, p) = 0 (σ = 0 where the Jacobian is singular)
+# F(u, p) = 0 and the bordered test function σ(u, p) = 0 (σ = 0 where the Jacobian is
+# singular)
 function _fold_system(P::_Plane, z, b, c)
     n = length(z) - 2
     u, X = z[1:n], z[(n + 1):(n + 2)]
@@ -413,7 +439,9 @@ end
 function _fold_tangent(P::_Plane, z, b, c, old)
     D, _ = _fd_jacobian(w -> _fold_system(P, w, b, c), z)
     t = nullspace(D)[:, end]
-    isnothing(old) || dot(t, old) >= 0 || (t = -t)
+    if !(isnothing(old) || dot(t, old) >= 0)
+        t = -t
+    end
     return t ./ norm(t)
 end
 
@@ -433,14 +461,19 @@ function _follow_fold(P::_Plane, X0, u0, dir; step=0.02, max_points=500, start=X
         zn = _fold_newton(P, zs[end] .+ ds .* τ, τ, b, c)
         if isnothing(zn) || norm(zn[(n + 1):end] .- zs[end][(n + 1):end]) > 2step
             ds /= 2
-            ds < 1e-6 && (ending="lost"; break)
+            if ds < 1e-6
+                ending = "lost"
+                break
+            end
             continue
         end
         if !_inside(zn[(n + 1):end])
             X, Y = zs[end][(n + 1):end], zn[(n + 1):end]
             t = 1.0
             for i in 1:2, bd in (0.0, 1.0)
-                (Y[i] - bd) * (X[i] - bd) < 0 && (t = min(t, (bd - X[i]) / (Y[i] - X[i])))
+                if (Y[i] - bd) * (X[i] - bd) < 0
+                    t = min(t, (bd - X[i]) / (Y[i] - X[i]))
+                end
             end
             ze = zs[end] .+ t .* (zn .- zs[end])
             # onto the curve, on the edge: the coordinate that reached it is held there
@@ -480,7 +513,8 @@ end
 # The pattern problem on the line X0 + s n of the plane
 struct _PatternLine
     P::_Plane
-    p::Any                      # parameters (without conduction delays on a sheet: the pattern is static anyway)
+    # parameters (without conduction delays on a sheet: the pattern is static anyway)
+    p::Any
     X0::Vector{Float64}
     n::Vector{Float64}
     kfun::Any                   # value of the second parameter => wavenumber
@@ -495,7 +529,8 @@ function _line_pg(Lp::_PatternLine, s)
     return q, HalfWave(k, Lp.g.H, Lp.g.x .* (Lp.g.k / k), Lp.g.C, Lp.g.T)
 end
 
-# Newton on [pattern equations; c ⋅ (U, s) = d], as _pattern_newton with the position on the line as parameter
+# Newton on [pattern equations; c ⋅ (U, s) = d], as _pattern_newton with the position on the
+# line as parameter
 function _line_newton(Lp::_PatternLine, U, v, c, d; max_iter=12, tol=1e-11)
     m = Lp.P.L.model
     U = copy(U)
@@ -523,9 +558,10 @@ function _line_newton(Lp::_PatternLine, U, v, c, d; max_iter=12, tol=1e-11)
     return nothing
 end
 
-# The fold of the pattern on a line: from U (near it), the branch is followed to where it turns back.
-# c: the direction in which the pattern changes at the last fold (the constraint that picks the point
-# of the branch to start from). Returns (U, s, direction of change) or nothing.
+# The fold of the pattern on a line: from U (near it), the branch is followed to where it
+# turns back. c: the direction in which the pattern changes at the last fold (the constraint
+# that picks the point of the branch to start from). Returns (U, s, direction of change) or
+# nothing.
 function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
     N = length(U0)
     pack(U, s) = vcat(vec(U), s)
@@ -539,7 +575,9 @@ function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
         r = _line_newton(Lp, reshape(z[1:N], size(U0)), z[N + 1], cn, dot(cn, z))
         isnothing(r) && return nothing
         tq = unit(r[4])
-        dot(tq, t) < 0 && (tq = -tq)
+        if dot(tq, t) < 0
+            tq = -tq
+        end
         return (U=r[1], s=r[2], t=tq)
     end
     # walk along the branch, both ways, until the parameter part of the tangent changes sign
@@ -583,10 +621,11 @@ function _wavenumber_along(c::OnsetCurve, k0)
     end
 end
 
-# The fold curves of the static patterns that branch off Turing curve `turing`: the pattern is
-# followed along the first parameter from the curve's point nearest the set's row (`set2`, the set's
-# value of the second parameter), and each fold it has is followed in the plane.
-# Returns the curves (scaled points, patterns, how the ends stopped), the wavenumber function, and what may have been missed ("" if nothing).
+# The fold curves of the static patterns that branch off Turing curve `turing`: the pattern
+# is followed along the first parameter from the curve's point nearest the set's row
+# (`set2`, the set's value of the second parameter), and each fold it has is followed in the
+# plane. Returns the curves (scaled points, patterns, how the ends stopped), the wavenumber
+# function, and what may have been missed ("" if nothing).
 function _pattern_fold_curves(
     P::_Plane, turing::OnsetCurve, set2; step=0.02, max_points=500
 )
@@ -654,14 +693,16 @@ function _follow_pattern_fold(
 )
     N = length(U0)
     perp(t) = [-t[2], t[1]]
-    # the first step: up or down in the second parameter, the fold solved for along the first
+    # the first step: up or down in the second parameter, the fold solved for along the
+    # first
     Lp = _PatternLine(P, p, X0, [1.0, 0.0], kfun, g)
     c0 = _fold_direction(Lp, U0, w)
     isnothing(c0) && return Vector{Float64}[], Matrix{Float64}[], "lost"
     first_fold = _fold_on_line(Lp, U0, c0, w)
     isnothing(first_fold) && return Vector{Float64}[], Matrix{Float64}[], "lost"
     Xs, Us, cs = [_line_X(Lp, first_fold[2])], [first_fold[1]], [first_fold[3]]
-    # first try up or down in the second parameter; if the curve runs along the first, along that
+    # first try up or down in the second parameter; if the curve runs along the first, along
+    # that
     starts = [[0.0, Float64(dir)], [Float64(dir), 0.0]]
     τ = popfirst!(starts)
     ds = step / 4
@@ -693,8 +734,9 @@ function _follow_pattern_fold(
             # on the edge: the fold solved for along it
             t = 1.0
             for i in 1:2, b in (0.0, 1.0)
-                (Xn[i] - b) * (Xs[end][i] - b) < 0 &&
-                    (t = min(t, (b - Xs[end][i]) / (Xn[i] - Xs[end][i])))
+                if (Xn[i] - b) * (Xs[end][i] - b) < 0
+                    t = min(t, (b - Xs[end][i]) / (Xn[i] - Xs[end][i]))
+                end
             end
             Z = Xs[end] .+ t .* (Xn .- Xs[end])
             i = argmin([min(abs(Z[1]), abs(Z[1] - 1)), min(abs(Z[2]), abs(Z[2] - 1))])
@@ -714,13 +756,17 @@ function _follow_pattern_fold(
         push!(Us, fr[1])
         push!(cs, fr[3])
         τ = τn
-        _amplitude(fr[1], r) < 0.02 * amp0 && (ending="meets Turing"; break)
+        if _amplitude(fr[1], r) < 0.02 * amp0
+            ending = "meets Turing"
+            break
+        end
         ds = min(1.5ds, step)
     end
     return Xs, Us, ending
 end
 
-# The direction in which the pattern changes at a fold: the null vector of the pattern Jacobian
+# The direction in which the pattern changes at a fold: the null vector of the pattern
+# Jacobian
 function _fold_direction(Lp::_PatternLine, U, w)
     q, g = _line_pg(Lp, 0.0)
     J = _pattern_jacobian(Lp.P.L.model, q, g, U)
@@ -730,12 +776,12 @@ end
 
 # ---- regions between the curves --------------------------------------------
 #
-# The curves cut the box into regions. On a grid of cells, the cells that a curve passes through
-# are walls; the rest falls into connected regions, and each is named by the linear stability of
-# the uniform state at one point inside it (as far from the walls as possible), the state followed
-# there from the set. Where nothing grows, a region next to a pattern fold, on the side where the
-# pattern exists, is bistable; next to a Turing curve in `unresolved`, whose pattern was not followed
-# to its fold, it is only perhaps bistable.
+# The curves cut the box into regions. On a grid of cells, the cells that a curve passes
+# through are walls; the rest falls into connected regions, and each is named by the linear
+# stability of the uniform state at one point inside it (as far from the walls as possible),
+# the state followed there from the set. Where nothing grows, a region next to a pattern
+# fold, on the side where the pattern exists, is bistable; next to a Turing curve in
+# `unresolved`, whose pattern was not followed to its fold, it is only perhaps bistable.
 
 const REGION_WORDS = Dict(
     :turing => "Turing",
@@ -755,7 +801,8 @@ function _region_name(P::_Plane, X0, u0, X, near_pf, pattern_side, unknown)
             while t < 1
                 tn = min(t + h, 1.0)
                 w = _follow_state(P.L, _params(P, A .+ (B .- A) .* tn), u)
-                if isnothing(w)          # it changes fast here: smaller steps, or it is gone
+                # it changes fast here: smaller steps, or it is gone
+                if isnothing(w)
                     h /= 2
                     h < 1e-3 * h0 && return nothing
                     continue
@@ -766,11 +813,16 @@ function _region_name(P::_Plane, X0, u0, X, near_pf, pattern_side, unknown)
         return u
     end
     u = walk([X0, X])
-    isnothing(u) && (u = walk([X0, [X[1], X0[2]], X]))
-    isnothing(u) && (u = walk([X0, [X0[1], X[2]], X]))
+    if isnothing(u)
+        u = walk([X0, [X[1], X0[2]], X])
+    end
+    if isnothing(u)
+        u = walk([X0, [X0[1], X[2]], X])
+    end
     point = isnothing(P.L.field)
     isnothing(u) && return point ? "steady state gone" : "uniform state gone"
-    # the uniform (k = 0) mode grows also when Re λ rises from k = 0 to a larger peak elsewhere
+    # the uniform (k = 0) mode grows also when Re λ rises from k = 0 to a larger peak
+    # elsewhere
     peaks = _peaks_with_uniform(P.L, u, _params(P, X); continuous_k=P.continuous_k)
     return _region_word(
         peaks,
@@ -780,9 +832,9 @@ function _region_name(P::_Plane, X0, u0, X, near_pf, pattern_side, unknown)
     )
 end
 
-# One numeral for each region name, the same in every figure and in the app (app/diagram.py has a
-# copy): a figure without a region skips its numeral. Other names take VIII, IX, ... in
-# alphabetical order among the names of that figure.
+# One numeral for each region name, the same in every figure and in the app (app/diagram.py
+# has a copy): a figure without a region skips its numeral. Other names take VIII, IX, ...
+# in alphabetical order among the names of that figure.
 const REGION_NUMERALS = [
     "Uniform state" => "I",
     "Steady state stable" => "I",
@@ -801,7 +853,8 @@ const _MORE_NUMERALS = (
 """
     region_numerals(names) -> Dict
 
-The Roman numeral of each region name (`REGION_NUMERALS`), and the names in the order of their numerals.
+The Roman numeral of each region name (`REGION_NUMERALS`), and the names in the order of
+their numerals.
 """
 function region_numerals(names)
     fixed = Dict(REGION_NUMERALS)
@@ -817,8 +870,9 @@ function region_numerals(names)
     return out, sort(unique(collect(names)); by=rank)
 end
 
-# The name of a region from the modes that grow there; `bistable()` says if a stable pattern is there too,
-# `unknown()` if one may be, because the pattern's branch stopped too soon to tell
+# The name of a region from the modes that grow there; `bistable()` says if a stable pattern
+# is there too, `unknown()` if one may be, because the pattern's branch stopped too soon to
+# tell
 function _region_word(peaks, point, bistable, unknown=() -> false)
     grows = [
         t for t in (:turing, :hopf, :turing_hopf, :real, :short_wave) if
@@ -834,7 +888,8 @@ function _region_word(peaks, point, bistable, unknown=() -> false)
     return uppercase(name[1:1]) * name[2:end]
 end
 
-# The peaks of the growth of the uniform state, with the uniform (k = 0) mode itself when it grows
+# The peaks of the growth of the uniform state, with the uniform (k = 0) mode itself when it
+# grows
 function _peaks_with_uniform(L::Level, u, p; continuous_k=true)
     peaks = mode_peaks(L, u, p; continuous_k, sign_only=true)
     λ0 = _leading(L, u, p, 0.0)
@@ -845,7 +900,8 @@ function _peaks_with_uniform(L::Level, u, p; continuous_k=true)
     return peaks
 end
 
-# Whether points X and Y are on the same side of the polyline Xs (each judged at its nearest segment)
+# Whether points X and Y are on the same side of the polyline Xs (each judged at its nearest
+# segment)
 function _same_side(Xs, X, Y)
     function side(Z)
         best, sgn = Inf, 0.0
@@ -856,8 +912,9 @@ function _same_side(Xs, X, Y)
             L2 > 0 || continue
             t = clamp(dot(Z .- A, d) / L2, 0, 1)
             dist = norm(A .+ t .* d .- Z)
-            dist < best &&
-                ((best, sgn) = (dist, sign(d[1] * (Z[2] - A[2]) - d[2] * (Z[1] - A[1]))))
+            if dist < best
+                (best, sgn) = (dist, sign(d[1] * (Z[2] - A[2]) - d[2] * (Z[1] - A[1])))
+            end
         end
         return sgn
     end
@@ -867,7 +924,8 @@ end
 function _regions(
     P::_Plane, X0, u0, curves, pattern_side, unresolved=String[]; n=200, min_cells=30
 )
-    wall = zeros(Int, n, n)                 # 0, or the curve (index) that passes through the cell
+    # 0, or the curve (index) that passes through the cell
+    wall = zeros(Int, n, n)
     cell(x) = clamp(floor(Int, x * n) + 1, 1, n)
     scaled = [[_scale(P, q.p) for q in c.points] for c in curves]
     for (ci, Xs) in enumerate(scaled), i in 1:(length(Xs) - 1)
@@ -898,7 +956,8 @@ function _regions(
             end
         end
     end
-    # distance of each cell from the walls and the edges (steps), to choose the point that names a region
+    # distance of each cell from the walls and the edges (steps), to choose the point that
+    # names a region
     dist = fill(typemax(Int), n, n)
     queue = Tuple{Int,Int}[]
     for j in 1:n, i in 1:n
@@ -922,7 +981,8 @@ function _regions(
     zeros(Int, n, n),
     Tuple{Float64,Float64,String,Symbol}[]
     pfs = [(c.name, scaled[ci]) for (ci, c) in enumerate(curves) if c.type == :pattern_fold]
-    for c in sortperm(sizes; rev=true)          # largest first: a name is written once, in its largest region
+    # largest first: a name is written once, in its largest region
+    for c in sortperm(sizes; rev=true)
         sizes[c] >= min_cells || continue
         cells = findall(==(c), comp)
         room(I) = min(dist[I], I[1], I[2], n + 1 - I[1], n + 1 - I[2])
@@ -947,10 +1007,13 @@ function _regions(
             any(ci -> curves[ci].name in unresolved, touching),
         )
         k = findfirst(==(name), names)
-        isnothing(k) && (push!(names, name); k=length(names))
+        if isnothing(k)
+            push!(names, name)
+            k = length(names)
+        end
         index[cells] .= k
-        # its name: across the region if it fits there (a letter is about 1/80 of the plot), else turned
-        # along it, else outside with an arrow to it
+        # its name: across the region if it fits there (a letter is about 1/80 of the plot),
+        # else turned along it, else outside with an arrow to it
         any(l -> l[3] == name, labels) && continue
         a, b = best[2], best[2]
         while a > 1 && comp[best[1], a - 1] == c
@@ -983,10 +1046,10 @@ function _regions(
             index[i, j] == 0 || continue
             for (da, db) in ((1, 0), (-1, 0), (0, 1), (0, -1))
                 x, y = i + da, j + db
-                1 <= x <= n &&
-                    1 <= y <= n &&
-                    index[x, y] != 0 &&
-                    (new[i, j]=index[x, y]; break)
+                if 1 <= x <= n && 1 <= y <= n && index[x, y] != 0
+                    new[i, j] = index[x, y]
+                    break
+                end
             end
         end
         index = new
@@ -1001,8 +1064,9 @@ end
 # Starting points: onsets along lines of the box, with the state followed to each line
 function _seeds(P::_Plane, X0, u0; n_steps=100)
     out = Tuple{Symbol,Vector{Float64},Vector{Float64}}[]
-    # with wavenumbers that vary continuously, a coarser grid of them finds the same onsets (each is
-    # solved for exactly, between grid points too) in a fraction of the time, which matters on a sheet
+    # with wavenumbers that vary continuously, a coarser grid of them finds the same onsets
+    # (each is solved for exactly, between grid points too) in a fraction of the time, which
+    # matters on a sheet
     L = P.L
     if P.continuous_k && !isnothing(L.field) && length(L.field.ks) > 100
         ks = L.field.ks
@@ -1033,14 +1097,18 @@ function _seeds(P::_Plane, X0, u0; n_steps=100)
     end
     along(1, X0, u0; n_steps)
     along(2, X0, u0)
-    # more lines along the first parameter, at other values of the second: the state carried there in small steps
+    # more lines along the first parameter, at other values of the second: the state carried
+    # there in small steps
     for y in (0.1, 0.5, 0.9)
         X, u = copy(X0), u0
         steps = max(1, ceil(Int, abs(y - X0[2]) / 0.01))
         for s in 1:steps
             X[2] = X0[2] + (y - X0[2]) * s / steps
             w = _follow_state(P.L, _params(P, X), u)
-            isnothing(w) && (u=nothing; break)
+            if isnothing(w)
+                u = nothing
+                break
+            end
             u = w
         end
         isnothing(u) || along(1, X, u)
@@ -1126,7 +1194,8 @@ function two_parameter_curves(
         append!(get!(traced, type, Vector{Float64}[]), Xs)
         c = OnsetCurve(type, name, pts, [e2, e1])
         push!(curves, c)
-        # codimension-two points: crossings with the onsets of other kinds of mode, and the ends where the mode changes kind
+        # codimension-two points: crossings with the onsets of other kinds of mode, and the
+        # ends where the mode changes kind
         for i in 1:(length(Xs) - 1)
             ra, rb = rs[i], rs[i + 1]
             (isnothing(ra.peaks) || isnothing(rb.peaks)) && continue
@@ -1177,7 +1246,8 @@ function two_parameter_curves(
     # the far edge of bistability: folds of the static patterns from each Turing curve
     pattern_side = Dict{String,Vector{Float64}}()
     warnings, unresolved = String[], String[]
-    # (static patterns are followed for neural fields; a PDE model's patterns by forca continue)
+    # (static patterns are followed for neural fields; a PDE model's patterns by forca
+    # continue)
     if patterns && !isempty(L.model.inputs)
         nfold = 0
         for c in filter(c -> c.type == :turing, curves)
@@ -1187,8 +1257,10 @@ function two_parameter_curves(
                 err isa ErrorException || rethrow()
                 (Any[], nothing, NOT_STARTED * err.msg)
             end
-            isempty(problem) ||
-                (push!(unresolved, c.name); push!(warnings, "$(c.name): $problem"))
+            if !isempty(problem)
+                push!(unresolved, c.name)
+                push!(warnings, "$(c.name): $problem")
+            end
             for (Xs, Us, ends, side) in found
                 nfold += 1
                 name = "PF$nfold"
@@ -1251,7 +1323,8 @@ function two_parameter_curves(
     )
 end
 
-# Add a codimension-two point, or the curve to one already there (the same crossing seen from the other curve)
+# Add a codimension-two point, or the curve to one already there (the same crossing seen
+# from the other curve)
 function _add_point!(points, q::Codim2Point)
     for (i, o) in enumerate(points)
         if o.label == q.label && all(abs.(o.p .- q.p) .<= 1e-3 .* (1 .+ abs.(o.p)))
@@ -1414,11 +1487,12 @@ end
 function _two_par_range(cfg, key, name, v0)
     e = _section(cfg, "continuation")
     r = get(e, key, nothing)
-    isnothing(r) &&
-        key == "range" &&
-        get(e, "param1", "") == name &&
-        (r = get(e, "range1", nothing))
-    isnothing(r) && key == "range2" && get(e, "param2", "") != name && (r = nothing)
+    if isnothing(r) && key == "range" && get(e, "param1", "") == name
+        r = get(e, "range1", nothing)
+    end
+    if isnothing(r) && key == "range2" && get(e, "param2", "") != name
+        r = nothing
+    end
     isnothing(r) && return _onset_range(cfg, name, v0; section="")
     length(r) == 2 || error("continuation.$key must be two numbers: lo,hi")
     lo, hi = Float64.(minmax(r...))
@@ -1433,15 +1507,19 @@ end
 `forca continue two-par`: the onset curves of the set's uniform state in two
 parameters (`continuation.vary = "a,b"`, default `param1` and `param2`), over
 `range` and `range2`, with their codimension-two points. `both = true` follows
-them on a line and on a sheet. Saves results.json ([`save_results`](@ref)), curves.csv, points.csv, summary.txt and
-diagram.png / .pdf in results/<name>/continue-two-par/.
+them on a line and on a sheet. Saves results.json ([`save_results`](@ref)), curves.csv,
+points.csv, summary.txt and diagram.png / .pdf in results/<name>/continue-two-par/.
 """
 function run_two_par(cfg)
     e = _section(cfg, "continuation")
     haskey(e, "line") && error("--line goes with forca continue all, pattern or cycle")
     vary = _names(get(e, "vary", ""))
-    length(vary) == 1 && (vary = [vary[1], String(get(e, "param2", ""))])
-    isempty(vary) && (vary = [String(get(e, "param1", "")), String(get(e, "param2", ""))])
+    if length(vary) == 1
+        vary = [vary[1], String(get(e, "param2", ""))]
+    end
+    if isempty(vary)
+        vary = [String(get(e, "param1", "")), String(get(e, "param2", ""))]
+    end
     length(vary) == 2 && all(!isempty, vary) && vary[1] != vary[2] || error(
         "Which two parameters? Give --vary a,b (or param1 and param2 in [continuation])"
     )
@@ -1453,7 +1531,9 @@ function run_two_par(cfg)
         if d > 0
             isempty(cfg["_model"].inputs) &&
                 error("continuation.both needs a neural field model")
-            haskey(cfg, "field") || (cfg["field"] = Dict{String,Any}())
+            if !haskey(cfg, "field")
+                cfg["field"] = Dict{String,Any}()
+            end
             cfg["field"]["dimension"] = d
             set_field_dimension!(cfg["_model"], d)
             println(d == 1 ? "\nOn a line (1D):" : "\nOn a sheet (2D):")
