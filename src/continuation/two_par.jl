@@ -133,50 +133,80 @@ function _peak_at(P::_Plane, type, X, u; near=nothing)
     q = _params(P, X)
     w = _follow_state(P.L, q, u)
     isnothing(w) && return (status=:lost, g=NaN, probe=nothing, u=u, peaks=nothing)
-    pr = isnothing(near) ? nothing : _local_peak(P, type, w, q, near.k)
+    pr = isnothing(near) ? nothing : _local_peak(P, type, w, q, near)
     if isnothing(pr) || pr === :far
-        pr = get(
-            mode_peaks(P.L, w, q; continuous_k=P.continuous_k, only=type), type, nothing
+        same = get(
+            ranked_peaks(P.L, w, q; continuous_k=P.continuous_k, only=type), type, Probe[]
         )
+        # the highest, or the one most like `near`
+        unlike(x) = abs(complex(x.growth - near.growth, x.ω - near.ω)) + abs(x.k - near.k)
+        pr = if isempty(same)
+            nothing
+        elseif isnothing(near)
+            same[1]
+        else
+            same[argmin(unlike.(same))]
+        end
     end
     (isnothing(pr) || pr === :gone) &&
         return (status=:gone, g=NaN, probe=nothing, u=w, peaks=nothing)
     return (status=:ok, g=pr.growth, probe=pr, u=w, peaks=nothing)
 end
 
-# The peak of the dispersion curve near wavenumber k0: a Probe, :gone if the mode there is
-# of another kind now, :far if the peak has moved out of the window around k0
-function _local_peak(P::_Plane, type, u, q, k0)
-    L = P.L
-    lead(k) = _leading(L, u, q, k)
+# The peak of the mode that is closest to `near` (the Probe of a point close by), also if
+# another mode grows faster: a Probe, :gone if the mode there is of another kind now, :far if
+# the peak has moved out of the window around its wavenumber or can't be followed
+function _local_peak(P::_Plane, type, u, q, near)
+    L, k0 = P.L, near.k
+    at(k) = spectra(L, u, q, [k])[1]
+    closest(λs) =
+        isempty(λs) ? nothing : λs[argmin(abs.(λs .- complex(near.growth, near.ω)))]
     if type in (:hopf, :real) || isnothing(L.field)
-        λ = lead(0.0)
-        return if (_is_complex(λ) ? :hopf : :real) == type
-            Probe(real(λ), type, abs(imag(λ)), 0.0)
-        else
-            :gone
-        end
+        λ = closest(filter(z -> (_is_complex(z) ? :hopf : :real) == type, at(0.0)))
+        return isnothing(λ) ? :gone : Probe(real(λ), type, abs(imag(λ)), 0.0)
     end
     k0 > 0 || return :far
-    lo, hi = 0.6k0, 1.4k0
+    wanted(λ) = (_is_complex(λ) ? :turing_hopf : :turing) == type
+    start = closest(at(k0))
+    wanted(start) || return :gone
+    # follow the mode away from k0 to both sides, as far as it is clear
     if P.continuous_k
-        k = _golden_max(x -> real(lead(x)), lo, hi)
-        (k - lo < 0.01k0 || hi - k < 0.01k0) && return :far
+        ks = collect(Base.range(0.6k0, 1.4k0; length=9))
+        middle = 5
+        ks[middle] = k0
     else
-        ks = _level_ks(L)
-        idx = findall(x -> lo <= x <= hi, ks)
-        length(idx) >= 3 || return :far
-        g = [real(lead(ks[i])) for i in idx]
-        j = argmax(g)
-        (j == 1 || j == length(idx) || idx[j] == length(ks)) && return :far
-        k = ks[idx[j]]
+        all_ks = _level_ks(L)
+        ks = filter(x -> 0.6k0 <= x <= 1.4k0, all_ks)
+        length(ks) >= 3 || return :far
+        middle = argmin(abs.(ks .- k0))
     end
-    λ = lead(k)
-    return if (_is_complex(λ) ? :turing_hopf : :turing) == type
-        Probe(real(λ), type, abs(imag(λ)), k)
+    λs = [at(k) for k in ks]
+    curve = fill(ComplexF64(NaN), length(ks))
+    curve[middle] = λs[middle][argmin(abs.(λs[middle] .- start))]
+    for side in (1, -1)
+        slopes = fill(ComplexF64(NaN), length(λs[middle]))
+        j = findfirst(==(curve[middle]), λs[middle])
+        i = middle
+        while 1 <= i + side <= length(ks)
+            next, slopes = _link_modes(at, ks[i], λs[i], slopes, ks[i + side], λs[i + side])
+            next[j] == 0 && break
+            j = next[j]
+            i += side
+            curve[i] = λs[i][j]
+        end
+    end
+    g = [isnan(λ) ? -Inf : real(λ) for λ in curve]
+    j = argmax(g)
+    1 < j < length(ks) && isfinite(g[j - 1]) && isfinite(g[j + 1]) || return :far
+    P.continuous_k || return if wanted(curve[j])
+        Probe(g[j], type, abs(imag(curve[j])), ks[j])
     else
         :gone
     end
+    f = _on_curve(at, ks, curve, j)
+    k = _golden_max(x -> real(f(x)), ks[j - 1], ks[j + 1])
+    λ = f(k)
+    return wanted(λ) ? Probe(real(λ), type, abs(imag(λ)), k) : :gone
 end
 
 # A point's growth rates of every kind of mode (for the crossings with other curves)
@@ -221,8 +251,8 @@ function _correct(P::_Plane, type, X0, n, u, slope, smax; near=nothing)
 end
 
 # The unit tangent of the curve growth = 0 at X, from the gradient by finite differences
-function _tangent(P::_Plane, type, X, u; h=1e-6)
-    r = _peak_at(P, type, X, u)
+function _tangent(P::_Plane, type, X, u; h=1e-6, near=nothing)
+    r = _peak_at(P, type, X, u; near)
     r.status == :ok || return nothing
     grad = map(1:2) do i
         e = zeros(2)
@@ -247,12 +277,14 @@ function _others(peaks, type)
 end
 
 # Follow the onset curve of `type` from X0 (state u0) in direction `dir` (±1 along the
-# tangent). Returns the points (scaled), their results, and how it ended.
-function _follow_onset(P::_Plane, type, X0, u0, dir; step=0.02, max_points=500, start=X0)
-    t = _tangent(P, type, X0, u0)
+# tangent). `near`: the Probe of the mode at X0. Returns the points (scaled), their results, and how it ended.
+function _follow_onset(
+    P::_Plane, type, X0, u0, dir; step=0.02, max_points=500, start=X0, near=nothing
+)
+    t = _tangent(P, type, X0, u0; near)
     isnothing(t) && return Vector{Float64}[], Any[], "lost"
     τ, slope = dir .* t[1], t[2]
-    Xs, rs = [X0], Any[_with_peaks(P, X0, _peak_at(P, type, X0, u0))]
+    Xs, rs = [X0], Any[_with_peaks(P, X0, _peak_at(P, type, X0, u0; near))]
     ds, dsmin = step / 4, 1e-6
     ending = "max_points"
     while length(Xs) < max_points
@@ -566,8 +598,13 @@ function _line_newton(Lp::_PatternLine, U, v, c, d; max_iter=12, tol=1e-11)
         all(isfinite, δ) || return nothing
         U .-= reshape(view(δ, 1:N), size(U))
         v -= δ[N + 1]
-        maximum(abs, δ) <= tol * (1 + maximum(abs, U)) &&
+        if maximum(abs, δ) <= tol * (1 + maximum(abs, U))
+            all(
+                !var.positive || minimum(view(U, :, i)) > 0 for
+                (i, var) in enumerate(m.variables)
+            ) || return nothing
             return U, v, it, LU \ [zeros(N); 1.0]
+        end
     end
     return nothing
 end
@@ -601,16 +638,12 @@ function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
             r = arc(q, t, h)
             isnothing(r) && break
             if t[end] * r.t[end] <= 0
-                # between q and r: false position on the distance along the branch
-                a, b, lo, hi, best = t[end], r.t[end], 0.0, h, r
-                for _ in 1:40
-                    x = (lo * b - hi * a) / (b - a)
+                # between q and r
+                best = _find_fold(t[end], h, r.t[end]) do x
                     sx = arc(q, t, x)
-                    isnothing(sx) && break
-                    best, d = sx, sx.t[end]
-                    (abs(d) < 1e-10 || hi - lo < 1e-10) && break
-                    d * a > 0 ? ((lo, a) = (x, d)) : ((hi, b) = (x, d))
+                    return isnothing(sx) ? nothing : (sx, 0, sx.t)
                 end
+                isnothing(best) && break
                 return best.U, best.s, vcat(best.t[1:N] ./ w[1:N], 0.0)
             end
             abs(r.t[end]) > abs(t[end]) && q !== q0 && break      # going away from the fold
@@ -1077,7 +1110,7 @@ end
 
 # Starting points: onsets along lines of the box, with the state followed to each line
 function _seeds(P::_Plane, X0, u0; n_steps=100)
-    out = Tuple{Symbol,Vector{Float64},Vector{Float64}}[]
+    out = Tuple{Symbol,Vector{Float64},Vector{Float64},Probe}[]
     # with wavenumbers that vary continuously, a coarser grid of them finds the same onsets
     # (each is solved for exactly, between grid points too) in a fraction of the time, which
     # matters on a sheet
@@ -1106,7 +1139,7 @@ function _seeds(P::_Plane, X0, u0; n_steps=100)
             find_onsets(P.L, q, P.names[i], u, rng; n_steps, continuous_k=P.continuous_k)
             Y = copy(X)
             Y[i] = (o.param - P.lo[i]) / P.width[i]
-            push!(out, (o.type, Y, o.state))
+            push!(out, (o.type, Y, o.state, Probe(0.0, o.type, o.ω, o.k)))
         end
     end
     along(1, X0, u0; n_steps)
@@ -1163,7 +1196,7 @@ function two_parameter_curves(
     curves, points = OnsetCurve[], Codim2Point[]
     traced = Dict{Symbol,Vector{Vector{Float64}}}()
     counts = Dict{Symbol,Int}()
-    for (type, Xs0, us0) in _seeds(P, X0, u)
+    for (type, Xs0, us0, near) in _seeds(P, X0, u)
         type in (:turing, :hopf, :turing_hopf, :real, :fold) || continue
         _near_curve(get(traced, type, Vector{Float64}[]), Xs0) && continue
         counts[type] = get(counts, type, 0) + 1
@@ -1196,11 +1229,11 @@ function two_parameter_curves(
                 )
             end
         else
-            fwd, rf, e1 = _follow_onset(P, type, Xs0, us0, 1; step, max_points)
+            fwd, rf, e1 = _follow_onset(P, type, Xs0, us0, 1; step, max_points, near)
             bwd, rb, e2 = if e1 == "closed"
                 (Vector{Float64}[], Any[], "closed")
             else
-                _follow_onset(P, type, Xs0, us0, -1; step, max_points)
+                _follow_onset(P, type, Xs0, us0, -1; step, max_points, near)
             end
             Xs = isempty(bwd) ? fwd : vcat(reverse(bwd), fwd[2:end])
             rs = isempty(bwd) ? rf : vcat(reverse(rb), rf[2:end])

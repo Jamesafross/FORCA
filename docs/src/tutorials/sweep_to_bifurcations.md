@@ -311,6 +311,7 @@ From T1:
   Fold (two patterns meet and vanish) at etaE = 7.13980159
   Hysteresis: the uniform state and the pattern are both stable for etaE from -4.3513842 to -2.2024783.
   Hysteresis: the uniform state and the pattern are both stable for etaE from 3.4078186 to 7.1398016.
+  (Stable to perturbations of the pattern's own period. Longer ones, which can change the number of stripes, are tested by continue pattern.)
   …
 
 From H1:

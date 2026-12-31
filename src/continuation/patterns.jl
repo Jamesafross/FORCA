@@ -643,6 +643,7 @@ function _follow_pattern(
             # a fold in this step: the parameter stands still along the branch there
             f = _find_fold(x -> arc(pts[end], t, x), t[end], h, tq[end])
             # not located exactly: the farther of the two points around it
+            isnothing(f) && _warn_rough_fold(name, pts[end].param, q.param)
             if isnothing(f) && t[end] * (q.param - pts[end].param) > 0
                 f = PatternPoint(q.param, q.U)
             elseif isnothing(f)
@@ -745,14 +746,23 @@ end
 
 # The fold in a step of length h: where the tangent's parameter part, `a` at the start and
 # `b` at the end, is zero, by false position (Illinois variant). `solve(x)` gives the point
-# at distance x and its tangent.
-function _find_fold(solve, a, h, b)
-    lo, hi, best, moved = 0.0, h, nothing, 0
-    for _ in 1:30
+# at distance x and its tangent. Nothing if the fold was not reached (`tol`: the parameter
+# part of the unit tangent there).
+function _find_fold(solve, a, h, b; tol=1e-6)
+    lo, hi, best, left, moved = 0.0, h, nothing, Inf, 0
+    for _ in 1:60
         x = (lo * b - hi * a) / (b - a)
         s = solve(x)
-        isnothing(s) && break
-        best, d = s[1], s[3][end]
+        if isnothing(s)
+            # no solution just there: try the middle of the stretch once
+            x = (lo + hi) / 2
+            s = solve(x)
+            isnothing(s) && break
+        end
+        d = s[3][end]
+        if abs(d) < left
+            best, left = s[1], abs(d)
+        end
         (abs(d) < 1e-9 || hi - lo < 1e-9 * h) && break
         if d * a > 0
             lo, a = x, d
@@ -768,7 +778,17 @@ function _find_fold(solve, a, h, b)
             moved = -1
         end
     end
-    return best
+    return left < tol ? best : nothing
+end
+
+function _warn_rough_fold(name, a, b)
+    lo, hi = minmax(a, b)
+    @warn @sprintf(
+        "A fold between %s = %.8g and %.8g could not be solved for: it is put at one of these values",
+        name,
+        lo,
+        hi
+    )
 end
 
 # Size of the two highest cosines of a pattern against its largest one: small if it is
@@ -838,8 +858,10 @@ end
 
 Intervals `(low, high)` of the parameter where a stable static pattern and
 the stable uniform state coexist, after [`pattern_stability!`](@ref). An end at
-one of the branch's `edges` or folds is exact; any other is accurate to one step along the
-branch.
+one of the branch's `edges` or folds is solved for (a warning says where a fold could not
+be); any other is accurate to one step along the branch. On a ring, "stable" is for
+perturbations of the pattern's own period: longer waves are tested by
+[`pattern_growths`](@ref) with `n_wavelengths` > 1.
 """
 function bistable_ranges(br::PatternBranch)
     pts = filter(q -> !isnan(q.growth) && !isnan(q.uniform_growth), br.points)

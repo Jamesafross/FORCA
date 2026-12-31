@@ -126,6 +126,7 @@ include("stability/steady_states.jl")
 include("delays/delays.jl")
 include("stability/field.jl")
 include("stability/field_2d.jl")
+include("stability/modes.jl")
 include("stability/events.jl")
 
 # continuation of the point model
@@ -296,6 +297,8 @@ export load_model,
     run_static,
     Onset,
     mode_peaks,
+    ranked_peaks,
+    spectra,
     find_onsets,
     use_set!,
     load_set,

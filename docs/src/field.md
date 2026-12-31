@@ -62,7 +62,7 @@ neighbouring wavenumber.
 
 ## Mode types
 
-The leading eigenvalue over all k classifies each instability:
+The eigenvalue at the peak of its growth over k classifies each instability:
 
 - `real`: k = 0, real (fold / branch point of the homogeneous state)
 - `hopf`: k = 0, complex (bulk oscillation)
@@ -78,6 +78,12 @@ The leading eigenvalue over all k classifies each instability:
   `k_max` ([`is_unselective`](@ref)): the kernels have died out there, so
   every short wave grows about equally and a simulation forms grid-scale
   structure that gets finer as the grid is refined
+
+A mode counts also where another one grows faster. The dispersion curve shows only the
+largest growth rate at each k, so a fast local oscillation can lie above a Turing or
+Turing–Hopf mode at every k. FORCA follows each eigenvalue from one wavenumber to the next
+([`unstable_modes`](@ref), [`find_onsets`](@ref)), and such a set is labelled `local+turing`.
+The events of `make field` are still the points where the first mode starts to grow.
 
 ## Output
 
