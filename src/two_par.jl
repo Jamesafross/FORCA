@@ -103,7 +103,8 @@ struct TwoParMap
     regions::Any
     warnings::Vector{String}
     model::Model
-    params::Any             # the parameter values of the set
+    # the parameter values of the set
+    params::Any
 end
 
 # The problem: level, parameter set, the two names and their ranges; X are the parameters
@@ -119,7 +120,8 @@ end
 _unscale(P::_Plane, X) = (P.lo[1] + X[1] * P.width[1], P.lo[2] + X[2] * P.width[2])
 _scale(P::_Plane, v) = [(v[1] - P.lo[1]) / P.width[1], (v[2] - P.lo[2]) / P.width[2]]
 function _params(P::_Plane, X)
-    return (v=_unscale(P, X); set_param(set_param(P.p, P.names[1], v[1]), P.names[2], v[2]))
+    v = _unscale(P, X)
+    return set_param(set_param(P.p, P.names[1], v[1]), P.names[2], v[2])
 end
 _inside(X; tol=1e-9) = all(x -> -tol <= x <= 1 + tol, X)
 
@@ -282,7 +284,11 @@ function _follow_onset(P::_Plane, type, X0, u0, dir; step=0.02, max_points=500, 
         # turned too sharply: smaller steps
         if dot(τn, τ) < 0.5
             ds /= 2
-            ds < dsmin ? (ending="lost"; break) : continue
+            if ds < dsmin
+                ending = "lost"
+                break
+            end
+            continue
         end
         push!(Xs, Xn)
         push!(rs, _with_peaks(P, Xn, c.r))
@@ -368,10 +374,13 @@ function _crossing(P::_Plane, type, other, Xa, ra, Xb, rb)
         q = _params(P, c.X)
         pk = mode_peaks(P.L, c.r.u, q; continuous_k=P.continuous_k, only=other)
         g = haskey(pk, other) ? pk[other].growth : -Inf
-        X, r, own = c.X,
-        (status=:ok, g=c.r.g, probe=get(pk, other, nothing), u=c.r.u, peaks=pk),
-        c.r.probe
-        (g > 0) == sa ? (lo=mid; rlo=c.r) : (hi = mid)
+        X, own = c.X, c.r.probe
+        r = (status=:ok, g=c.r.g, probe=get(pk, other, nothing), u=c.r.u, peaks=pk)
+        if (g > 0) == sa
+            lo, rlo = mid, c.r
+        else
+            hi = mid
+        end
         hi - lo < 1e-7 && break
     end
     # the wavenumber and frequency of both modes: k of the one with a pattern, ω of the one
@@ -517,8 +526,10 @@ struct _PatternLine
     p::Any
     X0::Vector{Float64}
     n::Vector{Float64}
-    kfun::Any                   # value of the second parameter => wavenumber
-    g::HalfWave                 # for its cosines; the wavenumber is set at each s
+    # value of the second parameter => wavenumber
+    kfun::Any
+    # for its cosines; the wavenumber is set at each s
+    g::HalfWave
 end
 _line_X(Lp::_PatternLine, s) = Lp.X0 .+ s .* Lp.n
 function _line_pg(Lp::_PatternLine, s)
@@ -535,7 +546,10 @@ function _line_newton(Lp::_PatternLine, U, v, c, d; max_iter=12, tol=1e-11)
     m = Lp.P.L.model
     U = copy(U)
     N = length(U)
-    F(U, v) = (pg=_line_pg(Lp, v); vec(pattern_residual(m, pg[1], pg[2], U)))
+    function F(U, v)
+        pg = _line_pg(Lp, v)
+        return vec(pattern_residual(m, pg[1], pg[2], U))
+    end
     A = zeros(N + 1, N + 1)
     for it in 1:max_iter
         f = F(U, v)
@@ -1167,7 +1181,9 @@ function two_parameter_curves(
             end
             Xs = vcat(reverse(bwd), fwd[2:end])
             us = vcat(reverse(ubwd), ufwd[2:end])
-            isempty(Xs) && (Xs, us=fwd, ufwd)
+            if isempty(Xs)
+                Xs, us = fwd, ufwd
+            end
             pts = [CurvePoint(_unscale(P, X), 0.0, 0.0, w) for (X, w) in zip(Xs, us)]
             rs = map(zip(Xs, us)) do (X, w)
                 q = _params(P, X)
@@ -1199,8 +1215,8 @@ function two_parameter_curves(
         for i in 1:(length(Xs) - 1)
             ra, rb = rs[i], rs[i + 1]
             (isnothing(ra.peaks) || isnothing(rb.peaks)) && continue
-            oa, ob = _others(ra.peaks, type == :fold ? :real : type),
-            _others(rb.peaks, type == :fold ? :real : type)
+            own = type == :fold ? :real : type
+            oa, ob = _others(ra.peaks, own), _others(rb.peaks, own)
             for other in union(keys(oa), keys(ob))
                 other == type && continue
                 type == :fold && other == :real && continue

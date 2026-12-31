@@ -698,11 +698,11 @@ equations:
             run=Forca.space_run_settings(cfg),
         )
         x = run.coords
-        front(t) = (
-            I=Forca.grid_values(run.G, run.sol(t), :I);
-            i=findlast(>(0.01), I);
-            x[i] + (I[i] - 0.01) / (I[i] - I[i + 1]) * (x[i + 1] - x[i])
-        )
+        function front(t)
+            I = Forca.grid_values(run.G, run.sol(t), :I)
+            i = findlast(>(0.01), I)
+            return x[i] + (I[i] - 0.01) / (I[i] - I[i + 1]) * (x[i + 1] - x[i])
+        end
         exact = 2 * sqrt(p.D * p.g * (p.R0 - 1))
         @test 0.98exact < front(2.0) - front(1.0) < exact
         # with immunity in stages the same steady state starts to oscillate
@@ -1139,4 +1139,5 @@ equations:
     include("outline.jl")
     include("sheet.jl")
     include("cli.jl")
+    include("quality.jl")
 end

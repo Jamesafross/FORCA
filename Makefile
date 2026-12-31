@@ -31,7 +31,7 @@ RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
 # make install: the folder on your PATH that gets the forca command
 BIN ?= $(HOME)/.local/bin
 
-.PHONY: help setup install test docs check continue diagram field onset sim explore pipeline bank models app app-setup clean
+.PHONY: help setup install test format docs check continue diagram field onset sim explore pipeline bank models app app-setup clean
 
 help:       ## list commands and modes
 	@$(RUN) help
@@ -48,6 +48,9 @@ install:    ## put the forca command on your PATH (a link in ~/.local/bin; BIN=f
 
 test:       ## run the test suite
 	$(JULIA) --project=. -e 'using Pkg; Pkg.test()'
+
+format:     ## format the Julia code (Blue style, see .JuliaFormatter.toml); CI checks it
+	$(JULIA) --project=@forca-format -e 'using Pkg; Pkg.add(name="JuliaFormatter", version="2.15.0"); using JuliaFormatter; format(".")'
 
 docs:       ## build the documentation site in docs/build
 	$(JULIA) --project=docs docs/make.jl

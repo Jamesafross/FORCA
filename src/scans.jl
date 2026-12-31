@@ -318,9 +318,8 @@ function tick!(pr::Progress, label=nothing; show=nothing)
         labs = if isnothing(show)
             first(sort(collect(pr.counts); by=x -> -x[2]), 6)
         else
-            [
-                (l, sum((c for (lab, c) in pr.counts if keeps_label(lab, [l])); init=0)) for l in show
-            ]
+            kept(l) = (c for (lab, c) in pr.counts if keeps_label(lab, [l]))
+            [(l, sum(kept(l); init=0)) for l in show]
         end
         cnt = isempty(labs) ? "" : "  |  " * join(("$l $c" for (l, c) in labs), ", ")
         @printf(

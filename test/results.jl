@@ -18,20 +18,23 @@ function check_results(res)
             "curve_points",
         )
     )
-    names = [b["name"] for b in d["branches"]]
-    @test allunique(names) && allunique(q["name"] for q in d["points"])
-    for b in d["branches"]
+    for b in values(d["branches"])
         n = length(b["param"])
         @test n > 0 && length(b["stable"]) == n && b["stable"] isa Vector{Bool}
         for key in ("values", "max", "min", "mean"), v in values(get(b, key, Dict()))
             @test length(v) == n
         end
-        @test b["type"] == "steady" ||
-            b["from"] == "set" ||
-            b["from"] in [q["name"] for q in d["points"]]
+        @test b["type"] == "steady" || b["from"] == "set" || haskey(d["points"], b["from"])
     end
-    @test all(q["branch"] in names for q in d["points"])
-    @test all(length(c["param"]) == length(c["param2"]) > 0 for c in d["curves"])
+    @test all(haskey(d["branches"], q["branch"]) for q in values(d["points"]))
+    @test all(length(c["param"]) == length(c["param2"]) > 0 for c in values(d["curves"]))
+    @test all(
+        haskey(d["points"], name) for c in values(d["curves"]) for
+        name in get(c, "points", [])
+    )
+    @test all(
+        haskey(d["curves"], name) for q in values(d["curve_points"]) for name in q["on"]
+    )
     file = joinpath(mktempdir(), "results.json")
     @test save_results(res, file) == file
     @test isequal(load_results(file), d) && isequal(load_results(dirname(file)), d)
@@ -52,14 +55,15 @@ end
     @test d["kind"] == "steady-state" &&
         d["param_name"] == "mu" &&
         d["parameters"]["omega"] == 1.0
-    h = only(d["points"])
-    @test (h["name"], h["type"]) == ("H1", "hopf") &&
+    h = d["points"]["H1"]
+    @test length(d["points"]) == 1 &&
+        h["type"] == "hopf" &&
         abs(h["param"]) < 1e-6 &&
         h["omega"] ≈ 1 &&
         collect(keys(h["state"])) == ["x", "y"]
-    s = only(b for b in d["branches"] if b["type"] == "steady")
+    s = only(b for b in values(d["branches"]) if b["type"] == "steady")
     @test s["stable"][argmin(s["param"])] && !s["stable"][argmax(s["param"])]
-    c = only(b for b in d["branches"] if b["type"] == "cycle")
+    c = d["branches"]["cycle_H1"]
     @test c["from"] == "H1" && all(c["stable"][2:end])
     @test c["max"]["x"][end] ≈ sqrt(c["param"][end]) rtol = 1e-3
     @test c["period"][end] ≈ 2π rtol = 1e-4
@@ -71,12 +75,16 @@ end
             ),
         ),
     )
-    @test d["param2_name"] == "r" && any(
-        q -> q["type"] == "CP" && abs(q["param"]) + abs(q["param2"]) < 1e-3,
-        d["curve_points"],
-    )
+    @test d["param2_name"] == "r" &&
+        d["curve_points"]["CP1"]["type"] == "cusp" &&
+        abs(d["curve_points"]["CP1"]["param"]) + abs(d["curve_points"]["CP1"]["param2"]) <
+        1e-3
+    # one curve, through both folds of the hysteresis loop
+    @test only(d["curves"]).first == "F1" &&
+        d["curves"]["F1"]["points"] == ["F1", "F2"] &&
+        d["curve_points"]["CP1"]["on"] == ["F1"]
     @test all(
-        isapprox(27h^2, 4r^3; atol=1e-3) for c in d["curves"] for
+        isapprox(27h^2, 4r^3; atol=1e-3) for c in values(d["curves"]) for
         (h, r) in zip(c["param"], c["param2"])
     )
     # numbers that JSON does not have

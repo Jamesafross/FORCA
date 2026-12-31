@@ -832,13 +832,10 @@ function parse_args(args; state=load_state())
     for (key, value) in options
         section, s = find_setting(settings, spec, key)
         # a list may be given as a,b
-        s.list &&
-            !startswith(value, "[") &&
-            (
-                occursin(',', value) ||
-                section in ("sample", "sim_sample", "pipeline", "compare")
-            ) &&
-            (value = "[$value]")
+        always_list = section in ("sample", "sim_sample", "pipeline", "compare")
+        if s.list && !startswith(value, "[") && (occursin(',', value) || always_list)
+            value = "[$value]"
+        end
         push!(overrides, "$section.$key=$value")
     end
     isempty(set) || push!(overrides, "$(spec.set)=$set")

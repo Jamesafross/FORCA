@@ -212,9 +212,8 @@ function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
                     best = λ
                 end
             end
-            previous = unique(z -> round(z; sigdigits=6), sort(found; by=real, rev=true))[1:min(
-                end, 3
-            )]
+            leading = sort(found; by=real, rev=true)
+            previous = unique(z -> round(z; sigdigits=6), leading)[1:min(end, 3)]
             best
         end for k in fs.ks
     ]

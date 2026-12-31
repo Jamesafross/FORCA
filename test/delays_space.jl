@@ -95,7 +95,7 @@ end
             n_seeds=1, periodic_orbits=false, max_steps_codim2=200, dsmax=0.05
         ),
     )
-    @test [c["type"] for c in check_results(res)["curves"]] == ["hopf"]
+    @test [k => c["type"] for (k, c) in check_results(res)["curves"]] == ["H1" => "hopf"]
     hopfs = [sp for br in res.equilibria for sp in br.specialpoint if sp.type == :hopf]
     @test length(hopfs) == 1
     @test abs(hopfs[1].param - π / 2) < 1e-3
@@ -177,8 +177,7 @@ end
         space=SpaceSettings(points=40, max_patterns=1, max_steps_pattern=40),
     )
     d = check_results(res)
-    @test d["kind"] == "space" &&
-        [b["name"] for b in d["branches"] if b["type"] == "pattern"] == ["pattern_1"]
+    @test d["kind"] == "space" && haskey(d["points"], d["branches"]["pattern_1"]["from"])
     bps = [sp.param for br in res.homogeneous for sp in br.specialpoint if sp.type == :bp]
     @test !isempty(bps)
     lapev = sort(-eigvals(Matrix(G.grid.lap))) ./ p.L^2

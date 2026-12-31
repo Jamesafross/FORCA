@@ -89,7 +89,8 @@ Base.@propagate_inbounds Base.setindex!(a::PointList{V}, x, i::Int) where {V} =
 struct PointBuffers{V}
     u::PointList{V}
     v::PointList{V}
-    du::PointList{V}                  # of all variables at stage 1, then at stage 2, …
+    # of all variables at stage 1, then at stage 2, …
+    du::PointList{V}
     d::PointList{V}
     # of all inputs, for each coefficient of the polynomial in time
     drive::PointList{V}
@@ -123,7 +124,8 @@ which needs more memory. It leaves the delay states in `y` as they are.
 mutable struct SheetStepper{R}
     F::R
     t::Float64
-    h::Float64                        # the next step to try
+    # the next step to try
+    h::Float64
     y::Vector{Float64}
     y_new::Vector{Float64}
     # last values of the drives and of ŝ, newest first; `times` is when they were taken
@@ -134,17 +136,22 @@ mutable struct SheetStepper{R}
     source_new::Matrix{Float64}
     source_grid::Matrix{Float64}
     drive_hat::Matrix{Float64}
-    source_of::Vector{Int}            # inputs with the same source share a column
-    shells::Vector{Float64}           # the different values of |k| on the grid,
-    shell_of::Vector{Int32}           # and the one of each coefficient
+    # inputs with the same source share a column
+    source_of::Vector{Int}
+    # the different values of |k| on the grid,
+    shells::Vector{Float64}
+    # and the one of each coefficient
+    shell_of::Vector{Int32}
     # of each source in time over the step: coefficients × powers (delays only)
     polynomials::Vector{Matrix{Float64}}
     delay_steps::Vector{Union{Nothing,DelayStep}}
-    delay_h::Float64                  # the step they are for
+    # the step they are for
+    delay_h::Float64
     # with `delays = :history`, instead of the polynomials and tables
     past::Union{Nothing,PastSources}
     simd::Bool
-    eight_points::Vector{PointBuffers{POINTS_AT_ONCE}}      # of each thread
+    # of each thread
+    eight_points::Vector{PointBuffers{POINTS_AT_ONCE}}
     one_point::Vector{PointBuffers{Float64}}
     abstol::Float64
     reltol::Float64

@@ -15,11 +15,14 @@
 # Before t = 0 the fields are taken to have been as they are at t = 0, so with a = ŝ - ŝ(0)
 #   ψ̂(k, t) = Ŵ(k, 0) ŝ(k, 0) + ∫₀ᵗ G(k, τ) a(k, t - τ) dτ.
 
-const DRIVE_HISTORY = 6             # values of ψ and ŝ that polynomials in time go through
-# in scales of the kernel: it is cut off after that, where e^{-20} = 2e-9
+# values of ψ and ŝ that polynomials in time go through
+const DRIVE_HISTORY = 6
+# how far back the sum goes, in scales of the kernel: it is cut off there, where
+# e^{-20} = 2e-9
 const HISTORY_REACH = 20.0
-const PANEL_POINTS = 16             # Gauss–Legendre points of a panel,
-# which is so short that k r of the finest wave grows by this much at most
+# Gauss–Legendre points of a panel
+const PANEL_POINTS = 16
+# a panel is so short that k r of the finest wave grows by this much at most
 const PANEL_PHASE = 14.0
 
 "The Bessel function J₀(z) for z ≥ 0, to about 1e-14."
@@ -29,8 +32,8 @@ function bessel_j0(z)
         n = ceil(Int, z / 2 + 3cbrt(z) + 20)
         return sum(cos(z * sinpi((i - 0.5) / n)) for i in 1:n) / n
     end
-    # the expansion for large z: sqrt(2/πz) Re(e^{i(z - π/4)} Σ aₙ (i/z)ⁿ), aₙ = Π
-    # (-(2j-1)²) / (8j)
+    # the expansion for large z: sqrt(2/πz) Re(e^{i(z - π/4)} Σ aₙ (i/z)ⁿ),
+    # aₙ = Π (-(2j-1)²) / (8j)
     term, total = complex(1.0), complex(1.0)
     for n in 1:14
         term *= -(2n - 1)^2 / (8n) * im / z
@@ -55,11 +58,14 @@ end
 # panels than long ones, so every shell (value of |k|) belongs to one of a few classes, with
 # a number of panels each.
 struct RingTable
-    panels::Vector{Int}                 # of each class
-    class_of::Vector{Int}               # of each shell
+    # of each class
+    panels::Vector{Int}
+    # of each shell
+    class_of::Vector{Int}
     # of each shell: points of the first panel, then of the second, …
     G::Vector{Vector{Float64}}
-    reach::Float64                      # in time
+    # in time
+    reach::Float64
 end
 
 const HISTORY_CLASSES = 8
@@ -138,8 +144,8 @@ function PastSources(F, start, source_of, shells, shell_of)
     for (j, inp) in enumerate(m.inputs)
         delayed[j] || continue
         σ = getproperty(p, inp.scale)
-        from_start[:, j] .=
-            [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k] .* view(start, :, source_of[j])
+        symbol = [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k]
+        from_start[:, j] .= symbol .* view(start, :, source_of[j])
     end
     order = sortperm(shell_of)
     first_of = [searchsortedfirst(view(shell_of, order), i) for i in 1:(length(shells) + 1)]

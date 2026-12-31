@@ -105,7 +105,9 @@ function mode_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=f
             (isnothing(only) || only == _mode_type(ks, i, λ))
             kr = _golden_max(x -> real(_leading(L, u, p, x)), ks[i - 1], ks[i + 1])
             λr = _leading(L, u, p, kr)
-            real(λr) > real(λ) && ((k, λ) = (kr, λr))
+            if real(λr) > real(λ)
+                k, λ = kr, λr
+            end
         end
         t = _mode_type(ks, i, λ)
         if (!haskey(peaks, t) || peaks[t].growth < real(λ))
@@ -116,8 +118,9 @@ function mode_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=f
     # peak (see unstable_modes)
     if n > 1 && g[2] > g[1] && ks[1] == 0 && _is_complex(λs[1])
         i = findfirst(i -> i == n || g[i] >= g[i + 1], 2:n) + 1
-        _mode_type(ks, i, λs[i]) == :turing &&
-            (peaks[:hopf] = Probe(g[1], :hopf, abs(imag(λs[1])), 0.0))
+        if _mode_type(ks, i, λs[i]) == :turing
+            peaks[:hopf] = Probe(g[1], :hopf, abs(imag(λs[1])), 0.0)
+        end
     end
     return peaks
 end
@@ -294,7 +297,9 @@ function find_onsets(
     for (dir, stop) in ((1, hi), (-1, lo))
         v, w, h = v0, u, h0
         peaks = mode_peaks(L, w, p; continuous_k, sign_only=true)
-        dir == 1 && (walk.growing = Set(t for (t, q) in peaks if q.growth > 0))
+        if dir == 1
+            walk.growing = Set(t for (t, q) in peaks if q.growth > 0)
+        end
         while dir * (stop - v) > 0
             vn = dir * (stop - v) <= h ? stop : v + dir * h
             wn = _follow_state(L, set_param(p, name, vn), w)
@@ -402,7 +407,9 @@ function _onset_range(cfg, name, v0; section="onset")
         _section(_section(cfg, "onset"), "ranges"),
         _section(_section(cfg, "sample"), "ranges"),
     )
-        isnothing(r) && haskey(sec, name) && (r = sec[name])
+        if isnothing(r) && haskey(sec, name)
+            r = sec[name]
+        end
     end
     for i in 1:2
         if isnothing(r) && get(cont, "param$i", "") == name && haskey(cont, "range$i")

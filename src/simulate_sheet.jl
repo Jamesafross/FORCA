@@ -54,15 +54,22 @@ end
 
 # one delayed or undelayed input on the sheet
 struct InputOnSheet
-    stages::Int                       # 0: no delay
-    W::Vector{Float64}                # Ŵ of each coefficient (no delay)
-    rate::Float64                     # c/σ
-    q::Vector{Float64}                # σ|k| of each coefficient
-    waves::Vector{ComplexF64}         # exponent a of each wave (kernel_waves)
+    # 0: no delay
+    stages::Int
+    # Ŵ of each coefficient (no delay)
+    W::Vector{Float64}
+    # c/σ
+    rate::Float64
+    # σ|k| of each coefficient
+    q::Vector{Float64}
+    # exponent a of each wave (kernel_waves)
+    waves::Vector{ComplexF64}
     # stage × wave: ψ̂ is the real part of the weighted sum, times
     weights::Matrix{ComplexF64}
-    exact::Vector{Float64}            # this factor for each coefficient (static_correction)
-    offset::Int                       # where its states start
+    # this factor for each coefficient (static_correction)
+    exact::Vector{Float64}
+    # where its states start
+    offset::Int
 end
 
 n_input_states(inp::InputOnSheet) = 2 * inp.stages * length(inp.waves)
@@ -758,7 +765,10 @@ point. 1: identical everywhere; near 0: unrelated phases, or a travelling
 wave. NaN if nothing changes in time.
 """
 function synchrony(frames)
-    variance(X) = (M=sum(X) ./ length(X); sum(x -> (x .- M) .^ 2, X) ./ length(X))
+    function variance(X)
+        M = sum(X) ./ length(X)
+        return sum(x -> (x .- M) .^ 2, X) ./ length(X)
+    end
     single = _mean(variance(frames))
     return single > 0 ? variance(_mean.(frames)) / single : NaN
 end
@@ -874,7 +884,9 @@ function classify_dynamics(res::SheetRun; window=Inf, variable=nothing, tol=1e-4
         )
         oscillating = length(ωs) > length(points) / 2
         moving, rearranging = reshaping && oscillating, reshaping && !oscillating
-        moving && (ω = middle(ωs))
+        if moving
+            ω = middle(ωs)
+        end
     end
     if has_bulk
         ω = oscillation_frequency(t, μ)

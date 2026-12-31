@@ -92,10 +92,11 @@ function _fill_in(m, p, name, values, states, step)
                 u, ok = newton(
                     m, set_param(p, name, v), (1 - t) .* states[i - 1] .+ t .* states[i]
                 )
-                ok &&
-                    _state_distance(u, states[i]) <=
-                    2 * _state_distance(states[i - 1], states[i]) + 1e-6 &&
-                    (push!(vs, v); push!(us, u))
+                gap = _state_distance(states[i - 1], states[i])
+                if ok && _state_distance(u, states[i]) <= 2gap + 1e-6
+                    push!(vs, v)
+                    push!(us, u)
+                end
             end
         end
         push!(vs, values[i])
@@ -1047,10 +1048,12 @@ function _test_wavelengths(m::Model, p, br::PatternBranch, v0, n)
         ),
     )
         pq = set_param(p, br.name, q.param)
-        growth, bends = if sheet
-            (g=_stripe_growth(m, pq, br.k, q.U; n_wavelengths=n); (g.breaking, g.bending > 0))
+        if sheet
+            g = _stripe_growth(m, pq, br.k, q.U; n_wavelengths=n)
+            growth, bends = g.breaking, g.bending > 0
         else
-            (maximum(pattern_growths(m, pq, br.k, q.U; n_wavelengths=n)), false)
+            growth = maximum(pattern_growths(m, pq, br.k, q.U; n_wavelengths=n))
+            bends = false
         end
         push!(
             lines,
@@ -1111,9 +1114,10 @@ function run_continue(cfg, what::Symbol)
     end
     e = _section(cfg, "continuation")
     m, p, L, u = load_set(cfg, "continuation")
-    isnothing(m.space) ||
-        haskey(e, "k") ||
-        (e = merge(e, Dict("k" => 2π / domain_length(m, p))))      # one wave on the domain
+    if !isnothing(m.space) && !haskey(e, "k")
+        # one wave on the domain
+        e = merge(e, Dict("k" => 2π / domain_length(m, p)))
+    end
     line, on_line = continuation_line(cfg), true
     if isnothing(line)
         name, range = continuation_parameter(cfg, p)

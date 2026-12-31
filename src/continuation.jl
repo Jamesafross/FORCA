@@ -68,7 +68,9 @@ function continuation_settings(cfg)
         "verbosity",
         "delay_nodes",
     )
-        haskey(e, k) && (kw[Symbol(k)] = Int(e[k]))
+        if haskey(e, k)
+            kw[Symbol(k)] = Int(e[k])
+        end
     end
     for k in ("ds", "dsmax", "dsmax_po")
         if haskey(e, k)

@@ -44,7 +44,10 @@ third of the window, as a logarithm.
 """
 function pattern_change(res::SheetRun; window=Inf)
     idx = findall(>=(res.sol.t[end] - window), res.sol.t)
-    P = [(x=Float64.(view(res.sol.u[i], :, 1)); x .- _mean(x)) for i in idx]
+    P = map(idx) do i
+        x = Float64.(view(res.sol.u[i], :, 1))
+        return x .- _mean(x)
+    end
     sizes = norm.(P)
     all(>(0), sizes) || return (; shape=NaN, size=NaN)
     third = max(1, length(P) ÷ 3)
