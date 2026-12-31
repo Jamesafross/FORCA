@@ -10,6 +10,7 @@
 ```
 
 [Get started](getting_started.md)
+[The browser app](app.md)
 [Examples](projects/index.md)
 [Source on GitHub](https://github.com/Jamesafross/FORCA)
 
@@ -26,6 +27,15 @@ This diagram takes two commands:
 forca use wilson-cowan
 forca continue
 ```
+
+## In your browser
+
+The same commands run from a page in your browser. Choose a model, type in parameter values and press Run:
+
+[![The browser app showing the bifurcation diagram and the two-parameter diagram of the Wilson–Cowan model](assets/app/wilson_cowan.png)](app.md)
+
+The app runs on your own computer and comes with Forca: `forca app-setup` once, then `forca app`.
+[See what it can do](app.md).
 
 Forca is young research software, tested on Linux only. Its continuation of steady states and limit cycles is done by
 [BifurcationKit.jl](https://github.com/bifurcationkit/BifurcationKit.jl). MIT licence.

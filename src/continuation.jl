@@ -9,7 +9,8 @@
 #      (skipping curves already found); Bogdanov–Takens, cusp, Bautin (GH),
 #      zero-Hopf and Hopf–Hopf points are detected.
 #   4. Periodic orbits from every Hopf (orthogonal collocation); folds of
-#      cycles, period doublings and Neimark–Sacker points are detected.
+#      cycles, period doublings and Neimark–Sacker points are detected, and
+#      the cycles of twice the period are followed from each doubling.
 #   5. From BT / ZH / HH points, switch onto the curves that start there.
 #
 # Written against BifurcationKit v0.9.
@@ -30,6 +31,9 @@ Numerical settings for [`explore`](@ref). All can be set in the
 - `max_steps_po = 300`: steps per periodic-orbit branch
 - `dsmax_po = 0.05`: maximum step along periodic-orbit branches (raise it when
   the main parameter spans a wide range, e.g. tens or hundreds of units)
+- `period_doublings = 3`: how many period doublings in a row to follow: from each one the
+  cycles of twice the period, and from theirs the next ones. 0: only mark them. Each takes
+  twice the mesh of the one before
 - `switch_at_codim2 = true`: follow the curves that start at BT / ZH / HH points
 - `verbosity = 0`: BifurcationKit verbosity (0 silent … 3 very chatty)
 - `delay_nodes = 24`: DDE models only: Chebyshev nodes of the eigenvalue
@@ -51,6 +55,7 @@ Base.@kwdef struct ContinuationSettings
     po_mesh::Tuple{Int,Int} = (40, 4)
     max_steps_po::Int = 300
     dsmax_po::Float64 = 0.05
+    period_doublings::Int = 3
     switch_at_codim2::Bool = true
     verbosity::Int = 0
     delay_nodes::Int = 24
@@ -65,6 +70,7 @@ function continuation_settings(cfg)
         "max_steps",
         "max_steps_codim2",
         "max_steps_po",
+        "period_doublings",
         "verbosity",
         "delay_nodes",
     )
@@ -486,15 +492,32 @@ function summarize(res; io=stdout)
             )
         end
     end
-    println(io, "== Periodic-orbit branches: ", length(res.orbits))
-    for o in res.orbits, e in o.branch.events
+    cycles = _named_orbits(res)
+    println(io, "== Periodic-orbit branches: ", length(cycles))
+    hopfs = [o.from.param for o in res.orbits]
+    for (o, q) in enumerate(cycles), (i, e) in enumerate(q.cycle.events)
+        from = if isempty(q.parent)
+            "Hopf at $s1 = $(round(hopfs[o], sigdigits = 6))"
+        else
+            q.name
+        end
         println(
             io,
-            "  from Hopf at $s1 = $(round(o.from.param, sigdigits = 6)): ",
-            PO_LABELS[e.type],
-            " at $s1 = $(round(e.value, sigdigits = 6))",
+            "  from $from: $(PO_LABELS[e.type]) at $s1 = $(round(e.value, sigdigits = 6))",
+            e.type == :pd ? " ($(q.points[i]))" : "",
+            haskey(q.cycle.notes, i) ? ": $(q.cycle.notes[i])" : "",
         )
     end
+end
+
+# Every branch of limit cycles by name: those from the Hopf points H1, H2, … and those that
+# branch off them
+function _named_orbits(res)
+    names = _point_names(res)
+    from(o) = only(
+        name for ((b, i), name) in names if res.equilibria[b].specialpoint[i] === o.from
+    )
+    return named_cycles([from(o) => o.branch for o in res.orbits])
 end
 
 """
@@ -505,7 +528,7 @@ Write the branches as CSV files in `dir`, which [`read_diagram`](@ref) and
 
 - `equilibria.csv`: branch, param1, every record variable, stable
 - `special_points.csv`: branch, type (fold, hopf, bp), param1, record variables
-- `periodic_orbits.csv`: orbit, param1, max and min of every record
+- `periodic_orbits.csv`: orbit (the number of the branch), param1, max and min of every record
   variable over the orbit, period, stable (from the Floquet multipliers)
 - `orbit_points.csv`: bifurcations of periodic orbits (fold of cycles,
   period doubling, Neimark–Sacker, branch point), with max / min there
@@ -547,12 +570,13 @@ function save_continuation(res, dir)
             )
         end
     end
+    cycles = _named_orbits(res)
     mm = join(("$(r)_max,$(r)_min" for r in rec), ",")
     extremes(low, high) = join((x for (l, h) in zip(low, high) for x in (h, l)), ",")
     open(joinpath(dir, "periodic_orbits.csv"), "w") do io
         println(io, "orbit,$s1,", mm, ",period,stable")
-        for (o, ob) in enumerate(res.orbits), i in eachindex(ob.branch.values)
-            c = ob.branch
+        for (o, q) in enumerate(cycles), i in eachindex(q.cycle.values)
+            c = q.cycle
             println(
                 io,
                 o,
@@ -569,7 +593,7 @@ function save_continuation(res, dir)
     end
     open(joinpath(dir, "orbit_points.csv"), "w") do io
         println(io, "orbit,type,$s1,", mm)
-        for (o, ob) in enumerate(res.orbits), e in ob.branch.events
+        for (o, q) in enumerate(cycles), e in q.cycle.events
             println(io, o, ",", e.type, ",", e.value, ",", extremes(e.low, e.high))
         end
     end
