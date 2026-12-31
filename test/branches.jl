@@ -438,6 +438,8 @@ end
         (Q=-1.0,) => [:fold, :fold, :hopf],
         (c2=11.0,) => [:fold, :fold, :hopf],
         (c1=15.0,) => [:fold, :fold, :hopf, :hopf],
+        # the eigenvalues become complex within the step that crosses the second fold
+        (c3=12.5,) => [:fold, :fold, :hopf],
     )
         p = model_params(m; change...)
         b = only(Forca.equilibrium_branches(m, p, "P", (0.0, 2.5); settings))

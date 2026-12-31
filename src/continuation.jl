@@ -332,13 +332,14 @@ end
 # A simple real eigenvalue crossing zero is reported by BifurcationKit as a branch point
 # (:bp) even when it is a fold (saddle-node), e.g. in one-variable models. Relabel a :bp as
 # :fold when the branch turns round in the parameter there, so that folds are always named
-# and continued as folds.
+# and continued as folds. The same for a :nd where one eigenvalue crosses: a fold where the
+# two real eigenvalues also become a complex pair within the same step.
 function _mark_turning_points!(br)
     ps = br.branch.param
     n = length(ps)
     drop = Int[]
     for (i, sp) in pairs(br.specialpoint)
-        sp.type == :bp || continue
+        sp.type == :bp || (sp.type == :nd && abs(sp.δ[1]) == 1) || continue
         j = sp.idx
         (2 <= j <= n - 1) || continue
         # compare a few steps either side: points located by bisection can repeat a value
