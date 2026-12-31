@@ -31,7 +31,9 @@ struct CycleBranch
     high::Matrix{Float64}
     multiplier::Vector{Float64}
     events::Vector{CycleEvent}
+    shrank::Bool                # ends where the cycles shrink to nothing, at another Hopf point
 end
+CycleBranch(values, period, low, high, multiplier, events) = CycleBranch(values, period, low, high, multiplier, events, false)
 
 # A multiplier counts as unstable above this: the numerical error of one that is exactly 1 is far smaller
 const MULTIPLIER_LIMIT = 1 + 1e-4
@@ -98,6 +100,12 @@ function cycles_from_hopf(m::Model, p, name, br, i, range; settings = Continuati
     states = [Matrix(o.u) for o in orbits]
     good = findall(x -> all(isfinite, x), states)       # a failed last step can be NaN
     good = good[1:_steps_that_count(values[good], [orbits[j].t[end] - orbits[j].t[1] for j in good])]
+    # where the cycles shrink to nothing at another Hopf point, the last steps can be the steady state itself: not cycles
+    swing(x) = maximum(maximum(x, dims = 2) .- minimum(x, dims = 2))
+    swings = swing.(states[good])
+    last_cycle = something(findlast(>(1e-6 * maximum(swings; init = 0.0)), swings), 0)
+    shrank = last_cycle < length(good)
+    good = good[1:last_cycle]
     values, orbits, states = values[good], orbits[good], states[good]
     μ = [floquet_multipliers(m, set_param(p, name, v), o.t, x) for (v, o, x) in zip(values, orbits, states)]
     extreme(f) = [f(x[j, :]) for x in states, j in idx]
@@ -110,7 +118,7 @@ function cycles_from_hopf(m::Model, p, name, br, i, range; settings = Continuati
     end
     events = _cycle_events(values, period, low, high, μ)
     isnothing(ending) || push!(events, CycleEvent(ending..., low[end, :], high[end, :]))
-    return CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events)
+    return CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
 end
 
 # The side of a Hopf point its cycles are on: 1 for larger parameter values, -1 for smaller. The branch has to be started that way:

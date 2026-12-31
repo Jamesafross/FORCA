@@ -124,5 +124,7 @@ them is stable.
 - [Model files](../model_files.md) has the full format of a model file.
 - [The parameter file](../parameters.md) lists every setting.
 - [Continuation](../continuation.md) explains the method and every option of the diagram.
+- [From a sweep to bifurcations](@ref tutorial_sweep) starts from a large model and rough
+  bounds, and finds the interesting sets first.
 - [Exploring parameter space](../exploring.md) samples and sweeps many parameter sets
   at once.

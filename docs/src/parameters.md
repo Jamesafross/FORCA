@@ -28,6 +28,7 @@ values for one run without editing the file:
 
 - `b=2.5`: a model parameter (anything in the model's `parameters`)
 - `continuation.range1=[-20.0,0.0]`: any setting, as `section.key=value` in TOML syntax
+- `sample.ranges.b=[1.0,2.0]`: the range of one parameter in `[sample.ranges]`; the others stay
 - `model=gap-all`: another model with the same parameter file
 - `field.kernel=gaussian`, `c=inf`
 

@@ -241,8 +241,11 @@ function _edge_point(P::_Plane, type, X, Y, u, near)
     i = argmin([min(abs(Z[1]), abs(Z[1] - 1)), min(abs(Z[2]), abs(Z[2] - 1))])
     n = zeros(2); n[3-i] = 1.0
     Z[i] = round(Z[i])
-    c = _correct(P, type, Z, n, u, NaN, 0.05; near)
-    return c.ok && _inside(c.X; tol = 1e-6) ? (clamp.(c.X, 0, 1), c.r) : nothing
+    for reach in (0.05, 0.005, 5e-4)          # shorter where the state changes fast along the edge and is lost
+        c = _correct(P, type, Z, n, u, NaN, reach; near)
+        c.ok && _inside(c.X; tol = 1e-6) && return clamp.(c.X, 0, 1), c.r
+    end
+    return nothing
 end
 
 # Why a curve could not go on: its mode changed kind (from the trend of k and ω along it)
@@ -642,10 +645,17 @@ function _region_name(P::_Plane, X0, u0, X, near_pf, pattern_side, unknown)
     function walk(path)
         u = u0
         for (A, B) in zip(path[1:end-1], path[2:end])
-            n = max(1, ceil(Int, norm(B .- A) / 0.005))
-            for i in 1:n
-                u = _follow_state(P.L, _params(P, A .+ (B .- A) .* (i / n)), u)
-                isnothing(u) && return nothing
+            h0 = min(1.0, 0.005 / max(norm(B .- A), 1e-12))
+            t, h = 0.0, h0
+            while t < 1
+                tn = min(t + h, 1.0)
+                w = _follow_state(P.L, _params(P, A .+ (B .- A) .* tn), u)
+                if isnothing(w)          # it changes fast here: smaller steps, or it is gone
+                    h /= 2
+                    h < 1e-3 * h0 && return nothing
+                    continue
+                end
+                t, u, h = tn, w, min(2h, h0)
             end
         end
         return u

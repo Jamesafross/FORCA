@@ -87,7 +87,7 @@ end
 """
     apply_overrides!(cfg, overrides)
 
-Apply `key=value` / `section.key=value` overrides to a loaded config (see
+Apply `key=value` / `section.key=value` / `sample.ranges.key=[lo,hi]` overrides to a loaded config (see
 [`load_config`](@ref)) and record them in `cfg["_overrides"]` (unless
 `record = false`). Changing
 `model` or a kernel reloads the model.
@@ -106,7 +106,11 @@ function apply_overrides!(cfg, overrides; reload = true, record = true)
         section, name = occursin('.', key) ? split(key, '.', limit = 2) : ("parameters", key)
         haskey(cfg, section) || (cfg[section] = Dict{String,Any}())
         section == "field" && (startswith(name, "kernel") || name == "dimension") && (needs_reload = true)
-        cfg[section][name] = _parse_value(val)
+        if startswith(name, "ranges.")          # one parameter of a table of ranges: sample.ranges.etaE=[0,5] or 0,5
+            get!(cfg[section], "ranges", Dict{String,Any}())[String(name[8:end])] = _parse_value(startswith(val, "[") ? val : "[$val]")
+        else
+            cfg[section][name] = _parse_value(val)
+        end
     end
     reload && needs_reload && _load_model!(cfg)
     if reload && haskey(cfg, "_model")

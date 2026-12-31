@@ -27,6 +27,7 @@ makedocs(
             "Tutorial 6: Predator and prey" => "tutorials/predator_prey.md",
             "Tutorial 7: The Morris–Lecar neuron" => "tutorials/morris_lecar.md",
             "Tutorial 8: The Lorenz system" => "tutorials/lorenz.md",
+            "Tutorial 9: From a sweep to bifurcations" => "tutorials/sweep_to_bifurcations.md",
         ],
         "Guide" => [
             "The forca command" => "command.md",

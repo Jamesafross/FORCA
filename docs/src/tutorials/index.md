@@ -3,7 +3,9 @@
 These tutorials start with the smallest possible model, one equation and one
 parameter, and add one idea at a time. Each one goes from the model file,
 through `make continue`, to the XPP-style diagram, and every model and
-parameter file used here ships with Forca in `examples/`.
+parameter file used here ships with Forca in `examples/`. The last one is different: a
+model with twenty parameters, where the first question is where to look. It uses the
+`forca` command and the files in `projects/example-neural-field/`.
 
 New to Forca? [Rabbits and foxes](@ref project_rabbits_foxes) goes through a whole
 project with the `forca` command, from the folder to the results, and
@@ -19,6 +21,7 @@ project with the `forca` command, from the folder to the results, and
 | 6 | [Predator and prey](@ref tutorial_predator_prey) | Rosenzweig–MacArthur | `expressions`, several steady states, transcritical bifurcations |
 | 7 | [The Morris–Lecar neuron](@ref tutorial_morris_lecar) | Morris–Lecar | many parameters, a fold of cycles and bistability, step sizes |
 | 8 | [The Lorenz system](@ref tutorial_lorenz) | Lorenz | three variables, `record`, symmetry and chaos |
+| 9 | [From a sweep to bifurcations](@ref tutorial_sweep) | E–I neural field with gap junctions | bounds, sampling, choosing a set, patterns, cycles and hysteresis, a map in two parameters |
 
 To follow along, clone the repository and run `make setup` once (see
 [Getting started](../getting_started.md)). Every command below is run from the repository

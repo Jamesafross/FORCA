@@ -95,6 +95,27 @@ end
     @test abs(real(λ)) < 1e-6 && isapprox(abs(imag(λ)), o.ω; rtol = 1e-6)
 end
 
+@testset "onsets where the steady state changes fast" begin
+    # near etaE = -2 the uniform state climbs steeply, and the branch takes steps that Newton cannot follow at once
+    cfg = load_config(joinpath(NF, "params", "neural-field-sweep.toml"); overrides = ["continuation.set=bank:hysteresis", "field.n_k=60"])
+    m, p, L, u = Forca.load_set(cfg, "continuation")
+    br = only(Forca.steady_branches(L, p, "etaE", (-10.0, 15.0)))
+    found = sort([(o.param, o.type) for o in br.onsets])
+    @test last.(found) == [:turing, :hopf, :hopf, :turing]
+    @test first.(found) ≈ [-2.2024783, -2.0175133, 0.5765344, 3.4078186] atol = 1e-5
+    # the cycles between the two Hopf points end where they meet the second one, not in a false bifurcation of the steady state
+    H2 = only(q for q in Forca.named_points([br]) if q.name == "H2")
+    c = Forca.follow_cycle(L, p, "etaE", (-10.0, 15.0), H2, br)
+    @test all(c.high .> c.low) && minimum(c.values) > -2.0176
+    @test [e.type for e in c.events] == [:fold] && isapprox(c.events[1].value, 0.68; atol = 2e-3)
+    @test c.shrank && isempty(Forca._cycle_warning(c, "etaE", (-10.0, 15.0)))
+    # the same in two parameters: every curve reaches the edge of the box, and the regions beside the steep part have names
+    map = two_parameter_curves(L, p, u, ("etaE", "sigmaIE"), (-10.0, 15.0), (1.5, 8.0); patterns = false)
+    @test all(c -> all(==("edge"), c.ends), map.curves)
+    @test all(c -> all(q -> any(isapprox.(q.p[2], (1.5, 8.0); atol = 1e-9)), c.points[[1, end]]), map.curves)
+    @test !("uniform state gone" in map.regions.names) && "Bulk oscillation" in map.regions.names
+end
+
 @testset "forca continue pattern" begin
     dir = mktempdir()
     write(joinpath(dir, "ring.yaml"), """
