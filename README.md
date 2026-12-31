@@ -1,5 +1,7 @@
 # Forca.jl
 
+Website and documentation: [forcabif.org](https://forcabif.org)
+
 A modern XPP/AUTO equivalent in Julia. Define a model in a YAML file and get
 automatic bifurcation exploration on top of
 [BifurcationKit.jl](https://github.com/bifurcationkit/BifurcationKit.jl):
