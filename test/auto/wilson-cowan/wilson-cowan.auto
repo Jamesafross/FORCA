@@ -1,0 +1,10 @@
+# What AUTO does: follow the rest state in the input P at Q = -0.5, round its two folds.
+names = dict(unames={1: 'E', 2: 'I'}, parnames={1: 'P', 2: 'Q'})
+accuracy = dict(EPSL=1e-9, EPSU=1e-9, EPSS=1e-7)
+
+# IPS=1: steady states; ISP=2 and ILP=1: find Hopf points and folds; stop at P = 2.5
+steady = run(e='wilson-cowan', NDIM=2, IPS=1, ISP=2, ILP=1, ICP=['P'],
+             DS=0.001, DSMIN=1e-6, DSMAX=0.01, NMX=5000, NPR=0, UZSTOP={'P': 2.5},
+             **names, **accuracy)
+
+save(steady, 'wilson-cowan')
