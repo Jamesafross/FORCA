@@ -260,7 +260,7 @@ def warnings(folder: Path) -> list[str]:
 TWO_PAR_STYLE = {"turing": ("blue", "solid", "Turing"), "hopf": ("red", "dash", "Hopf"),
                  "turing_hopf": ("purple", "dashdot", "Turing–Hopf"), "fold": ("green", "solid", "saddle-node"),
                  "real": ("orange", "dot", "branch point"), "pattern_fold": ("#2a78d6", "dot", "saddle-node of patterns")}
-# One numeral for each region name, the same in every figure: a copy of REGION_NUMERALS in src/two_par.jl
+# One numeral for each region name, the same in every figure: a copy of REGION_NUMERALS in src/continuation/two_par.jl
 # (test/two_par.jl checks that they agree). Other names take VIII, IX, ... in alphabetical order.
 REGION_NUMERALS = {"Uniform state": "I", "Steady state stable": "I", "Bistability": "II", "Perhaps bistable": "II?", "Turing": "III",
                    "Turing + bulk oscillation": "IV", "Bulk oscillation": "V", "Oscillation (Hopf)": "V",
