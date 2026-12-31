@@ -34,7 +34,16 @@ equations:
   R5: next*(R4 - R5)
   R6: next*(R5 - R6)
   R7: next*(R6 - R7)
-diffusion: {S: D, I: D, R1: D, R2: D, R3: D, R4: D, R5: D, R6: D, R7: D}
+diffusion:
+  S: D
+  I: D
+  R1: D
+  R2: D
+  R3: D
+  R4: D
+  R5: D
+  R6: D
+  R7: D
 space:
   length: L
   points: 1000
