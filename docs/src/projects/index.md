@@ -27,7 +27,8 @@ export FORCA_PROJECTS=~/my-projects
 ```
 
 `forca use NAME`, `-m MODEL` and the browser app then find them like the examples (and before them, if two have the
-same name). Several folders are separated by `:`. Results go to `results/` in the Forca folder.
+same name). Several folders are separated by `:`. Results go to `results/` in the Forca folder, or to the folder you
+set as `FORCA_RESULTS` in the same way.
 
 ## Adding an example to Forca
 

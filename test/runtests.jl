@@ -89,6 +89,9 @@ equations:
             @test Forca.CLI.find_params("my-params") == params
             @test Forca.resolve_model_path("my-fold", pwd()) == joinpath(dir, "mine", "models", "my-fold.yaml")
             @test Forca.CLI.results_root(params) == joinpath(ROOT, "results")
+            withenv("FORCA_RESULTS" => joinpath(dir, "out")) do
+                @test Forca.CLI.results_root(params) == Forca.CLI.results_root(GAP_II) == joinpath(dir, "out")
+            end
         end
     end
 end
