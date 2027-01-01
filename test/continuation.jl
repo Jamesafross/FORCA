@@ -152,25 +152,7 @@ end
 @testset "static patterns: branch, folds, stability" begin
     # one population, u' = -u + w ⊗ f(u): weakly nonlinear theory says which way the
     # pattern branches off
-    ring = load_model(tmp_model("""
-    name: ring
-    parameters:
-      beta: 1.0
-      h: 0.0
-      A: -8.0   # Ŵ < 0 for this kernel, so A < 0 excites wavelengths near 2π sigma
-      sigma: 1.0
-    variables:
-      u: [-3.0, 3.0]
-    equations:
-      u: -u + A*Psi
-    field:
-      inputs:
-        Psi:
-          source: 1/(1 + exp(-beta*(u - h)))
-          kernel: wizard_hat
-          scale: sigma
-    record: [u]
-    """))
+    ring = load_model(RING_MODEL)
     W(k) = -8.0 * kernel_transfer(:wizard_hat, 1.0, Inf, k)
     outcomes = map((0.0, 1.5)) do h
         p = model_params(ring; h, beta=0.9)

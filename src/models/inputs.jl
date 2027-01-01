@@ -1,0 +1,89 @@
+# inputs.jl
+# The nonlocal inputs of a field model: checks of the kernels, and changing the kernel or the
+# dimension of a model that is already loaded.
+
+"""
+    check_kernel_signs(inputs; model = "")
+
+Refuse a kernel that changes sign (the wizard hat). It is applied to the
+models that ask for it with `nonnegative_kernels: true` in their `field`
+section, such as models of several populations where the sign of a connection
+belongs in its synaptic strength.
+"""
+function check_kernel_signs(inputs; model="")
+    bad = [inp.name for inp in inputs if kernel_weight(inp.kernel) == 0.0]
+    isempty(bad) && return nothing
+    return error(
+        "The file of model \"$model\" asks for non-negative kernels (field.nonnegative_kernels), " *
+        "but $(join(bad, ", ")) would use a wizard hat, which changes sign. Use an exponential or gaussian kernel.",
+    )
+end
+
+"""
+    set_kernel!(m, kernel; input = "all")
+
+Change the kernel of one field input (or of all of them). The hidden weight
+parameter of the input changes with it; rebuild parameters afterwards with
+[`model_params`](@ref) or call [`kernel_weights`](@ref) to update an
+existing NamedTuple.
+"""
+function set_kernel!(m::Model, kernel; input="all")
+    k = Symbol(kernel)
+    k in KERNELS || error("Unknown kernel '$k'. Known: $(join(KERNELS, ", "))")
+    old = [inp.kernel for inp in m.inputs]
+    for inp in m.inputs
+        if (input == "all" || String(inp.name) == String(input))
+            inp.kernel = k
+        end
+    end
+    try
+        m.nonnegative_kernels && check_kernel_signs(m.inputs; model=m.name)
+    catch
+        foreach((inp, o) -> inp.kernel = o, m.inputs, old)
+        rethrow()
+    end
+    return m
+end
+
+"""
+    set_field_dimension!(m, d)
+
+Put the neural field `m` on a line or ring (`d = 1`, the default) or on a
+sheet (`d = 2`). Every field analysis (dispersion relation, regimes,
+sampling) then uses the kernels of that dimension. In a parameter file:
+`dimension = 2` in `[field]`.
+"""
+function set_field_dimension!(m::Model, d)
+    d in (1, 2) || error("field.dimension must be 1 or 2, got $d")
+    isempty(m.inputs) &&
+        d == 2 &&
+        error(
+            "Model \"$(m.name)\" has no field inputs; for a 2D reaction–diffusion model set dimensions: 2 in its space section",
+        )
+    foreach(inp -> inp.dimension = d, m.inputs)
+    return m
+end
+
+"Number of space dimensions of the neural field: 1 (line or ring) or 2 (sheet)."
+field_dimension(m::Model) = isempty(m.inputs) ? 1 : m.inputs[1].dimension
+
+"""
+    kernel_weights(m, p)
+
+`p` with the hidden weight parameter of every field input set to the total
+weight of its current kernel.
+"""
+function kernel_weights(m::Model, p)
+    isempty(m.inputs) && return p
+    w = NamedTuple{Tuple(Symbol("weight_", inp.name) for inp in m.inputs)}(
+        Tuple(kernel_weight(inp.kernel) for inp in m.inputs)
+    )
+    return merge(p, w)
+end
+
+"""
+    diffusion_coefficients(m, p)
+
+Diffusion coefficient of each variable (0 for variables without diffusion).
+"""
+diffusion_coefficients(m::Model, p) = m.diffusion_oop([x for x in values(p)])

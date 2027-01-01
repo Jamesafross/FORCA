@@ -4,7 +4,7 @@
 #
 # The first parameter stays an ordinary continuation parameter, and the second is
 # made to follow it: LinkedParameters holds the parameter values and changes the second
-# whenever the first is set. Everything else (BifurcationKit, onset.jl, patterns.jl,
+# whenever the first is set. Everything else (BifurcationKit, onset.jl, patterns/,
 # cycles.jl, …) only sees one parameter that moves, kernels and conduction delays included.
 
 """

@@ -84,22 +84,20 @@ function run_select(cfg)
     sets = pipeline_sets(cfg)
     dir = results_dir(cfg, "select")
     base = splitext(basename(cfg["_source"]))[1]
-    paths = String[]
-    open(joinpath(dir, "sets.csv"), "w") do io
-        names = isempty(sets) ? String[] : sort(collect(keys(sets[1].values)))
-        println(io, "file,", join(names, ","))
-        for (i, s) in enumerate(sets)
-            path = joinpath(dir, @sprintf("%s_set%02d_%s.toml", base, i, s.label))
-            write_param_file(cfg, path; values=s.values)
-            push!(paths, path)
-            println(
-                io,
-                basename(path),
-                ",",
-                join((@sprintf("%.8g", s.values[nm]) for nm in names), ","),
-            )
-        end
+    names = isempty(sets) ? String[] : sort(collect(keys(sets[1].values)))
+    paths = map(enumerate(sets)) do (i, s)
+        path = joinpath(dir, @sprintf("%s_set%02d_%s.toml", base, i, s.label))
+        write_param_file(cfg, path; values=s.values)
+        return path
     end
+    write_csv(
+        joinpath(dir, "sets.csv"),
+        ["file"; names],
+        (
+            [basename(path); [sig(s.values[name], 8) for name in names]] for
+            (path, s) in zip(paths, sets)
+        ),
+    )
     println("\nSaved $(length(paths)) parameter file(s) in ", dir)
     return paths
 end
@@ -182,17 +180,7 @@ function _simulate_at(cfg, L::Level, pv, u, dir; title="")
         w = findall(>=(sol.t[end] - Float64(get(sc, "t_plot", 100.0))), sol.t)
         amp = maximum(x[w]) - minimum(x[w])
         label = amp < 1e-4 * (1 + abs(sum(x[w]) / length(w))) ? "steady" : "oscillation"
-        open(joinpath(dir, "timeseries.csv"), "w") do io
-            println(io, "t,", join(variable_names(m), ","))
-            for i in eachindex(sol.t)
-                println(
-                    io,
-                    @sprintf("%.6g", sol.t[i]),
-                    ",",
-                    join((@sprintf("%.10g", sol[j, i]) for j in 1:n_variables(m)), ","),
-                )
-            end
-        end
+        save_timeseries(joinpath(dir, "timeseries.csv"), m, sol)
         save_plot(
             :timeseries,
             (; model=m, sol, t_plot=Float64(get(sc, "t_plot", 100.0))),
@@ -233,19 +221,7 @@ function run_simpast(cfg; events=nothing)
     types = Symbol.(get(pc, "types", ["hopf", "turing", "turing_hopf"]))
     maxsims = Int(get(pc, "max_sims", 20))
     if isnothing(events)
-        base = splitext(basename(cfg["_source"]))[1]
-        cands = [
-            joinpath(dirname(results_dir(cfg, "events")), "events", "events.csv"),
-            joinpath(cfg["_results_root"], base, "events", "events.csv"),
-        ]
-        explicit = String(get(pc, "events_file", ""))
-        isempty(explicit) || pushfirst!(cands, explicit)
-        i = findfirst(isfile, cands)
-        isnothing(i) && error(
-            "No events.csv found (looked for $(join(unique(cands), ", "))): run `make pipeline STAGE=events` with the same PARAMS first",
-        )
-        events = read_events(cands[i])
-        println("Read $(length(events)) bifurcation(s) from ", cands[i])
+        events = _saved_events(cfg)
     end
     dir = results_dir(cfg, "simpast")
     rows = NamedTuple[]
@@ -259,24 +235,11 @@ function run_simpast(cfg; events=nothing)
             println(
                 "\n--- The parameter set itself: state $ui is unstable ($(TYPE_NAMES[pr.type]))",
             )
-            sm = _try("simulation of the set itself") do
-                return _simulate_at(cfg, L, p, u, edir; title="set itself: $(pr.type)")
+            row = _try("simulation of the set itself") do
+                at = (; event=Symbol("set_", pr.type), event_at=NaN, sim_at=v0, pr.k, pr.ω)
+                return _simulated_row(cfg, L, p, u, edir, "set itself: $(pr.type)", at)
             end
-            isnothing(sm) || push!(
-                rows,
-                (
-                    event=Symbol("set_", pr.type),
-                    event_at=NaN,
-                    sim_at=v0,
-                    k_c=pr.k,
-                    omega_c=pr.ω,
-                    predicted_growth=sm.lambda_re,
-                    measured_growth=sm.growth_measured,
-                    end_state=sm.label,
-                    k_dom=sm.k_dom,
-                    folder=edir,
-                ),
-            )
+            isnothing(row) || push!(rows, row)
         end
     end
     for (ei, ev) in enumerate(events)
@@ -298,57 +261,77 @@ function run_simpast(cfg; events=nothing)
         println(
             "\n--- Just past the $(TYPE_NAMES[ev.type]) at $s1 = $(round(ev.param, sigdigits = 5)): simulating at $s1 = $(round(v, sigdigits = 5))",
         )
-        sm = _try("simulation past $(ev.type)") do
-            return _simulate_at(
-                cfg, L, pv, u, edir; title="$(ev.type) at $s1 = $(round(v, sigdigits = 5))"
-            )
+        row = _try("simulation past $(ev.type)") do
+            title = "$(ev.type) at $s1 = $(round(v, sigdigits = 5))"
+            at = (; event=ev.type, event_at=ev.param, sim_at=v, ev.k, ev.ω)
+            return _simulated_row(cfg, L, pv, u, edir, title, at)
         end
-        isnothing(sm) && continue
-        push!(
-            rows,
-            (
-                event=ev.type,
-                event_at=ev.param,
-                sim_at=v,
-                k_c=ev.k,
-                omega_c=ev.ω,
-                predicted_growth=sm.lambda_re,
-                measured_growth=sm.growth_measured,
-                end_state=sm.label,
-                k_dom=sm.k_dom,
-                folder=edir,
-            ),
-        )
+        isnothing(row) || push!(rows, row)
     end
     _write_summary(joinpath(dir, "summary.csv"), s1, rows)
     println("Saved results in ", dir)
     return rows
 end
 
+# The events that the stage `events` saved: `pipeline.events_file`, else those of the same
+# overrides, else those of the plain file
+function _saved_events(cfg)
+    base = splitext(basename(cfg["_source"]))[1]
+    given = String(get(_section(cfg, "pipeline"), "events_file", ""))
+    candidates = [
+        joinpath(dirname(results_dir(cfg, "events")), "events", "events.csv"),
+        joinpath(cfg["_results_root"], base, "events", "events.csv"),
+    ]
+    isempty(given) || pushfirst!(candidates, given)
+    i = findfirst(isfile, candidates)
+    isnothing(i) && error(
+        "No events.csv found (looked for $(join(unique(candidates), ", "))): run `make pipeline STAGE=events` with the same PARAMS first",
+    )
+    events = read_events(candidates[i])
+    println("Read $(length(events)) bifurcation(s) from ", candidates[i])
+    return events
+end
+
+# Simulate at parameters `p` from `u` into `folder`: the row of the summary. `at` says which
+# bifurcation it belongs to and where the simulation is
+function _simulated_row(cfg, L::Level, p, u, folder, title, at)
+    run = _simulate_at(cfg, L, p, u, folder; title)
+    return (;
+        at.event,
+        at.event_at,
+        at.sim_at,
+        k_c=at.k,
+        omega_c=at.ω,
+        predicted_growth=run.lambda_re,
+        measured_growth=run.growth_measured,
+        end_state=run.label,
+        run.k_dom,
+        folder,
+    )
+end
+
 function _write_summary(path, s1, rows)
-    open(path, "w") do io
-        println(
-            io,
+    return write_csv(
+        path,
+        [
             "set,event,$(s1)_event,$(s1)_sim,k_c,omega_c,predicted_growth,measured_growth,end_state,k_dom,folder",
-        )
-        for r in rows
-            @printf(
-                io,
-                "%s,%s,%.8g,%.8g,%.6g,%.6g,%.6g,%.6g,%s,%.6g,%s\n",
+        ],
+        (
+            (
                 get(r, :set, ""),
                 r.event,
-                r.event_at,
-                r.sim_at,
-                r.k_c,
-                r.omega_c,
-                r.predicted_growth,
-                r.measured_growth,
+                sig(r.event_at, 8),
+                sig(r.sim_at, 8),
+                sig(r.k_c, 6),
+                sig(r.omega_c, 6),
+                sig(r.predicted_growth, 6),
+                sig(r.measured_growth, 6),
                 r.end_state,
-                r.k_dom,
-                r.folder
-            )
-        end
-    end
+                sig(r.k_dom, 6),
+                r.folder,
+            ) for r in rows
+        ),
+    )
 end
 
 """

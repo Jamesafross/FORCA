@@ -141,20 +141,14 @@ end
 Save events as CSV: type, parameter value, k_c, ω_c and the steady state.
 """
 function write_events(path, name, events, m::Model)
-    open(path, "w") do io
-        println(io, "type,$name,k_c,omega_c,", join(variable_names(m), ","))
-        for ev in events
-            st = isempty(ev.state) ? fill(NaN, n_variables(m)) : ev.state
-            println(
-                io,
-                ev.type,
-                ",",
-                @sprintf("%.10g,%.6g,%.6g,", ev.param, ev.k, ev.ω),
-                join((@sprintf("%.10g", x) for x in st), ","),
-            )
-        end
-    end
-    return path
+    return write_csv(
+        path,
+        ["type", name, "k_c", "omega_c", variable_names(m)...],
+        map(events) do ev
+            state = isempty(ev.state) ? fill(NaN, n_variables(m)) : ev.state
+            return [ev.type; sig(ev.param, 10); sig.([ev.k, ev.ω], 6); sig.(state, 10)]
+        end,
+    )
 end
 
 """

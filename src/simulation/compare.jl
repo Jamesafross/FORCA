@@ -232,30 +232,16 @@ function save_compare(dir, name, runs, own, spec, sc)
     m = runs[1].res.model
     window = compare_window(runs)
     ends = [classify_dynamics(r.res; window) for r in runs]
-    open(joinpath(dir, "compare.csv"), "w") do io
-        println(
-            io,
-            name,
-            ",label,detail,k_dom,omega,pattern_amp,bulk_amp,mean,",
-            join(("$(v)_min,$(v)_max" for v in m.record), ","),
-        )
-        for (r, e) in zip(runs, ends)
+    ranges = join(("$(v)_min,$(v)_max" for v in m.record), ",")
+    write_csv(
+        joinpath(dir, "compare.csv"),
+        [name, "label,detail,k_dom,omega,pattern_amp,bulk_amp,mean", ranges],
+        map(zip(runs, ends)) do (r, e)
             numbers = [e.k_dom, e.omega, e.pattern_amp, e.bulk_amp, e.mean]
-            for slot in eachindex(m.record)
-                append!(numbers, shown_range(r.res, slot))
-            end
-            println(
-                io,
-                @sprintf("%.8g", r.value),
-                ",",
-                e.label,
-                ",\"",
-                e.detail,
-                "\",",
-                join((@sprintf("%.6g", x) for x in numbers), ","),
-            )
-        end
-    end
+            foreach(i -> append!(numbers, shown_range(r.res, i)), eachindex(m.record))
+            return [sig(r.value, 8); e.label; quoted(e.detail); sig.(numbers, 6)]
+        end,
+    )
     println("\nEnd states (last $(round(window, sigdigits = 3)) time units):")
     for (r, e) in zip(runs, ends)
         @printf("  %s = %-8g %s (%s)\n", name, r.value, e.label, e.detail)
@@ -342,43 +328,56 @@ function run_compare(cfg)
         append!(m.record, kept)
     end
     dir = results_dir(cfg, "compare")
-    if !several
-        name, vals = names[1], values[1]
-        @printf(
-            "%s = %s (the set has %g), %d at a time\n",
-            name,
-            join((@sprintf("%g", v) for v in vals), ", "),
-            own(name),
-            min(length(vals), Threads.nthreads())
+    run_values(name, vals; options...) =
+        compare_field(m, p, fs, sc, name, vals; steady, options...)
+    if several
+        if isnothing(state)
+            state = choose_homogeneous_state(m, p, fs, sc; steady)
+        end
+        return _compare_several(
+            dir,
+            m,
+            names,
+            values,
+            own,
+            spec,
+            sc,
+            (x...; base) -> run_values(x...; state, base),
         )
-        runs = compare_field(m, p, fs, sc, name, vals; state, steady)
-        save_compare(dir, name, runs, own(name), spec, sc)
-        println("Saved results in ", dir)
-        return runs
     end
+    name, vals = names[1], values[1]
+    @printf(
+        "%s, %d at a time\n",
+        _listed(name, vals, own(name)),
+        min(length(vals), Threads.nthreads())
+    )
+    runs = run_values(name, vals; state)
+    save_compare(dir, name, runs, own(name), spec, sc)
+    println("Saved results in ", dir)
+    return runs
+end
 
+function _listed(name, values, own)
+    list = join((@sprintf("%g", v) for v in values), ", ")
+    return @sprintf("%s = %s (the set has %g)", name, list, own)
+end
+
+# Several parameters, one at a time: a folder for each, and one table and figure of them all.
+# `simulate(name, values; base)` gives the runs; `base` is a run of the set itself, which is
+# simulated once
+function _compare_several(dir, m::Model, names, values, own, spec, sc, simulate)
     @printf(
         "%d parameters, one at a time: %d simulations, %d at a time\n",
         length(names),
         sum(length, values) - length(names) + 1,
         Threads.nthreads()
     )
-    if isnothing(state)
-        state = choose_homogeneous_state(m, p, fs, sc; steady)
-    end
     base, rows, panels = nothing, NamedTuple[], []
     for (i, (name, vals)) in enumerate(zip(names, values))
-        @printf(
-            "\n[%d/%d] %s = %s (the set has %g)\n",
-            i,
-            length(names),
-            name,
-            join((@sprintf("%g", v) for v in vals), ", "),
-            own(name)
-        )
+        println("\n[$i/$(length(names))] ", _listed(name, vals, own(name)))
         local runs
         try
-            runs = compare_field(m, p, fs, sc, name, vals; state, base, steady)
+            runs = simulate(name, vals; base)
         catch e
             e isa InterruptException && rethrow()
             println("  $name left out: ", first(split(sprint(showerror, e), '\n')))
@@ -392,24 +391,14 @@ function run_compare(cfg)
         append!(rows, [(; name, r.value, e.label, e.detail) for (r, e) in zip(runs, ends)])
         push!(panels, (; name, runs=[overview_panel(r, own(name)) for r in runs]))
         # written after every parameter: a long job that is stopped keeps what it has
-        open(joinpath(dir, "overview.csv"), "w") do io
-            println(io, "parameter,value,set_value,label,detail")
-            for r in rows
-                println(
-                    io,
-                    r.name,
-                    ",",
-                    @sprintf("%.8g", r.value),
-                    ",",
-                    @sprintf("%.8g", own(r.name)),
-                    ",",
-                    r.label,
-                    ",\"",
-                    r.detail,
-                    "\"",
-                )
-            end
-        end
+        write_csv(
+            joinpath(dir, "overview.csv"),
+            ["parameter,value,set_value,label,detail"],
+            (
+                (r.name, sig(r.value, 8), sig(own(r.name), 8), r.label, quoted(r.detail))
+                for r in rows
+            ),
+        )
     end
     isempty(panels) && error("No simulation finished")
     save_plot(
