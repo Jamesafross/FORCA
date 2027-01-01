@@ -49,6 +49,7 @@ equations:
     include("explore.jl")
     include("examples.jl")
     include("modes.jl")
+    include("failures.jl")
     include("results.jl")
     include("two_par.jl")
     include("waves.jl")

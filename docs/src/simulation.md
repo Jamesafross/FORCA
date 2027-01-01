@@ -241,7 +241,8 @@ kernel contains the Bessel function J₀. `delays` chooses how it is computed:
   wavelengths. Each wave is a small linear system that carries the memory of the
   past, so nothing is stored and a run is 2 to 4 times faster. Static patterns
   feel exactly the kernel they should; for moving ones the transfer function
-  of the exponential kernel is off by less than 0.0025. `"auto"` uses it for starts with
+  is off by less than 0.0002 for wavelengths above 1.6 σ (σk < 4), and by up to
+  0.009 for much shorter ones that travel at the conduction speed. `"auto"` uses it for starts with
   `perturb = "eigenvector"`, for `make static`, which runs many sets, and if
   `directions` is a number. A model with diffusion always uses it.
 

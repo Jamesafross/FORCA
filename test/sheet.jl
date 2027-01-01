@@ -51,6 +51,55 @@ sheet_model(name) = set_field_dimension!(model(name), 2)
     @test_throws ErrorException sheet_transfer(:gaussian, 1.3, 2.0, 0.8)
 end
 
+@testset "no growing mode of a delayed sheet is missed" begin
+    # how often det G winds round 0 along the edge of a half disk in Re λ > 0 is the number
+    # of its zeros there
+    function n_growing(C, k)
+        n = size(C.Jloc, 1)
+        R = 50 * (1 + opnorm(C.Jloc))
+        phase(z) = logabsdet(Forca.characteristic(C, k, z)[1])[2]
+        # the upper half: up the imaginary axis and back along the arc
+        path = [
+            im .* [0; exp.(range(log(1e-5), log(R); length=150))]
+            R .* cis.(range(π / 2, 0; length=20)[2:end])
+        ]
+        d = phase.(path)
+        for _ in 1:20
+            far = [i for i in 1:(length(path) - 1) if abs(angle(d[i + 1] / d[i])) > 0.8]
+            isempty(far) && break
+            for i in reverse(far)
+                z = (path[i] + path[i + 1]) / 2
+                insert!(path, i + 1, z)
+                insert!(d, i + 1, phase(z))
+            end
+        end
+        turn = sum(angle(d[i + 1] / d[i]) for i in 1:(length(d) - 1))
+        return -turn / π
+    end
+    m = sheet_model("gap-ii")
+    counts = Int[]
+    for etaI in (-15.0, -8.0, -3.0, 1.0), kappavI in (0.5, 1.5), c in (0.3, 4.0)
+        p = model_params(m; etaI, kappavI, c)
+        for u in find_steady_states(m, p)
+            C = Forca.SheetCharacteristic(u, m, p)
+            ks = [0.0, 0.2, 0.6, 1.5, 4.0]
+            for (k, λs) in zip(ks, Forca.dispersion_spectra(u, m, p, FieldSettings(ks)))
+                found = sum(if real(λ) <= 0
+                    0
+                elseif imag(λ) == 0
+                    1
+                else
+                    2
+                end for λ in λs)
+                @test n_growing(C, k) ≈ found atol = 0.05
+                push!(counts, found)
+            end
+        end
+    end
+    # some of every kind, or this would say little
+    @test 0 in counts && maximum(counts) >= 2
+end
+
 @testset "fitted waves of a delayed sheet kernel" begin
     @test sum(real, Forca.FITTED_WAVES.w) ≈ 1
     @test all(a -> real(a) > 0, Forca.FITTED_WAVES.a)                    # every wave decays
@@ -64,6 +113,22 @@ end
                 sheet_symbol(:exponential, σ, c, k, ω * im)[1] atol = 0.0025
         end
     end
+    # the errors that kernels.jl gives, with the narrow peaks at ω = ck
+    function worst(kind, lo, hi)
+        return maximum(exp.(range(log(lo), log(hi); length=40))) do k
+            maximum([0.0; range(0.05, 2.0; length=60); range(0.95, 1.05; length=60)]) do x
+                T = sheet_transfer(kind, 1.0, 1.0, k)
+                abs(
+                    Forca.evaluate_transfer(T, x * k * im) -
+                    sheet_symbol(kind, 1.0, 1.0, k, x * k * im)[1],
+                )
+            end
+        end
+    end
+    @test worst(:exponential, 0.01, 4) < 1e-4 && worst(:wizard_hat, 0.01, 4) < 2e-4
+    @test worst(:exponential, 4, 60) < 0.0045 && worst(:wizard_hat, 4, 60) < 0.007
+    @test 0.005 < worst(:exponential, 60, 300) < 0.009 &&
+        worst(:wizard_hat, 60, 300) < 0.009
 end
 
 @testset "delays on a sheet against the full history" begin

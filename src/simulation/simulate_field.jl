@@ -854,7 +854,8 @@ end
 
 What the end of a field simulation looks like: `(label, k_dom)` with label
 "decayed to homogeneous steady state", "still near onset: raise t_end",
-"new homogeneous steady state", "bulk oscillation", "static pattern" or
+"new homogeneous steady state", "bulk oscillation", "static pattern", "pattern with bulk
+oscillation" (the shape stands still, but the mean or the size of the pattern oscillates) or
 "waves", and the dominant wavenumber of the final profile.
 """
 function classify_field_run(res)
@@ -901,7 +902,15 @@ function classify_field_run(res)
     )
     sfin = shape(ys[end])
     change = maximum(sqrt(sum(abs2, shape(y) .- sfin)) for y in ys[w])
-    return (change < 0.1 ? "static pattern" : "waves", kdom)
+    change < 0.1 || return ("waves", kdom)
+    # the shape leaves out the mean and the size, which can oscillate by themselves
+    sizes = [(y=_grid_field(res, y, r); maximum(y) - minimum(y)) for y in ys[w]]
+    beats(x) =
+        maximum(x) - minimum(x) > 0.05 * spread &&
+        !isnan(oscillation_frequency(res.sol.t[w], x))
+    label =
+        beats(means) || beats(sizes) ? "pattern with bulk oscillation" : "static pattern"
+    return (label, kdom)
 end
 
 """
@@ -945,7 +954,8 @@ function save_field_run(
     @printf(
         "End state: %s%s\n", label, kdom > 0 ? @sprintf(", dominant k = %.4g", kdom) : ""
     )
-    label in ("static pattern", "waves") && warn_unresolved(unresolved_power(res))
+    label in ("static pattern", "pattern with bulk oscillation", "waves") &&
+        warn_unresolved(unresolved_power(res))
     remove_stale_variables(dir, res.model, v -> ("spacetime_$v.csv",))
     for (j, var) in enumerate(res.model.record)
         vi = field_index(res.model, var)
