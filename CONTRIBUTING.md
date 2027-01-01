@@ -26,23 +26,18 @@ make setup        # installs the packages; the first time takes 10 minutes or mo
 make test         # the whole test suite
 ```
 
-While you work, one test file is quicker than all of them. For example, `test/outline.jl`:
+While you work, one test file is quicker than all of them: put a `#` before the other `include`
+lines at the end of `test/runtests.jl` (do not commit that), and run
 
 ```
-julia --project=cli -e '
-    using Forca, Test, LinearAlgebra
-    const ROOT = pkgdir(Forca)
-    include("test/outline.jl")'
+julia --project=cli test/runtests.jl
 ```
-
-Some files use helpers from the top of `test/runtests.jl`, or `check_results` from
-`test/results.jl`: paste the ones you need before the `include`.
 
 ## Where things are
 
 | folder | what is in it |
 |---|---|
-| `src/` | the package; the first lines of each file say what it does |
+| `src/` | the package, one folder for each kind of work: [src/README.md](src/README.md) is the map |
 | `ext/` | the figures, loaded only with Plots.jl |
 | `bin/`, `scripts/`, `cli/` | the `forca` command and its environment |
 | `app/` | the browser app (Python, Streamlit) |
@@ -51,8 +46,7 @@ Some files use helpers from the top of `test/runtests.jl`, or `check_results` fr
 | `docs/src/` | the website |
 | `test/` | the tests; `test/auto/` compares Forca with AUTO-07p |
 
-To follow what a command does, search `src/` for `const COMMANDS = Dict`: that table gives
-the function each command runs.
+The map also follows one command, `forca continue`, from what you type to the saved diagram.
 
 ## Adding an example
 
