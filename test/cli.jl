@@ -7,28 +7,28 @@ using Forca: CLI
 
     @testset "arguments" begin
         r = parse("sim", "turing:1", "--2d", "--gif", "--t-end", "3000")
-        @test (r.command, r.mode, r.params) == ("sim", "field", default)
+        @test (r.command, r.mode, r.params) == ("sim", "space", default)
         @test r.overrides == [
             "field.dimension=2",
-            "simulate_field.gif=true",
-            "simulate_field.set=turing:1",
-            "simulate_field.t_end=3000",
+            "simulate_space.gif=true",
+            "simulate_space.set=turing:1",
+            "simulate_space.t_end=3000",
         ]
         @test r.results == joinpath(ROOT, "results")
-        @test CLI.main_args(r)[1:3] == ["sim", "field", default]
+        @test CLI.main_args(r)[1:3] == ["sim", "space", default]
         # the order of the options does not matter; the last of two values wins
         @test parse("sim", "--t-end=5", "--gif", "--t_end=3000", "turing:1", "--2d").overrides ==
             r.overrides
         # the mode follows from the options only for sim
-        @test parse("sim").mode == "mass" &&
+        @test parse("sim").mode == "point" &&
             parse("sim", "--t-end", "5").overrides == ["simulate.t_end=5"]
-        @test parse("sim", "--gif").mode == "field"
+        @test parse("sim", "--gif").mode == "space"
         @test parse("sim", "--start", "A=0,K=2").overrides ==
-            ["simulate_field.start=A=0,K=2"]
+            ["simulate_space.start=A=0,K=2"]
         @test parse("sim", "bank:my-set.2").overrides ==
-            ["simulate_field.set=bank:my-set.2"]
+            ["simulate_space.set=bank:my-set.2"]
         @test parse("sim", "hopf+turing:12").overrides ==
-            ["simulate_field.set=hopf+turing:12"]
+            ["simulate_space.set=hopf+turing:12"]
         # model parameters, negative values, lists, switches, any other setting
         @test parse("check", "etaI=-14.5").overrides == ["etaI=-14.5"]
         @test parse("continue", "--range1", "-20,0", "--no-periodic-orbits").overrides ==
@@ -42,7 +42,7 @@ using Forca: CLI
         @test r.mode == "static" &&
             r.overrides == ["field.dimension=2", "sample.n_static=5"]
         @test parse("sim", "--delays.n-polish", "3").overrides == ["delays.n_polish=3"]
-        @test parse("field", "--kernel_PsiEI", "gaussian").overrides ==
+        @test parse("instabilities", "--kernel_PsiEI", "gaussian").overrides ==
             ["field.kernel_PsiEI=gaussian"]
         # shortcuts, parameter files by name, models
         r = parse("regroup", "-p", "neural-field-turing")
@@ -71,8 +71,8 @@ using Forca: CLI
             "compare.values=[0,0.4,0.8]",
             "compare.vary=etaI",
             "field.dimension=2",
-            "simulate_field.gif=true",
-            "simulate_field.set=turing:1",
+            "simulate_space.gif=true",
+            "simulate_space.set=turing:1",
         ]
         r = parse(
             "compare",
@@ -87,7 +87,7 @@ using Forca: CLI
             "compare.factors=[0.5,1]",
             "compare.values_for.c=[1,2]",
             "compare.vary=etaI,c",
-            "simulate_field.set=turing:1",
+            "simulate_space.set=turing:1",
         ]
         r = parse("bank", "add", "stripes", "turing:1", "--note", "six peaks = nice")
         @test r.mode == "add" &&
@@ -95,6 +95,25 @@ using Forca: CLI
               ["bank.from=turing:1", "bank.name=stripes", "bank.note=six peaks = nice"]
         @test parse("bank", "import", "old/bank.toml").overrides ==
             ["bank.import=" * abspath("old/bank.toml")]
+    end
+
+    @testset "names of Forca 0.1" begin
+        state = Dict{String,Any}(
+            "last_field_simulation" => Dict(
+                "params" => default,
+                "results" => "r",
+                "overrides" => ["simulate_field.gif=true", "simulate_field.set=turing:1"],
+            ),
+        )
+        same(old, new) = CLI.main_args(parse(old...; state)) == CLI.main_args(parse(new...; state))
+        @test same(["sim", "field", "--gif"], ["sim", "space", "--gif"])
+        @test same(["sim", "mass"], ["sim", "point"])
+        @test same(["field", "--n1", "9"], ["instabilities", "--n1", "9"])
+        @test same(["sim", "--simulate_field.k", "1"], ["sim", "--simulate_space.k", "1"])
+        @test parse("field", "field_scan.n2=0").overrides == ["instabilities.n2=0"]
+        @test parse("replot"; state).overrides == ["simulate_space.set=turing:1"]
+        @test sprint(io -> CLI.print_help("field"; io)) ==
+            sprint(io -> CLI.print_help("instabilities"; io))
     end
 
     @testset "mistakes" begin
@@ -111,7 +130,7 @@ using Forca: CLI
         @test occursin("sim", message("smi"))
         @test occursin("replot", message("sim", "replto"))
         @test occursin("parameter set", message("check", "turing:1"))
-        @test occursin("forca sim field", message("sim", "MODE=field"))
+        @test occursin("forca sim space", message("sim", "MODE=space"))
         @test occursin("No parameter file", message("sim", "missing.toml"))
         @test occursin("name", message("bank", "add"))
         @test occursin("Two parameter sets", message("sim", "turing:1", "turing:2"))
@@ -145,9 +164,9 @@ using Forca: CLI
         q = parse("replot", "--t-plot", "50"; state=CLI.load_state(file))
         @test q.replayed && q.mode == "replot" && q.params == own
         @test q.overrides ==
-            ["etaI=0.4", "simulate_field.set=turing:1", "simulate_field.t_plot=50"]
+            ["etaI=0.4", "simulate_space.set=turing:1", "simulate_space.t_plot=50"]
         q = parse("replot", "--gif", "--show", "RI"; state=CLI.load_state(file))
-        @test q.replayed && "simulate_field.show=RI" in q.overrides
+        @test q.replayed && "simulate_space.show=RI" in q.overrides
         @test !parse("replot", "turing:2"; state=CLI.load_state(file)).replayed
         rm(own)
         @test_throws CLI.UsageError CLI.current_params(CLI.load_state(file))
@@ -162,11 +181,12 @@ using Forca: CLI
         end
         settings = CLI.known_settings()
         for (section, keys) in (
-            "simulate_field" => Forca.FIELD_SIM_KEYS,
+            "simulate_space" => Forca.FIELD_SIM_KEYS,
+            "simulate_space" => setdiff(Forca.PDE_SIM_KEYS, ("releases",)),
             "bank" => Forca.BANK_KEYS,
             "onset" => Forca.ONSET_KEYS,
             "compare" => setdiff(Forca.COMPARE_KEYS, ("values_for",)),
-        )   # values_for is a table
+        )   # values_for and releases are tables
             @test issubset(setdiff(keys, ("ranges",)), [s.name for s in settings[section]])
         end
         for (_, (_, _, modes)) in CLI.COMMANDS, (_, spec) in modes, section in spec.sections
@@ -224,11 +244,11 @@ end
         pf;
         results_root=joinpath(dir, "results"),
         overrides=[
-            "simulate_field.set=turing_hopf:1",
-            "simulate_field.sets_file=$sets",
+            "simulate_space.set=turing_hopf:1",
+            "simulate_space.sets_file=$sets",
             "etaE=0.45",
-            "simulate_field.t_end=1.0",
-            "simulate_field.n_x=32",
+            "simulate_space.t_end=1.0",
+            "simulate_space.n_x=32",
         ],
     )
     run_field_simulation(cfg)
@@ -245,11 +265,11 @@ end
             root = mktempdir()
             small = [
                 "field.dimension=$dimension",
-                "simulate_field.t_end=2",
-                "simulate_field.save_every=1",
-                "simulate_field.n_x=16",
-                "simulate_field.domain_length=20",
-                "simulate_field.gif=true",
+                "simulate_space.t_end=2",
+                "simulate_space.save_every=1",
+                "simulate_space.n_x=16",
+                "simulate_space.domain_length=20",
+                "simulate_space.gif=true",
             ]
             config(extra...) = load_config(
                 GAP_II;
@@ -260,20 +280,20 @@ end
             @test res.model.record == drawn[picture] == drawn[movie] == [:RE, :RI]
             # a finished run drawn again with another variable: same folder, no new
             # simulation
-            run_field_replot(config("simulate_field.show=RI"))
+            run_field_replot(config("simulate_space.show=RI"))
             @test drawn[picture] == drawn[movie] == [:RI]
             # not saved
-            @test_throws ErrorException run_field_replot(config("simulate_field.show=K"))
+            @test_throws ErrorException run_field_replot(config("simulate_space.show=K"))
             # a variable that the model does not record is saved too
-            res, _ = run_field_simulation(config("simulate_field.show=[K,RI]"))
+            res, _ = run_field_simulation(config("simulate_space.show=[K,RI]"))
             @test drawn[movie] == [:K, :RI] && res.model.record == [:RE, :RI, :K]
-            run_field_replot(config("simulate_field.show=K"))
+            run_field_replot(config("simulate_space.show=K"))
             @test drawn[movie] == [:K]
             # … and does not outlive a new run without it
             run_field_simulation(config())
-            @test_throws ErrorException run_field_replot(config("simulate_field.show=K"))
+            @test_throws ErrorException run_field_replot(config("simulate_space.show=K"))
             @test_throws ErrorException run_field_simulation(
-                config("simulate_field.show=rI")
+                config("simulate_space.show=rI")
             )   # no such variable
             @test length(readdir(root)) == 1
         end

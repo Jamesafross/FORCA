@@ -1,5 +1,5 @@
 # explore.jl
-# Figures of forca field and forca explore: onset maps, sensitivity, samples, sweeps.
+# Figures of forca instabilities and forca explore: onset maps, sensitivity, samples, sweeps.
 
 # Onset curves of each instability type in the two-parameter plane
 function figure(::Val{:onset_map}, d)

@@ -84,11 +84,11 @@ end
     # stripes, a smaller one loses them
     cfg = load_config(
         joinpath(NF, "params", "neural-field-sweep.toml");
-        overrides=["simulate_field.set=bank:hysteresis", "etaE=5.5"],
+        overrides=["simulate_space.set=bank:hysteresis", "etaE=5.5"],
     )
-    m, p, L, u = Forca.load_set(cfg, "simulate_field")
+    m, p, L, u = Forca.load_set(cfg, "simulate_space")
     ending(a) = Forca.classify_field_run(
-        simulate_field(
+        simulate_space(
             m,
             p,
             L.field,

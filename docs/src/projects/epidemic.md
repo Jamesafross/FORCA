@@ -251,7 +251,7 @@ again after that, because more and more of the country has its epidemic at the s
   at ``2\sqrt{0.1 \cdot 52 \cdot 2} = 6.45``. The simulation gives 6.53, because this front is steeper and the grid is a
   little coarse for it; `--points 1500` gets closer.
 - No loss of immunity in our lifetime: `forca sim space epidemic T=1000`. One front, and nothing behind it.
-- Is the immunity long enough for waves? `forca field epidemic-waves --param1 T --range1 0.1,1.5`
+- Is the immunity long enough for waves? `forca instabilities epidemic-waves --param1 T --range1 0.1,1.5`
   finds that the oscillation starts at ``T = 0.374`` years.
 - Let the infected people stay at home: that needs an equation for each group, since
   ``S + I + R`` is then no longer the same everywhere.

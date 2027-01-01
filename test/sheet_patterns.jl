@@ -98,14 +98,14 @@ end
             "field.k_max=4.0",
             "field.n_k=20",
             "sample.n=4",
-            "simulate_field.n_x=16",
-            "simulate_field.n_wavelengths=2",
-            "simulate_field.directions=2",
+            "simulate_space.n_x=16",
+            "simulate_space.n_wavelengths=2",
+            "simulate_space.directions=2",
         ],
     )
     looks = Float64[]
     look(res) = (push!(looks, res.sol.t[end]); length(looks) == 3)
-    res = simulate_field(
+    res = simulate_space(
         cfg["_model"],
         model_params(cfg),
         field_settings(cfg),

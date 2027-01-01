@@ -2,7 +2,7 @@
 # Run a field simulation on the ring, measure it, save it and plot it.
 
 """
-    simulate_field(m, p, fs, sc; state = nothing, steady = SteadyStateSettings())
+    simulate_space(m, p, fs, sc; state = nothing, steady = SteadyStateSettings())
 
 Simulate the field model on a ring (or on a sheet if `field.dimension = 2`:
 [`simulate_sheet`](@ref)). Chooses the homogeneous steady state
@@ -19,7 +19,7 @@ but not returned. Integrates to `t_end`, saving every `save_every` from `save_fr
 `j`, `k`, predicted eigenvalue `λ` and more. `verbose = false` prints nothing, not even the
 progress bar (for sampling many runs). `monitor`: see [`simulate_sheet`](@ref).
 """
-function simulate_field(
+function simulate_space(
     m::Model,
     p,
     fs::FieldSettings,
@@ -75,7 +75,7 @@ function simulate_field(
         multiply_shapes!(y0, F, random_shapes(sc, seed, (N,), L, n), a, edges)
     elseif kind != "none"
         error(
-            "simulate_field.perturb must be \"eigenvector\", \"cos\", \"random\" or \"none\", got \"$kind\"",
+            "simulate_space.perturb must be \"eigenvector\", \"cos\", \"random\" or \"none\", got \"$kind\"",
         )
     end
     keep_positive!(y0, m, G.N)
@@ -181,7 +181,7 @@ function add_quantities(m::Model, sol, p, N)
     )
 end
 
-# The plot settings of `[simulate_field]`, as keywords of `save_field_run` and
+# The plot settings of `[simulate_space]`, as keywords of `save_field_run` and
 # `plot_field_run`. Variables in `show` that the model does not record are
 # added to its record variables, so that they are saved too; the first one,
 # by which a run is classified, stays the same.
@@ -438,7 +438,7 @@ function read_field_run(cfg, dir)
     m = cfg["_model"]
     field_dimension(m) == 2 && return read_sheet_run(cfg, dir)
     isfile(joinpath(dir, "spacetime.csv")) || error(
-        "No saved field simulation in $dir: run make sim MODE=field first (same PARAMS and SET)",
+        "No saved field simulation in $dir: run make sim MODE=space first (same PARAMS and SET)",
     )
     summ = Dict(
         strip(a) => strip(b) for (a, b) in (
@@ -480,15 +480,18 @@ end
     run_field_replot(cfg)
 
 `make sim MODE=replot`: redraw spacetime.png (and spacetime.gif with
-`simulate_field.gif = true`) of the last `make sim MODE=field` with the same
+`simulate_space.gif = true`) of the last `make sim MODE=space` with the same
 PARAMS and SET, from its saved CSV files, without simulating again. Use
-`simulate_field.t_plot` to show only the last stretch of the run and
-`simulate_field.show` to choose the variables drawn.
+`simulate_space.t_plot` to show only the last stretch of the run and
+`simulate_space.show` to choose the variables drawn.
 """
 function run_field_replot(cfg)
+    is_pde(cfg["_model"]) && error(
+        "make sim MODE=replot redraws neural fields only: simulate this PDE again with the new plot settings",
+    )
     sc = field_sim_settings(cfg)
     options = field_plot_options!(cfg["_model"], sc)
-    dir = results_dir(cfg, "simulate_field")
+    dir = _field_run_folder(cfg)
     res = read_field_run(cfg, dir)
     spec = get(sc, "set", "")
     out = plot_field_run(res, dir; title=isempty(spec) ? "" : "set $spec", options...)
@@ -499,6 +502,16 @@ function run_field_replot(cfg)
     end
     return out
 end
+
+# The folder of a finished run: one from before the folders were renamed is still found
+function _field_run_folder(cfg)
+    new = _results_path(cfg, "simulate_space")
+    old = _results_path(cfg, "simulate_field"; rename=CLI.old_override)
+    return !isdir(new) && isdir(old) ? old : results_dir(cfg, "simulate_space")
+end
+
+"Whether `forca replot` can draw the result of a command again: simulations of a neural field."
+can_redraw(result) = result isa Tuple && first(result) isa Union{NamedTuple,SheetRun}
 
 """
     find_regime_sets(cfg)
@@ -524,22 +537,22 @@ end
     pick_regime_set(cfg, spec)
 
 Parameter values of set `spec` = "label:number" (e.g. "turing_hopf:3",
-numbered from 1 in file order) from `simulate_field.sets_file`, or else the
+numbered from 1 in file order) from `simulate_space.sets_file`, or else the
 newest sets_by_regime.toml of this parameter file ([`find_regime_sets`](@ref)).
 Returns `(values, label, number, file)`.
 """
 function pick_regime_set(cfg, spec)
     parts = split(String(spec), ':')
     length(parts) == 2 || error(
-        "simulate_field.set should look like \"turing_hopf:3\" (label:number), got \"$spec\"",
+        "simulate_space.set should look like \"turing_hopf:3\" (label:number), got \"$spec\"",
     )
     label, num = String(parts[1]), parse(Int, parts[2])
-    file = String(get(_section(cfg, "simulate_field"), "sets_file", ""))
+    file = String(get(_section(cfg, "simulate_space"), "sets_file", ""))
     if isempty(file)
         found = find_regime_sets(cfg)
         isempty(found) && error(
             "No sets_by_regime.toml for this parameter file under $(cfg["_results_root"]): " *
-            "run make explore MODE=sample first, or give simulate_field.sets_file=path",
+            "run make explore MODE=sample first, or give simulate_space.sets_file=path",
         )
         file = first(found)
     end
@@ -586,7 +599,7 @@ function labelled_state(m::Model, p, fs::FieldSettings, label; steady=SteadyStat
     return best
 end
 
-# The parameter set of `simulate_field.set` ("" = the parameter file's own values),
+# The parameter set of `simulate_space.set` ("" = the parameter file's own values),
 # printed: (; m, p, fs, state, spec, bank), `state` the steady state its label belongs to
 function field_simulation_set!(cfg, sc, steady)
     m, p, fs = cfg["_model"], model_params(cfg), field_settings(cfg)
@@ -611,7 +624,7 @@ function field_simulation_set!(cfg, sc, steady)
     elseif !isempty(spec)
         vals, label, num, file = pick_regime_set(cfg, spec)
         println("Set $label:$num from $file")
-        cfg["simulate_field"]["sets_file"] = file   # params_used.toml records which file
+        cfg["simulate_space"]["sets_file"] = file   # params_used.toml records which file
         given = Set(
             first(split(replace(ov, r"^parameters\." => ""), '=')) for
             ov in _parameter_overrides(cfg)
@@ -646,11 +659,11 @@ end
 """
     run_field_simulation(cfg)
 
-`make sim MODE=field`: simulate the field model with `[parameters]`,
-`[field]` and `[simulate_field]`; saves results in
-results/<name>/simulate_field/. With `simulate_field.set = "bank:name"` the set
+`make sim MODE=space`: simulate the field model with `[parameters]`,
+`[field]` and `[simulate_space]`; saves results in
+results/<name>/simulate_space/. With `simulate_space.set = "bank:name"` the set
 saved under that name in the bank ([`bank_add!`](@ref)) is simulated and the
-run recorded there. With `simulate_field.set = "turing_hopf:3"`
+run recorded there. With `simulate_space.set = "turing_hopf:3"`
 the parameters of that set from sets_by_regime.toml
 ([`pick_regime_set`](@ref)) replace `[parameters]`, and the run starts from
 the steady state that gave the set its label ([`labelled_state`](@ref)).
@@ -660,8 +673,8 @@ function run_field_simulation(cfg)
     sc, steady = field_sim_settings(cfg), steady_state_settings(cfg)
     (; m, p, fs, state, spec, bank) = field_simulation_set!(cfg, sc, steady)
     options = field_plot_options!(m, sc)
-    res = simulate_field(m, p, fs, sc; state, steady)
-    dir = results_dir(cfg, "simulate_field")
+    res = simulate_space(m, p, fs, sc; state, steady)
+    dir = results_dir(cfg, "simulate_space")
     title = isempty(spec) ? "" : "set $spec"
     summary = save_field_run(res, dir; title, options...)
     println("Saved results in ", dir)

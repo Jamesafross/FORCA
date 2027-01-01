@@ -176,12 +176,12 @@ end
             ),
         )
         # an override whose value is a .toml path is not the parameter file
-        cfg2 = Forca.config_from_args([GAP_II, "simulate_field.sets_file=some/sets.toml"])
-        @test cfg2["simulate_field"]["sets_file"] == "some/sets.toml"
+        cfg2 = Forca.config_from_args([GAP_II, "simulate_space.sets_file=some/sets.toml"])
+        @test cfg2["simulate_space"]["sets_file"] == "some/sets.toml"
         @test cfg2["_model"].name == cfg["_model"].name
-        # unknown [simulate_field] settings are refused
+        # unknown [simulate_space] settings are refused
         @test_throws ErrorException Forca.field_sim_settings(
-            Forca.config_from_args([GAP_II, "simulate_field.n_points=64"])
+            Forca.config_from_args([GAP_II, "simulate_space.n_points=64"])
         )
     end
 end

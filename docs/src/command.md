@@ -30,10 +30,10 @@ to it. `-o folder` chooses another place.
 | write | to change |
 |---|---|
 | `etaI=-14.5` | a model parameter |
-| `--t-end 3000` | a setting of the command (here `t_end` in `[simulate_field]` or `[simulate]`) |
+| `--t-end 3000` | a setting of the command (here `t_end` in `[simulate_space]` or `[simulate]`) |
 | `--gif`, `--no-gif` | an on/off setting |
 | `--range1 -20,0` | a list |
-| `--2d` | `dimension = 2` in `[field]`: the field on a sheet |
+| `--2d` | two space dimensions: `dimension = 2` in `[field]`, or for a PDE `dimensions = 2` in `[space]` |
 | `--sample.decimals 2` | any other setting, with its section |
 | `--sample.ranges.etaI=-8,5` | the bounds of one parameter in a sweep |
 
@@ -51,7 +51,7 @@ forca sim turing:1 --gif --t-end 3000   # simulate a set
 forca explore --2d --static             # search on a sheet; simulate which turing sets stay static
 forca sim static:1 --2d --gif           # the first of those
 forca sim turing:1 etaI=0.4             # the same set with one value changed
-forca replot --t-plot 500               # redraw the last field simulation
+forca replot --t-plot 500               # redraw the last simulation in space (neural fields)
 forca replot --gif --show RI            # the same, as a GIF of RI only
 forca compare turing:1 --vary etaI --values 0,0.4,0.8 --gif   # the set at three values, side by side
 forca compare turing:1 --vary etaI,etaE,c --2d --gif          # several parameters, one at a time: a GIF for each
@@ -65,8 +65,10 @@ forca bank add stripes turing:1 --note "six peaks"
 forca sim bank:stripes --2d
 ```
 
-`sim` simulates the field when you give a set or a field option such as
-`--gif` or `--2d`, and otherwise the point model (`forca sim field` to choose).
+`sim` simulates the model in space when you give a set or an option such as
+`--gif` or `--2d`, and otherwise at a single point (`forca sim space` to choose).
+The model file decides how: one with a `space` section is a PDE, one with a
+`field` section a neural field.
 `replot`, `compare`, `sample`, `regroup`, `sweep` and `sensitivity` work as commands of
 their own.
 
@@ -87,7 +89,7 @@ seconds instead.
 
 | make | forca |
 |---|---|
-| `make sim MODE=field PARAMS=f.toml SET="simulate_field.set=turing:1 simulate_field.gif=true"` | `forca sim turing:1 --gif -p f.toml` |
+| `make sim MODE=space PARAMS=f.toml SET="simulate_space.set=turing:1 simulate_space.gif=true"` | `forca sim turing:1 --gif -p f.toml` |
 | `make explore MODE=regroup SET="sample.keep=[turing]"` | `forca regroup --keep turing` |
 | `make onset FROM=turing:1 VARY=etaI` | `forca onset turing:1 --vary etaI` |
 | `make continue MODE=pattern FROM=turing:1 VARY=etaI` | `forca continue pattern turing:1 --vary etaI` |

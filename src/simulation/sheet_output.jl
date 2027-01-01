@@ -121,7 +121,7 @@ end
 function read_sheet_run(cfg, dir)
     m = cfg["_model"]
     isfile(joinpath(dir, "trace.csv")) || error(
-        "No saved sheet simulation in $dir: run make sim MODE=field first (same PARAMS and SET)",
+        "No saved sheet simulation in $dir: run make sim MODE=space first (same PARAMS and SET)",
     )
     summ = Dict(
         strip(a) => strip(b) for (a, b) in (

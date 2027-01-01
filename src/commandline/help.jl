@@ -46,6 +46,8 @@ end
 
 "`forca <command> --help`: its modes and options."
 function print_help(cmd::AbstractString, mode=nothing; io=stdout)
+    cmd = new_command(cmd)
+    mode = isnothing(mode) ? mode : new_mode(cmd, mode)
     if haskey(SHORTCUTS, cmd)
         cmd, mode = SHORTCUTS[cmd], cmd
     end

@@ -133,7 +133,7 @@ function check_static(m::Model, p, fs::FieldSettings, sc; state, t_max=10000.0)
     settings = merge(
         sc, Dict{String,Any}("t_end" => t_end, "save_every" => spacing / ceil(spacing))
     )
-    res = simulate_field(
+    res = simulate_space(
         m,
         p,
         fs,
@@ -173,7 +173,7 @@ sets_by_regime.toml `file` that grow fast enough to settle within
 `sample.static_t_max` with [`check_static`](@ref), on all threads. Writes
 next to it static.csv (what each set did) and static/ (a figure of every
 static one), and adds the static sets to `file` under the label `static`, so
-that `simulate_field.set = "static:1"` simulates the first.
+that `simulate_space.set = "static:1"` simulates the first.
 """
 function find_static_sets(cfg, file)
     m, p, sample = cfg["_model"], model_params(cfg), _section(cfg, "sample")

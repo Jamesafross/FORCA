@@ -31,6 +31,7 @@ end
 Base.showerror(io::IO, e::UsageError) = print(io, e.msg)
 usage_error(msg...) = throw(UsageError(string(msg...)))
 
+include("old_names.jl")
 include("command_table.jl")
 include("settings.jl")
 include("files.jl")
@@ -45,7 +46,7 @@ function forca_message(msg)
     msg = replace(msg, r"\bmake ([a-z]+) (?:MODE|STAGE)=([\w-]+)" => s"forca \1 \2")
     return replace(
         msg,
-        r"\bmake (setup|check|continue|diagram|field|onset|sim|explore|pipeline|bank|models)\b" =>
+        r"\bmake (setup|check|continue|diagram|instabilities|field|onset|sim|explore|pipeline|bank|models)\b" =>
             s"forca \1",
         " NAME=…" => " NAME",
         " FILE=" => " ",

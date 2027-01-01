@@ -5,7 +5,7 @@
     Run
 
 A parsed command line: what `Forca.main` needs, and `replayed` = the
-arguments were taken from the last field simulation.
+arguments were taken from the last simulation in space.
 """
 Base.@kwdef struct Run
     command::String
@@ -18,11 +18,12 @@ Base.@kwdef struct Run
 end
 
 const PLOT_ONLY = (
-    "simulate_field.t_plot",
-    "simulate_field.gif",
-    "simulate_field.gif_frames",
-    "simulate_field.gif_fps",
-    "simulate_field.show",
+    "simulate_space.t_plot",
+    "simulate_space.gif",
+    "simulate_space.gif_frames",
+    "simulate_space.gif_fps",
+    "simulate_space.show",
+    "simulate_space.colors",
 )
 is_plot_only(override) = first(split(override, '=')) in PLOT_ONLY
 
@@ -33,7 +34,7 @@ option_name(s) = "--" * replace(s, '_' => '-')
 const MAKE_WORDS = Dict(
     "PARAMS" => "--params FILE, or once and for all: forca use FILE",
     "MODEL" => "--model NAME",
-    "MODE" => "the mode itself, as in forca sim field",
+    "MODE" => "the mode itself, as in forca sim space",
     "STAGE" => "the stage itself, as in forca pipeline events",
     "SET" => "name=value for a model parameter and --option value for a setting",
     "FROM" => "the set itself, as in forca onset turing:1",
@@ -215,7 +216,7 @@ end
 
 Turn the arguments of `forca <command> …` into a [`Run`](@ref). In any order:
 
-- the mode (`field`), a parameter set (`turing:1`, `bank:name`), a parameter
+- the mode (`space`), a parameter set (`turing:1`, `bank:name`), a parameter
   file (path or name)
 - `name=value`: a model parameter; `section.key=value`: any setting
 - `--option value` / `--option=value`: a setting of this command;
@@ -223,7 +224,7 @@ Turn the arguments of `forca <command> …` into a [`Run`](@ref). In any order:
 """
 function parse_args(args; state=load_state())
     args = collect(String, args)
-    cmd = popfirst!(args)
+    cmd = new_command(popfirst!(args))
     if haskey(SHORTCUTS, cmd)
         pushfirst!(args, cmd)
         cmd = SHORTCUTS[cmd]
@@ -239,13 +240,13 @@ function parse_args(args; state=load_state())
         " `forca help` lists the commands.",
     )
     _, default, _ = spec
-    mode = if !isempty(args) && args[1] != "" && args[1] in mode_names(cmd)
-        popfirst!(args)
+    mode = if !isempty(args) && args[1] != "" && new_mode(cmd, args[1]) in mode_names(cmd)
+        new_mode(cmd, popfirst!(args))
     end
 
     settings = known_settings()
     # an option may belong to several modes; which mode is meant is only known at the end
-    candidates = isnothing(mode) ? (cmd == "sim" ? [default, "field"] : [default]) : [mode]
+    candidates = isnothing(mode) ? (cmd == "sim" ? [default, "space"] : [default]) : [mode]
     specs = [mode_spec(cmd, md) for md in candidates]
     W = _read_words(args, cmd, specs, settings)
     i = _choose_mode(W, cmd, mode, default, specs, settings)
@@ -260,7 +261,7 @@ function parse_args(args; state=load_state())
         push!(overrides, "model=" * (isfile(model) ? abspath(model) : model))
     end
 
-    # `forca replot` with nothing but plot options: the last field simulation
+    # `forca replot` with nothing but plot options: the last simulation
     last_sim = get(state, "last_field_simulation", nothing)
     if mode == "replot" &&
         isempty(common) &&
@@ -274,7 +275,9 @@ function parse_args(args; state=load_state())
             debug,
             replayed=true,
             overrides=normalise(
-                vcat(filter(!is_plot_only, String.(last_sim["overrides"])), overrides)
+                vcat(
+                    filter(!is_plot_only, new_override.(last_sim["overrides"])), overrides
+                ),
             ),
         )
     end
@@ -294,7 +297,7 @@ end
 function normalise(overrides)
     values = Dict{String,String}()
     for o in overrides
-        key, value = split(o, '='; limit=2)
+        key, value = split(new_override(o), '='; limit=2)
         values[replace(key, r"^parameters\." => "")] = value
     end
     return ["$k=$(values[k])" for k in sort!(collect(keys(values)))]
@@ -327,9 +330,9 @@ load_run(file) = Run(; (Symbol(k) => v for (k, v) in TOML.parsefile(file))...)
 "The arguments for `Forca.main`."
 main_args(r::Run) = filter(!isempty, [r.command, r.mode, r.params, r.overrides...])
 
-"Remember a finished field simulation for `forca replot`."
+"Remember a finished simulation in space for `forca replot`."
 function remember!(r::Run; file=state_file())
-    r.command == "sim" && r.mode == "field" || return nothing
+    r.command == "sim" && r.mode == "space" || return nothing
     state = load_state(file)
     state["last_field_simulation"] = Dict(
         "params" => r.params, "overrides" => r.overrides, "results" => r.results

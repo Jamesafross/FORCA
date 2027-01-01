@@ -63,7 +63,7 @@ A finished simulation of a neural field on a sheet. `sol.t` and `sol.u` are
 the saved frames (first the start, then the end of the run): each frame is an `N` × (record
 variables) Float32 matrix. `trace` holds `t`, the spatial `mean`, `low` and `high` of the
 first record variable and `mode`, the size of the target wavenumber, for the whole run. The
-remaining fields are those of a run on the ring ([`simulate_field`](@ref)).
+remaining fields are those of a run on the ring ([`simulate_space`](@ref)).
 """
 struct SheetRun{S,T,R}
     model::Model
@@ -98,7 +98,7 @@ const SHEET_FRAMES = 1000
     simulate_sheet(m, p, fs, sc; state, steady, verbose)
 
 Simulate the neural field on a periodic square. Called by
-[`simulate_field`](@ref) when `field.dimension = 2`, with the same settings;
+[`simulate_space`](@ref) when `field.dimension = 2`, with the same settings;
 the default perturbation is `"random"` noise, because `"eigenvector"` and
 `"cos"` give stripes that stay exactly uniform along y. Extra settings:
 `directions` (default `"auto"`, [`choose_directions`](@ref)), `reltol`, and `delays`:
@@ -176,7 +176,7 @@ for `"auto"` the one that suits the run ([`simulate_sheet`](@ref)).
 function delay_method(m::Model, p, sc; monitored)
     method = get(sc, "delays", "auto")
     method in ("auto", "waves", "history") || error(
-        "simulate_field.delays must be \"auto\", \"waves\" or \"history\", got \"$method\"",
+        "simulate_space.delays must be \"auto\", \"waves\" or \"history\", got \"$method\"",
     )
     if method == "auto"
         # a start along an eigenvector sets the waves too, and a monitored run belongs to a
@@ -192,7 +192,7 @@ function delay_method(m::Model, p, sc; monitored)
         delayed_sheet(m, p) &&
         !isempty(m.diffusion) &&
         error(
-            "simulate_field.delays = \"history\" does not work with diffusion; use \"waves\"",
+            "simulate_space.delays = \"history\" does not work with diffusion; use \"waves\"",
         )
     return method
 end
@@ -208,7 +208,7 @@ function sheet_directions(u, m::Model, p, sc, g::SheetGrid, k)
         u, m, p, sort([k; range(0, maximum(g.k); length=24)])
     )
     err > 0.05 && @warn @sprintf(
-        "Conduction delays: growth rates on the grid are off by up to %.2g of the largest one; set simulate_field.directions above %d for more accuracy",
+        "Conduction delays: growth rates on the grid are off by up to %.2g of the largest one; set simulate_space.directions above %d for more accuracy",
         err,
         directions
     )
@@ -278,7 +278,7 @@ function sheet_start(m::Model, sc, F, g::SheetGrid, u, edges, patch; j, k, v)
         )
     elseif kind != "none"
         error(
-            "simulate_field.perturb must be \"random\", \"eigenvector\", \"cos\" or \"none\", got \"$kind\"",
+            "simulate_space.perturb must be \"random\", \"eigenvector\", \"cos\" or \"none\", got \"$kind\"",
         )
     end
     return keep_positive!(y, m, G.N)

@@ -2,7 +2,7 @@
 
 These tools use [`locate_events`](@ref) (steady states + eigenvalues,
 no continuation), so they can afford thousands of parameter sets. Each has
-a `level`: `"mass"` (point model) or `"field"` (growth over all wavenumbers).
+a `level`: `"point"` (point model) or `"space"` (growth over all wavenumbers).
 
 ## Sensitivity: `make explore MODE=sensitivity`
 
@@ -37,7 +37,7 @@ sets. A pattern whose size still changes by more than 10 % within a window is
 never called static. Spots that slowly rearrange count as static.
 
 The sheet is 4 wavelengths wide with 12 points per wavelength, coarser than in
-`forca sim`, unless `[simulate_field]` says otherwise. A set takes from a
+`forca sim`, unless `[simulate_space]` says otherwise. A set takes from a
 minute to about 15 (fast conduction, large `c`, is slowest); sets run in
 parallel on all threads. The static ones are added to `sets_by_regime.toml` as `static:1`, `static:2`, …,
 with a figure of each in `static/`. `static.csv` lists what every simulated set
@@ -82,7 +82,7 @@ file sitting at that parameter's nearest bifurcation. Simulate just past it
 with
 
 ```
-make sim MODE=field PARAMS=results/<name>/onset/onset_etaI.toml SET="etaI=<slightly past>"
+make sim MODE=space PARAMS=results/<name>/onset/onset_etaI.toml SET="etaI=<slightly past>"
 ```
 
 With `SET="field.dimension=2"` the onsets are those of the sheet, which in
@@ -340,8 +340,8 @@ it says which instability the steady state has, not what the field turns
 into. `MODE=simulate` answers the second question. It draws `n` parameter
 sets from `[sim_sample.ranges]` (or `[sample.ranges]`), and for each one
 it finds the homogeneous steady state, adds a small random perturbation,
-simulates the field on a ring (as in `make sim MODE=field`, with the ring
-settings of `[simulate_field]`) for `t_end`, and looks at the last
+simulates the field on a ring (as in `make sim MODE=space`, with the ring
+settings of `[simulate_space]`) for `t_end`, and looks at the last
 `window` time units ([`classify_dynamics`](@ref)):
 
 | label         | what the field does at the end                              |
@@ -370,7 +370,7 @@ Results in `results/<name>/sim_sample/`: `sim_samples.csv`, `counts.txt`,
 `examples/<label>_<i>/` with a space-time plot, the run's dispersion
 relation (Re λ and |Im λ| against k, ring modes marked) and a
 `params.toml` with the run's parameters, to look closer with
-`make sim MODE=field PARAMS=…` or `make field PARAMS=…`.
+`make sim MODE=space PARAMS=…` or `make instabilities PARAMS=…`.
 
 ### Screen first, simulate only some regimes
 
@@ -435,11 +435,11 @@ make bank PARAMS=…                                            # list the sets
 make bank MODE=add PARAMS=… NAME=chevrons FROM=turing:1 NOTE="fronts from 6 centres"
 make bank MODE=add PARAMS=… NAME=mine                         # this file's own [parameters]
 make bank MODE=import PARAMS=… FILE=/tmp/old-bank.toml        # copy sets from another bank file into yours
-make sim MODE=field PARAMS=… SET="simulate_field.set=bank:chevrons simulate_field.n_x=256"
+make sim MODE=space PARAMS=… SET="simulate_space.set=bank:chevrons simulate_space.n_x=256"
 ```
 
 `FROM=label:n` takes set n of that label from the newest
-`sets_by_regime.toml` of the parameter file, as `simulate_field.set` does.
+`sets_by_regime.toml` of the parameter file, as `simulate_space.set` does.
 Simulating `bank:name` uses the set's model, kernels and parameters
 (parameter overrides in `SET` still apply on top), starts from the steady
 state with the set's label, and appends what happened (end state, dominant

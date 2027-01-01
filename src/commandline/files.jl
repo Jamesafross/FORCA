@@ -3,7 +3,7 @@
 # and suggestions for a mistyped name.
 
 """
-File with the remembered parameter file and last field simulation
+File with the remembered parameter file and last simulation in space
 (`~/.config/forca/state.toml`).
 """
 function state_file()
