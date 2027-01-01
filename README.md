@@ -14,7 +14,7 @@ automatic bifurcation exploration on top of
 - delay differential equations: write `x(t - tau)` in an equation; exact stability from the characteristic equation, simulation with DelayDiffEq.jl, continuation of equilibria, folds and Hopf points
 - PDEs: add a `space` section and `diffusion`, or write `laplacian(u)`, `dx(u)` and `dy(u)` in the equations (diffusion, advection, cross-diffusion); Turing analysis, continuation of patterns on a grid, simulation in 1D and 2D and on maps
 - spatial DDEs: delays on a grid, and neural fields with both conduction and fixed delays
-- simulation of the point model, of the field on a ring or a 2D sheet, and of PDEs on their grid
+- simulation of the point model, of the field in 1D (a ring) or 2D, and of PDEs on their grid
 
 One TOML parameter file drives every command, so simulations always use the
 parameters of the diagram they check.
@@ -48,8 +48,8 @@ For a neural field:
 forca use neural-field-turing         # a name, or the path to your own .toml file
 forca explore                         # random parameter sets, labelled by regime
 forca sim turing:1 --gif              # simulate the first Turing set it found
-forca sim turing:1 --2d               # the same set on a 2D sheet
-forca explore --2d --static           # search on a sheet; keep the Turing sets that stay static
+forca sim turing:1 --2d               # the same set in 2D
+forca explore --2d --static           # search in 2D; keep the Turing sets that stay static
 forca replot --t-plot 500             # redraw the last run, last 500 time units
 forca onset turing:1 --vary etaI      # the exact bifurcation next to it
 forca continue all turing:1 --vary etaI # name every bifurcation, follow the patterns and cycles from them

@@ -210,8 +210,9 @@ end
 
 Growth rates μ of the perturbations e^{μt + iqξ + i ripple y} w(ξ) of a wave of a PDE,
 fastest first: all of them, for the grid of `L`. With `ripple` > 0 they also vary along the
-crests, in the second direction y of a sheet, where the wave is a row of straight crests:
-each variable then loses D ripple² to diffusion along y (D a matrix with cross-diffusion). Sliding, μ = 0, is one of those
+crests, in the second direction y in 2D, where the wave is a row of straight crests:
+each variable then loses D ripple² to diffusion along y (D is a matrix with
+cross-diffusion). Sliding, μ = 0, is one of those
 with q = ripple = 0.
 """
 function wave_eigenvalues(L::WaveLinear; q=0.0, ripple=0.0)

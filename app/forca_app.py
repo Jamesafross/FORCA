@@ -235,7 +235,7 @@ with right:
         lo, hi = range_inputs("Range of " + a, r1 if a == p1 else default_range(a, info.values[a], info), key + "rr:" + a)
         lo2, hi2 = range_inputs("Range of " + b, info.range2 if b == info.param2 and info.range2 else default_range(b, info.values[b], info), key + "rr2:" + b)
         options += ["--vary", f"{a},{b}", "--range", pair(lo, hi), "--range2", pair(lo2, hi2)]
-        if info.field and not info.space and st.checkbox("Line (1D) and sheet (2D) side by side", key=key + "both"):
+        if info.field and not info.space and st.checkbox("1D and 2D side by side", key=key + "both"):
             options.append("--both")
         if info.field and not st.checkbox("Fold curves of the static patterns (edge of bistability)", value=True, key=key + "pf"):
             options.append("--no-patterns")
@@ -267,7 +267,7 @@ with right:
             start_from = st.text_input("Only from these points", placeholder="T1 or H1,T2", key=key + "from")
             if start_from.strip():
                 options += ["--from", start_from.strip()]
-            if mode != "wave" and st.checkbox("On a sheet (2D)", key=key + "2d"):
+            if mode != "wave" and st.checkbox("In 2D", key=key + "2d"):
                 options.append("--2d")
 
     elif command == "onset":
@@ -278,14 +278,14 @@ with right:
 
     elif command == "sim":
         modes = ["mass"] + (["field"] if info.field else []) + (["space"] if info.space else [])
-        names = {"mass": "point model", "field": "field on a ring or sheet", "space": "on the grid (PDE)"}
+        names = {"mass": "point model", "field": "field (1D or 2D)", "space": "on the grid (PDE)"}
         mode = st.radio("Simulate", modes, horizontal=True, format_func=names.get, key=key + "smode",
                         index=len(modes) - 1 if info.space else 0)
         args.append(mode)
         t_end = st.text_input("Length of the run (t_end)", placeholder="the parameter file's", key=key + "tend")
         if t_end.strip():
             options += ["--t-end", t_end.strip()]
-        if mode == "field" and st.checkbox("On a sheet (2D)", key=key + "s2d"):
+        if mode == "field" and st.checkbox("In 2D", key=key + "s2d"):
             options.append("--2d")
         if mode in ("field", "space") and st.checkbox("Animation (GIF)", key=key + "gif"):
             options.append("--gif")

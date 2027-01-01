@@ -468,7 +468,7 @@ function _perturb_grid!(U0, G::GridModel, sc; default)
         U0 .+= amplitude .* randn(rng, length(U0)) .* (1 .+ abs.(U0))
     elseif kind == "cos"
         is_masked(g) && error(
-            "perturb = \"cos\" needs a line or a square; use \"random\" on a map-shaped domain",
+            "perturb = \"cos\" needs a 1D domain or a square; use \"random\" on a map-shaped domain",
         )
         j = Int(get(sc, "mode", 1))
         shape = g.boundary == :periodic ? cos.(2π * j .* g.x) : cos.(π * j .* g.x)

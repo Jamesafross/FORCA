@@ -50,7 +50,7 @@ forca continue -m gap-all                         # the same with gaps between a
 
 forca use neural-field-turing
 forca sim bank:stripes --gif                      # stripes grow out of the uniform state
-forca sim bank:stripes --2d                       # the same set on a sheet
+forca sim bank:stripes --2d                       # the same set in 2D
 forca continue all bank:stripes --vary etaE       # the branch they lie on
 
 forca field neural-field-shunting                 # where Turing–Hopf waves start

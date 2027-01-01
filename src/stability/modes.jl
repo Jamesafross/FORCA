@@ -10,7 +10,7 @@
 
 The rightmost eigenvalues at each wavenumber of `ks`, one of each complex pair (Im λ ≥ 0),
 the one with the largest real part first. All of them without discrete delays; with
-delays, or on a sheet with conduction delays, those that grow and the next few.
+delays, or in 2D with conduction delays, those that grow and the next few.
 
 With advection the eigenvalues at e^{ikx} are no pairs: λ and its conjugate are then waves
 that run opposite ways. All are kept as they are, with the sign of Im λ

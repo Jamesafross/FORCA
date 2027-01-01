@@ -68,7 +68,7 @@ grow at once: the kind of noise then decides how strongly each of them starts. O
 A front between two steady states: `patch_state = 3` (or `"highest"`, …)
 starts the middle of the domain in that steady state and the rest in
 `which_state` (also for a set with a label). `patch_width = 0.2` is the part of the domain that does, as a
-fraction of its length; on a sheet it is a disc of that diameter. The run lists
+fraction of its length; in 2D it is a disc of that diameter. The run lists
 the steady states with their numbers. Fronts often need a ring longer than the
 default, which is fitted to the wavelength of `which_state`:
 
@@ -82,8 +82,8 @@ outer one does.
 ### Absorbing edges
 
 By default the domain is periodic: a wave that leaves on the right comes back
-on the left. `boundary = "absorbing"` opens it, on a ring (which becomes a
-line) and on a sheet:
+on the left. `boundary = "absorbing"` opens it, on a ring (whose ends are
+then no longer joined) and in 2D:
 
 ```
 forca sim bank:front neural-field-turing --boundary absorbing --patch-state 3 --domain-length 140 --perturb random
@@ -112,7 +112,7 @@ grid and its equations. The strips are simulated but not saved or drawn.
   that left differed by 5 % of its height at 3 kernel scales, 2 % at 5 and
   1 % at 8 (the largest difference anywhere, at any time). Waves that keep growing by
   themselves at every point are harder: about 20 % at 5 and 12 % at 8.
-- The strips cost time, on a sheet most: with 20 % more length on each side there are
+- The strips cost time, most of all in 2D: with 20 % more length on each side there are
   twice as many points.
 - PDE models have their own `boundary` in the `space` section
   ([Space](space.md)); this setting is for models with a `field` section.
@@ -151,7 +151,7 @@ simulates one set at each of the values of one parameter and draws the runs side
 by side: a column per value, a row per variable, and one colour scale along each
 row. (`make sim MODE=compare SET="compare.vary=etaI compare.values=[0,0.4,0.8]"`
 does the same, and a `[compare]` section in the parameter file sets defaults.)
-It works on a ring and on a sheet, with the options of `forca sim`.
+It works in 1D and in 2D, with the options of `forca sim`.
 
 All runs share the domain, the grid and the starting noise. Each starts from the
 steady state of the set, followed to the new value; if that state disappears on
@@ -172,8 +172,8 @@ forca compare turing:1 --vary all --factors 0.8,1,1.2 --2d --gif --show RI
 changes each parameter in turn while the others keep the values of the set, so
 every difference in a figure comes from one parameter. Each parameter gets its
 own folder, `compare/<parameter>/`, with the files above. `compare/overview.png`
-has a row per parameter (the first variable at the end of each run on a sheet, or
-its space-time map on a ring), and `compare/overview.csv` lists every end state.
+has a row per parameter (the first variable at the end of each run in 2D, or
+its space-time map in 1D), and `compare/overview.csv` lists every end state.
 The set itself is simulated only once.
 
 `all` takes every parameter of the model except those that are 0 or infinite in
@@ -190,10 +190,10 @@ kappavI = [0.3, 0.6, 0.9]
 sA = [0.2, 0.6]
 ```
 
-or on the command line with `'compare.values_for.sA=[0.2,0.6]'`. On a sheet
+or on the command line with `'compare.values_for.sA=[0.2,0.6]'`. In 2D
 `c=inf` (no conduction delays) is about ten times faster.
 
-## Field on a sheet: `make sim MODE=field SET="field.dimension=2"`
+## Field in 2D: `make sim MODE=field SET="field.dimension=2"`
 
 The same simulation on a square that is periodic in x and y, with the 2D
 kernels (see [Field instabilities](field.md)):
@@ -202,7 +202,7 @@ kernels (see [Field instabilities](field.md)):
 make sim MODE=field PARAMS=my.toml SET="field.dimension=2 simulate_field.set=turing_hopf:3"
 ```
 
-![Waves on a sheet](assets/simulation/sheet-waves.png)
+![Waves in 2D](assets/simulation/sheet-waves.png)
 
 (A Turing–Hopf set of a neural field, about 3 minutes on 2 threads.)
 
@@ -218,8 +218,8 @@ The settings are those of the ring, with these differences:
   larger `n_x`. The run
   warns if the final pattern is close to the grid scale.
 - Only the last 1000 saved frames are kept (more if `t_plot` asks for a longer
-  window; `save_from` sets the start directly), because a sheet needs much
-  more space than a ring. Mean, minimum and maximum are kept for the whole run.
+  window; `save_from` sets the start directly), because a 2D run needs much
+  more space than a 1D one. Mean, minimum and maximum are kept for the whole run.
 - `t_plot`, `gif`, `show` and `MODE=replot` work as on the ring; the animation is
   `sheet.gif`. `sheet.png` draws the first variable of `show`.
 - `directions`: accuracy of the conduction delays, see below.
@@ -227,7 +227,7 @@ The settings are those of the ring, with these differences:
 Kernels can be exponential, Gaussian or wizard hat. A
 finite conduction speed `c` works with exponential and wizard-hat kernels;
 Gaussian kernels need `c = inf`, as in 1D. Discrete delays `x(t - tau)` are
-in the dispersion relation but not in the sheet simulation.
+in the dispersion relation but not in the 2D simulation.
 
 With a finite `c` every pair of points has its own delay. In Fourier space the
 sum over pairs becomes an integral over the past of each coefficient, whose
@@ -255,7 +255,7 @@ wrong by several percent for narrow patterns and sharp edges.
 `test/sheet_kernels.jl` compares both with a separate, simple calculation that keeps
 the history with a small fixed step.
 
-A sheet uses every thread Julia has (`forca` takes all cores; `--threads 8` for
+A 2D run uses every thread Julia has (`forca` takes all cores; `--threads 8` for
 fewer). The time grows a little faster than the number of points, and shrinks
 with a larger `reltol` (default 1e-6). A finite `c` costs more than `c = inf`:
 about four times as much with the fitted waves, and 10 times or more with the history. Models with diffusion use a slower
@@ -273,8 +273,8 @@ stripes or plane waves and close to 0 for spots, squares and hexagons.
 
 `bursting` means that most points fire groups of pulses with quiet phases in
 between. The summary then gives `burst_period`, `burst_pulses`, and how far
-the sheet moves in step (1: everywhere at once): `burst_sync` for the bursts,
-`sync` for the single pulses, which can pass over the sheet as rings or fronts
+the whole domain moves in step (1: everywhere at once): `burst_sync` for the bursts,
+`sync` for the single pulses, which can pass over the domain as rings or fronts
 even when the bursts come everywhere at once. Such a state looks blank in any single frame that falls into a quiet
 phase, so it is read from all kept frames of the last fifth of the run; keep
 at least three periods (`save_from` or `t_plot`).

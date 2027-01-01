@@ -104,8 +104,8 @@ input_speed(inp::FieldInput, p) = isnothing(inp.speed) ? Inf : getproperty(p, in
     input_transfers(m, p, k; directions = 0)
 
 Transfer function of every field input of `m` at wavenumber `k`, for the
-field's dimension. `directions` is the accuracy of delayed kernels on a
-sheet ([`sheet_transfer`](@ref)).
+field's dimension. `directions` is the accuracy of delayed kernels in
+2D ([`sheet_transfer`](@ref)).
 """
 function input_transfers(m::Model, p, k; directions=0)
     return [
@@ -204,7 +204,7 @@ solutions λ of the characteristic equation at that k, conduction delays
 included. The first `n_variables(m)` rows/columns are the model's
 variables; then come the delay states of each input that has a finite
 conduction speed. For a model with discrete delays `x(t - tau)` this is the
-limit τ → 0; use [`field_eigen`](@ref) for the true spectrum. On a sheet
+limit τ → 0; use [`field_eigen`](@ref) for the true spectrum. In 2D
 with a finite conduction speed the delay states are an approximation, whose
 accuracy `directions` sets ([`sheet_transfer`](@ref)); `field_eigen` is exact.
 """
