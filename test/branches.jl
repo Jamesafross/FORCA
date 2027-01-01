@@ -120,6 +120,13 @@ end
     # a branch stops where the cycles have shrunk to nothing, also if the solver comes back
     @test Forca._before_shrinking([0.1, 0.5, 0.2, 1e-12, 0.1, 0.5]) == 3
     @test Forca._before_shrinking([0.1, 0.5, 0.2]) == 3
+    # ... or steps over the Hopf point, to the same cycles half a period on
+    sizes = [1.0, 0.9, 0.5, 0.2, 0.4, 0.9]
+    @test Forca._before_shrinking(sizes, j -> j == 4) == 4
+    @test Forca._before_shrinking(sizes, j -> j == 1) == 6        # a large cycle is not
+    circle(r, from) = (t=(0:20) ./ 20; (t, r .* [cospi.(2t .+ from) sinpi.(2t .+ from)]'))
+    @test Forca._opposite(circle(0.2, 0), circle(0.3, 1))
+    @test !Forca._opposite(circle(0.2, 0), circle(0.3, 0.1))
     @test Forca._before_shrinking([0.0, 0.0]) == Forca._before_shrinking(Float64[]) == 0
     # turns that only the mesh makes are not folds
     @test Forca._turns([0, 1, 2, 1.9999, 2.1, 3, 2, 1], falses(8)) == [6]
