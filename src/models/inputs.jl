@@ -77,7 +77,7 @@ field_dimension(m::Model) = isempty(m.inputs) ? 1 : m.inputs[1].dimension
 `p` with the hidden weight parameter of every field input set to the total
 weight of its current kernel.
 """
-function kernel_weights(m::Model, p)
+function kernel_weights(m::Model, p::Parameters)
     isempty(m.inputs) && return p
     w = NamedTuple{Tuple(Symbol("weight_", inp.name) for inp in m.inputs)}(
         Tuple(Float64(input_weight(inp, p)) for inp in m.inputs)
@@ -90,4 +90,4 @@ end
 
 Diffusion coefficient of each variable (0 for variables without diffusion).
 """
-diffusion_coefficients(m::Model, p) = m.diffusion_oop([x for x in values(p)])
+diffusion_coefficients(m::Model, p::Parameters) = m.diffusion_oop([x for x in values(p)])

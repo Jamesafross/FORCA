@@ -74,7 +74,7 @@ end
 
 `(kind, amplitude, seed)` from a `[simulate]` / `[simulate_space]` section.
 """
-function perturb_settings(sc; default="eigenvector")
+function perturb_settings(sc::AbstractDict; default="eigenvector")
     return String(get(sc, "perturb", default)),
     Float64(get(sc, "amplitude", 1e-3)),
     Int(get(sc, "seed", 1))
@@ -86,7 +86,7 @@ end
 Leading eigenvalue of the point model at steady state `u` and its
 eigenvector, scaled so its largest entry is 1 (ODE or DDE).
 """
-function leading_point_mode(u, m::Model, p)
+function leading_point_mode(u::AbstractVector, m::Model, p::Parameters)
     has_delays(m) || return leading_mode(jacobian(u, m, p))
     λ, V = stability_eigen(u, m, p)
     v = V[:, 1]
@@ -100,7 +100,7 @@ end
 numbers or a table. One number, or `"0.1,0.8"` as typed after `--initial`, is
 turned into a list; any other text is an error.
 """
-function initial_setting(sc)
+function initial_setting(sc::AbstractDict)
     init = get(sc, "initial", "steady_state")
     init isa Number && return [init]
     (init isa AbstractString && init != "steady_state") || return init
@@ -128,7 +128,9 @@ with `a = amplitude`. `initial` can also be a list of numbers (one per
 variable; for one variable just the number) or a table `{ name = value, ... }` (other
 variables start at the middle of their range).
 """
-function initial_state(m::Model, p, sc; steady=SteadyStateSettings())
+function initial_state(
+    m::Model, p::Parameters, sc::AbstractDict; steady=SteadyStateSettings()
+)
     init = initial_setting(sc)
     n = n_variables(m)
     if init isa AbstractVector
@@ -193,7 +195,14 @@ right-hand side). Returns the ODE solution. A DDE model is integrated by
 progress bar in long runs.
 """
 function simulate(
-    m::Model, p, u0, tspan; save_every=0.05, abstol=1e-9, reltol=1e-7, progress=false
+    m::Model,
+    p::Parameters,
+    u0::AbstractVector,
+    tspan;
+    save_every=0.05,
+    abstol=1e-9,
+    reltol=1e-7,
+    progress=false,
 )
     has_delays(m) &&
         return simulate_dde(m, p, u0, tspan; save_every, abstol, reltol, progress)
@@ -261,7 +270,14 @@ limit cycle or a torus. Negative: a steady state. The estimate for a limit cycle
 exactly zero but about ± 1/`t_end`.
 """
 function lyapunov_exponent(
-    m::Model, p, u0; t_end=1000.0, t_start=t_end / 5, every=1.0, abstol=1e-9, reltol=1e-7
+    m::Model,
+    p::Parameters,
+    u0::AbstractVector;
+    t_end=1000.0,
+    t_start=t_end / 5,
+    every=1.0,
+    abstol=1e-9,
+    reltol=1e-7,
 )
     has_delays(m) && error("no Lyapunov exponent for a model with delays")
     n = n_variables(m)
@@ -318,7 +334,7 @@ end
 [`lyapunov_exponent`](@ref) measured over another `t_end` time units, and saves
 timeseries.csv (and timeseries.png with Plots) in results/<name>/simulate/.
 """
-function run_simulation(cfg)
+function run_simulation(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     sc = _section(cfg, "simulate")
     isnothing(m.space) || println(
@@ -358,7 +374,7 @@ function run_simulation(cfg)
 end
 
 "Save a point-model run as CSV: the time, then every variable."
-function save_timeseries(path, m::Model, sol)
+function save_timeseries(path::AbstractString, m::Model, sol)
     return write_csv(
         path,
         ["t"; variable_names(m)],

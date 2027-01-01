@@ -4,7 +4,7 @@
 
 # Solve growth = 0 on the line X0 + s n, from s = 0, by the secant method; `slope` is a
 # guess of d growth / ds
-function _correct(P::_Plane, type, X0, n, u, slope, smax; near=nothing)
+function _correct(P::_Plane, type, X0, n, u::AbstractVector, slope, smax; near=nothing)
     s0, r0 = 0.0, _peak_at(P, type, X0, u; near)
     r0.status == :ok || return (ok=false, status=r0.status, r=r0)
     abs(r0.g) < 1e-11 && return (ok=true, X=X0, r=r0, slope=slope)
@@ -32,7 +32,7 @@ function _correct(P::_Plane, type, X0, n, u, slope, smax; near=nothing)
 end
 
 # The unit tangent of the curve growth = 0 at X, from the gradient by finite differences
-function _tangent(P::_Plane, type, X, u; h=1e-6, near=nothing)
+function _tangent(P::_Plane, type, X, u::AbstractVector; h=1e-6, near=nothing)
     r = _peak_at(P, type, X, u; near)
     r.status == :ok || return nothing
     grad = map(1:2) do i
@@ -61,7 +61,15 @@ end
 # tangent). `near`: the Probe of the mode at X0. Returns the points (scaled), their results,
 # and how it ended.
 function _follow_onset(
-    P::_Plane, type, X0, u0, dir; step=0.02, max_points=500, start=X0, near=nothing
+    P::_Plane,
+    type,
+    X0,
+    u0::AbstractVector,
+    dir;
+    step=0.02,
+    max_points=500,
+    start=X0,
+    near=nothing,
 )
     t = _tangent(P, type, X0, u0; near)
     isnothing(t) && return Vector{Float64}[], Any[], "lost"
@@ -119,7 +127,7 @@ function _follow_onset(
 end
 
 # The point on the edge of the box between X (inside) and Y (outside), on the curve
-function _edge_point(P::_Plane, type, X, Y, u, near)
+function _edge_point(P::_Plane, type, X, Y, u::AbstractVector, near)
     t = 1.0
     for i in 1:2, b in (0.0, 1.0)
         if (Y[i] - b) * (X[i] - b) < 0

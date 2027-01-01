@@ -12,7 +12,7 @@ The rightmost eigenvalues at each wavenumber of `ks`, one of each complex pair (
 the one with the largest real part first. All of them without discrete delays; with
 delays, or in 2D with conduction delays, those that grow and the next few.
 """
-function spectra(L::Level, u, p, ks)
+function spectra(L::Level, u::AbstractVector, p::Parameters, ks::AbstractVector)
     λs = if isnothing(L.field)
         J = has_delays(L.model) ? nothing : jacobian(u, L.model, p)
         [isnothing(J) ? stability_eigen(u, L.model, p)[1] : eigvals(J)]
@@ -86,7 +86,7 @@ each of `ks`, NaN where the mode is not followed. A curve ends where two real ei
 become a complex pair, or where it is not clear which eigenvalue continues it, even at the
 wavenumbers in between that `at(k)` gives.
 """
-function mode_curves(ks, λs; at=nothing)
+function mode_curves(ks::AbstractVector, λs; at=nothing)
     n = length(ks)
     curves = Vector{ComplexF64}[]
     blank() = fill(ComplexF64(NaN), n)
@@ -145,7 +145,7 @@ end
 # pair grows faster away from k = 0 and its curve ends before it has a peak, as it does where
 # the pair becomes two real eigenvalues: those have peaks of their own, so nothing else would
 # show the bulk oscillation.
-function _curve_peaks(curve, ks)
+function _curve_peaks(curve, ks::AbstractVector)
     peaks = _peak_indices(real.(curve))
     if isempty(peaks) && ks[1] == 0 && !isnan(curve[1]) && _is_complex(curve[1])
         any(isnan, curve) && return [1]
@@ -155,7 +155,7 @@ end
 
 # The eigenvalue of a mode at k = x between the points of its curve next to index i: the one
 # nearest to the parabola through them
-function _on_curve(at, ks, curve, i)
+function _on_curve(at, ks::AbstractVector, curve, i)
     a, b, c = ks[i - 1], ks[i], ks[i + 1]
     fa, fb, fc = curve[i - 1], curve[i], curve[i + 1]
     return function (x)
@@ -175,7 +175,14 @@ All peaks of the growth rates of the separate modes at the steady state `u`: a D
 mode type (see [`Probe`](@ref)) to its peaks as `Probe`s, the highest first. The keywords are
 those of [`mode_peaks`](@ref), which gives the highest of each type only.
 """
-function ranked_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=false)
+function ranked_peaks(
+    L::Level,
+    u::AbstractVector,
+    p::Parameters;
+    continuous_k=true,
+    only=nothing,
+    sign_only=false,
+)
     ks = _level_ks(L)
     λs = spectra(L, u, p, ks)
     at(k) = spectra(L, u, p, [k])[1]
@@ -235,13 +242,15 @@ Every mode that grows at the steady state `u`, also those below a faster one: th
 the curve of each mode ([`mode_curves`](@ref)) as [`Probe`](@ref)s. A mode that grows as fast at
 short waves ([`is_flat`](@ref), [`is_unselective`](@ref)) gives one `:local` probe.
 """
-function unstable_modes(L::Level, u, p)
+function unstable_modes(L::Level, u::AbstractVector, p::Parameters)
     ks = _level_ks(L)
     λs = spectra(L, u, p, ks)
     return unstable_modes(ks, λs; at=k -> spectra(L, u, p, [k])[1])
 end
 
-function unstable_modes(ks, λs::AbstractVector{<:AbstractVector}; at=nothing)
+function unstable_modes(
+    ks::AbstractVector, λs::AbstractVector{<:AbstractVector}; at=nothing
+)
     fastest = first.(λs)
     out = unstable_modes(ks, fastest)
     isempty(out) && return out

@@ -20,7 +20,7 @@
 eigenvalue, and the field-level growth if the model has a field section.
 Instant; no plots.
 """
-function run_check(cfg)
+function run_check(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     println(m, isempty(m.description) ? "" : "\n  " * m.description)
     has_delays(m) && println(
@@ -260,13 +260,13 @@ folder `rabbits-foxes__m=1.2` has a `=` in its name); every other argument (so a
 `section.key=value` or `model=...` (see [`load_config`](@ref)).
 """
 function config_from_args(
-    args;
+    args::AbstractVector{<:AbstractString};
     default_params=joinpath(pwd(), "params", "default.toml"),
     results_root=joinpath(pwd(), "results"),
 )
     params = default_params
     overrides = String[]
-    for a in args
+    for a in String[args...]
         isempty(strip(a)) && continue
         if (endswith(a, ".toml") && (!occursin('=', a) || isfile(a)))
             (params = a)
@@ -287,13 +287,13 @@ end
 command of [`COMMANDS`](@ref). An empty mode means the default. The `forca`
 command ([`Forca.CLI`](@ref)) ends here too.
 """
-function main(args; results_root=joinpath(pwd(), "results"))
-    args = filter(a -> !isempty(strip(a)), collect(String, args))
-    if isempty(args) || args[1] in ("help", "-h", "--help")
+function main(args::AbstractVector; results_root=joinpath(pwd(), "results"))
+    words = String[a for a in args if !isempty(strip(a))]
+    if isempty(words) || words[1] in ("help", "-h", "--help")
         print_usage()
         return nothing
     end
-    cmd = CLI.new_command(args[1])
+    cmd = CLI.new_command(words[1])
     haskey(CLI.REMOVED, cmd) && error("\"$cmd\" is now: $(CLI.REMOVED[cmd])")
     if !haskey(COMMANDS, cmd)
         print_usage()
@@ -301,7 +301,7 @@ function main(args; results_root=joinpath(pwd(), "results"))
     end
     cmd == "models" && return list_models()
     def, modes = COMMANDS[cmd]
-    rest = args[2:end]
+    rest::Vector{String} = words[2:end]
     mode = if !isempty(rest) && haskey(modes, CLI.new_mode(cmd, rest[1]))
         CLI.new_mode(cmd, popfirst!(rest))
     else

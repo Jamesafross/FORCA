@@ -15,7 +15,7 @@
 # Without conduction delays Ŵ is a number for each k and field.jl does it all.
 
 "Whether `m` is a neural field in 2D with a finite conduction speed at parameters `p`."
-function delayed_sheet(m::Model, p)
+function delayed_sheet(m::Model, p::Parameters)
     return field_dimension(m) == 2 &&
            any(inp -> is_delayed(input_kernel(inp, p), input_speed(inp, p)), m.inputs)
 end
@@ -39,7 +39,7 @@ struct SheetCharacteristic
     c::Vector{Float64}
 end
 
-function SheetCharacteristic(u, m::Model, p)
+function SheetCharacteristic(u::AbstractVector, m::Model, p::Parameters)
     n, ψ, dl, τs = n_variables(m), homogeneous_inputs(m, u, p), m.delays, delay_values(m, p)
     lags(M) = [Matrix{Float64}(M[:, ((d - 1) * n + 1):(d * n)]) for d in eachindex(τs)]
     return SheetCharacteristic(
@@ -73,7 +73,7 @@ end
 
 `(G, G′)` at wavenumber `k` and growth rate `λ`.
 """
-function characteristic(C::SheetCharacteristic, k, λ)
+function characteristic(C::SheetCharacteristic, k::Real, λ)
     n = size(C.Jloc, 1)
     G, dG = -complex.(C.Jloc), Matrix{ComplexF64}(I, n, n)
     for i in 1:n
@@ -106,7 +106,7 @@ G is real on the real axis, so a real guess can only reach real roots: if it
 ends far away or nowhere, a guess just off the axis is tried as well, which
 finds a nearby complex pair.
 """
-function sheet_root(C::SheetCharacteristic, k, λ; kw...)
+function sheet_root(C::SheetCharacteristic, k::Real, λ; kw...)
     root = _newton_root(C, k, λ; kw...)
     (imag(λ) != 0 || (!isnothing(root) && abs(root - λ) < 0.1 * abs(λ))) && return root
     off = _newton_root(C, k, complex(real(λ), 0.02 * abs(real(λ)) + 1e-6); kw...)
@@ -114,7 +114,7 @@ function sheet_root(C::SheetCharacteristic, k, λ; kw...)
     return isnothing(off) || real(off) < real(root) ? root : off
 end
 
-function _newton_root(C::SheetCharacteristic, k, λ; iters=40, tol=1e-11)
+function _newton_root(C::SheetCharacteristic, k::Real, λ; iters=40, tol=1e-11)
     λ, edge = ComplexF64(λ), continuum_edge(C)
     if real(λ) <= edge
         λ = complex(0.95edge, imag(λ))
@@ -144,10 +144,10 @@ dynamics.
 """
 function sheet_guesses(
     C::SheetCharacteristic,
-    u,
+    u::AbstractVector,
     m::Model,
-    p,
-    k;
+    p::Parameters,
+    k::Real;
     delay_settings=DelaySpectrumSettings(),
     n_guess=6,
 )
@@ -170,7 +170,13 @@ and their eigenvectors in the model variables, for a 2D field with conduction
 delays: what [`field_eigen`](@ref) returns there.
 """
 function sheet_eigen(
-    u, m::Model, p, k; C=SheetCharacteristic(u, m, p), guesses=ComplexF64[], kw...
+    u::AbstractVector,
+    m::Model,
+    p::Parameters,
+    k::Real;
+    C=SheetCharacteristic(u, m, p),
+    guesses=ComplexF64[],
+    kw...,
 )
     λs = ComplexF64[]
     for g in [guesses; sheet_guesses(C, u, m, p, k; kw...)]
@@ -198,7 +204,7 @@ end
 The roots found at each wavenumber in 2D with conduction delays (Im λ ≥ 0, the rightmost
 first); each k also starts from the roots of the previous one.
 """
-function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
+function sheet_dispersion(u::AbstractVector, m::Model, p::Parameters, fs::FieldSettings)
     C = SheetCharacteristic(u, m, p)
     settings = DelaySpectrumSettings(; n_nodes=DELAY_SCAN_NODES[], n_polish=4)
     previous = ComplexF64[]

@@ -109,7 +109,7 @@ Right-hand side of the field version of model `m` on the 2D grid `g`, with
 [`sheet_transfer`](@ref)), damped in the strips of `edges` ([`AbsorbingEdges`](@ref)) if
 given.
 """
-function sheet_rhs(m::Model, p, g::SheetGrid; directions=0, edges=nothing)
+function sheet_rhs(m::Model, p::Parameters, g::SheetGrid; directions=0, edges=nothing)
     has_delays(m) && error(
         "A 2D simulation does not support discrete delays x(t - tau); its dispersion relation (make instabilities) does",
     )
@@ -174,7 +174,7 @@ function sheet_rhs(m::Model, p, g::SheetGrid; directions=0, edges=nothing)
     )
 end
 
-function _sheet_sources!(out, y, source!::S, n, ni, N, p) where {S}
+function _sheet_sources!(out, y, source!::S, n, ni, N, p::Parameters) where {S}
     in_blocks(N, 4096) do points, _
         u, s = zeros(n), zeros(ni)
         @inbounds for x in points
@@ -189,7 +189,7 @@ function _sheet_sources!(out, y, source!::S, n, ni, N, p) where {S}
     end
 end
 
-function _sheet_local!(dy, y, psi, rhs!::R, n, ni, N, p) where {R}
+function _sheet_local!(dy, y, psi, rhs!::R, n, ni, N, p::Parameters) where {R}
     in_blocks(N, 4096) do points, _
         u, du, ψ = zeros(n), zeros(n), zeros(ni)
         @inbounds for x in points
@@ -299,7 +299,7 @@ function equilibrate_delays!(y, F::SheetRHS)
 end
 
 "Full state of the 2D field for the homogeneous steady state `u`."
-function homogeneous_field_state(F::SheetRHS, u)
+function homogeneous_field_state(F::SheetRHS, u::AbstractVector)
     y = zeros(F.len)
     y[1:(length(u) * F.g.N)] .= repeat(u; inner=F.g.N)
     return equilibrate_delays!(y, F)

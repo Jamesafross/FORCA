@@ -54,7 +54,7 @@ corners of each closed curve in order, `ring` being its number. Lines that
 start with `#` are comments. The unit of x and y is the unit of length of
 the model.
 """
-function read_region(file)
+function read_region(file::AbstractString)
     isfile(file) || error("Region file not found: $file")
     rings, names = Vector{NTuple{2,Float64}}[], String[]
     header = false

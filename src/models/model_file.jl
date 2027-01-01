@@ -131,7 +131,7 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
 end
 
 # The `variables` section: a mapping `name: range`, or a list of names
-function _read_variables(raw, parameter_names, path)
+function _read_variables(raw, parameter_names, path::AbstractString)
     isnothing(raw) && error("Model file $path has no 'variables'")
     read_one(v::AbstractDict) = _variable(first(keys(v)), first(values(v)))
     read_one(v) = _variable(v, nothing)
@@ -181,7 +181,7 @@ function _read_inputs(field, kernels, formulas, parameter_names)
 end
 
 # The `equations` section as text, one for each variable, in the order of the variables
-function _read_equations(raw, variable_names, path)
+function _read_equations(raw, variable_names, path::AbstractString)
     isnothing(raw) && error("Model file $path has no 'equations'")
     equations = Dict(Symbol(k) => string(v) for (k, v) in raw)
     for v in variable_names
@@ -252,36 +252,6 @@ The state variables among `m.record`, which can also hold a [`Quantity`](@ref)
 during a field simulation that shows one.
 """
 recorded_variables(m::Model) = filter(r -> isnothing(find_quantity(m, r)), m.record)
-
-"""
-    SpaceSpec
-
-The spatial domain of a PDE model, from the model file's `space` section:
-
-    space:
-      length: L            # a parameter name or a number; the domain is [0, L] (or [0, L]²)
-      points: 100          # grid points per side
-      boundary: neumann    # neumann (no flux), periodic or dirichlet
-      dimensions: 1        # 1 or 2
-      boundary_values:     # dirichlet only: value of each variable on the boundary (default 0)
-        u: 0.0
-
-Instead of a `length`, `region: outline.csv` gives a map-shaped domain
-([`read_region`](@ref); the path is relative to the model file). It is always
-2D, in the units of the file, `points` counts the cells along its longest
-side, and `boundary` holds all along the outline (`neumann` or `dirichlet`).
-
-`points` and `boundary` can be changed in the `[space]` section of the
-parameter file.
-"""
-struct SpaceSpec
-    length::Union{Symbol,Float64}
-    points::Int
-    boundary::Symbol
-    dims::Int
-    boundary_values::Dict{Symbol,Float64}
-    region::Union{Nothing,Region}
-end
 
 const BOUNDARIES = (:neumann, :periodic, :dirichlet)
 

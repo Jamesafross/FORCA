@@ -17,7 +17,7 @@ Read a CSV file written by Forca into `(header, rows)`: column names and a
 vector of rows (vectors of strings). Returns `nothing` if the file does not
 exist.
 """
-function read_table(path)
+function read_table(path::AbstractString)
     isfile(path) || return nothing
     lines = filter(!isempty, strip.(readlines(path)))
     isempty(lines) && return nothing
@@ -27,7 +27,7 @@ function read_table(path)
     )
 end
 
-function _column(t, name; parse_as=Float64)
+function _column(t, name::Union{Symbol,AbstractString}; parse_as=Float64)
     j = findfirst(==(String(name)), t.header)
     isnothing(j) && error("Column '$name' not found (columns: $(join(t.header, ", ")))")
     return if parse_as === String
@@ -103,7 +103,7 @@ _lims(v) = isnothing(v) ? nothing : (Float64(v[1]), Float64(v[2]))
 Build [`DiagramSettings`](@ref) from the `[diagram]` section (and default 2-parameter limits
 from `[continuation]`).
 """
-function diagram_settings(cfg)
+function diagram_settings(cfg::AbstractDict)
     d = _section(cfg, "diagram")
     c = _section(cfg, "continuation")
     orbits = String(get(d, "orbits", "maxmin"))
@@ -217,10 +217,11 @@ function diagram_data(dir, s::DiagramSettings)
         end
     end
     curves = NamedTuple[]
-    c2 = D.codim2_curves
-    if !isnothing(c2) && !isempty(c2.rows)
+    # there is a second parameter when there are curves in two
+    c2, param2 = D.codim2_curves, D.param2
+    if !isnothing(c2) && !isnothing(param2) && !isempty(c2.rows)
         kind, cid = _column(c2, "kind"; parse_as=String), _column(c2, "curve")
-        cx, cy = _column(c2, D.param1), _column(c2, D.param2)
+        cx, cy = _column(c2, D.param1), _column(c2, param2)
         for key in unique(zip(kind, cid))
             idx = findall(i -> (kind[i], cid[i]) == key, eachindex(kind))
             push!(curves, (kind=key[1], x=cx[idx], y=cy[idx]))
@@ -228,11 +229,9 @@ function diagram_data(dir, s::DiagramSettings)
     end
     points2 = NamedTuple[]
     cp = D.codim2_points
-    if !isnothing(cp) && !isempty(cp.rows)
+    if !isnothing(cp) && !isnothing(param2) && !isempty(cp.rows)
         for (t, px, py) in zip(
-            _column(cp, "type"; parse_as=String),
-            _column(cp, D.param1),
-            _column(cp, D.param2),
+            _column(cp, "type"; parse_as=String), _column(cp, D.param1), _column(cp, param2)
         )
             push!(points2, (x=px, y=py, label=point_label(t)))
         end
@@ -257,7 +256,7 @@ Draw the XPP-style diagram from the continuation results in `dir` and save
 it as `diagram.<format>` there (needs Plots). Returns the file path, or
 `nothing` without Plots.
 """
-function draw_diagram(cfg, dir=results_dir(cfg, "continuation"))
+function draw_diagram(cfg::AbstractDict, dir=results_dir(cfg, "continuation"))
     s = diagram_settings(cfg)
     data = diagram_data(dir, s)
     return save_plot(:diagram, data, joinpath(dir, "diagram." * s.format))
@@ -272,7 +271,7 @@ with the same PARAMS / SET (results/<name>/continuation/), with the
 `make diagram SET="diagram.y=x diagram.orbits=amplitude"`. Options in the
 `diagram` section never change the results folder, so they can be varied freely.
 """
-function run_diagram(cfg)
+function run_diagram(cfg::AbstractDict)
     dir = joinpath(dirname(results_dir(cfg, "continuation")), "continuation")
     isfile(joinpath(dir, "equilibria.csv")) || error(
         "No continuation results in $dir: run `make continue` with the same PARAMS and SET first",

@@ -63,7 +63,9 @@ function _fold_tangent(P::_Plane, z, b, c, old)
 end
 
 # Follow the fold curve through (u0, X0) in direction dir
-function _follow_fold(P::_Plane, X0, u0, dir; step=0.02, max_points=500, start=X0)
+function _follow_fold(
+    P::_Plane, X0, u0::AbstractVector, dir; step=0.02, max_points=500, start=X0
+)
     n = length(u0)
     z = vcat(u0, X0)
     b, c = _border(P, z)

@@ -109,13 +109,11 @@ clear. The same goes for the last ones of a branch that ends in another bifurcat
 """
 function is_stable(c::CycleBranch)
     stable = c.multiplier .< MULTIPLIER_LIMIT
-    i = findfirst(x -> abs(x - 1) > MULTIPLIER_LIMIT - 1, c.multiplier)
-    if !isnothing(i)
-        stable[1:(i - 1)] .= stable[i]
-        if c.shrank
-            i = findlast(x -> abs(x - 1) > MULTIPLIER_LIMIT - 1, c.multiplier)
-            stable[(i + 1):end] .= stable[i]
-        end
+    clear = findall(x -> abs(x - 1) > MULTIPLIER_LIMIT - 1, c.multiplier)
+    isempty(clear) && return stable
+    stable[1:(clear[1] - 1)] .= stable[clear[1]]
+    if c.shrank
+        stable[(clear[end] + 1):end] .= stable[clear[end]]
     end
     return stable
 end
@@ -137,7 +135,7 @@ at `times` (the last is the first again), largest first and without the one that
 a shift in time. The linearised equations are integrated along the orbit (cubic between the
 given points), with `substeps` Radau steps from each point to the next.
 """
-function floquet_multipliers(m::Model, p, times, states; substeps=2)
+function floquet_multipliers(m::Model, p::Parameters, times, states; substeps=2)
     n = n_variables(m)
     P = _along_orbit(m, p, times, states, Matrix{Float64}(I, n, n); substeps)[end]
     all(isfinite, P) || return fill(ComplexF64(Inf), n - 1)
@@ -148,7 +146,7 @@ end
 
 # Small perturbations of an orbit, the columns of P, carried along it by the linearised
 # equations: what they are at each of the times
-function _along_orbit(m::Model, p, times, states, P; substeps=2)
+function _along_orbit(m::Model, p::Parameters, times, states, P; substeps=2)
     n, w = size(P)
     out = [P]
     F = [rhs(states[:, i], m, p) for i in eachindex(times)]
@@ -190,7 +188,7 @@ cycles of twice the period are followed from each period doubling
 ([`cycles_from_doubling`](@ref)).
 """
 function cycles_from_hopf(
-    m::Model, p, name, br, i, range; settings=ContinuationSettings(), folds=[]
+    m::Model, p::Parameters, name, br, i, range; settings=ContinuationSettings(), folds=[]
 )
     # COPBLS eliminates each mesh interval first: ten times faster than the default dense
     # solve
@@ -213,7 +211,7 @@ end
 # The CycleBranch of a BifurcationKit branch of cycles `po`, with those that branch off it at
 # period doublings. `level` counts the doublings so far: above 0 its cycles have twice the
 # period of others.
-function _cycle_branch(m::Model, p, name, range, po; settings, folds, level=0)
+function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds, level=0)
     values, idx = Float64[s.p for s in po.sol], [variable_index(m, r) for r in m.record]
     orbits = [get_periodic_orbit(po, j) for j in eachindex(values)]
     states = [Matrix(o.u) for o in orbits]
@@ -230,6 +228,7 @@ function _cycle_branch(m::Model, p, name, range, po; settings, folds, level=0)
         ),
     )
     # cycles of twice the period: up to where they join the ones they come from
+    gaps = Matrix{Float64}[]
     if level > 0
         gaps = [_gap(orbits[j].t, states[j]) for j in good]
         last_cycle = min(last_cycle, _before_joining(gaps))
@@ -424,7 +423,7 @@ state)`.
   −log(distance)/λ, with λ the rate of the saddle that
   sets it (the slower of leaving and coming back).
 """
-function cycle_end(m::Model, p, name, values, period, times, states, folds)
+function cycle_end(m::Model, p::Parameters, name, values, period, times, states, folds)
     T, at = period[end], values[end]
     T > 3 * minimum(period) || return nothing
     swing = max.(vec(maximum(states; dims=2) .- minimum(states; dims=2)), 1e-12)
@@ -627,7 +626,14 @@ Returns the parameter value and the times and states of the cycle there. Each cy
 way is the exact one (collocation, on the mesh of `times`).
 """
 function period_doubling(
-    m::Model, p, name, times, states, value, guess; settings=ContinuationSettings()
+    m::Model,
+    p::Parameters,
+    name,
+    times,
+    states,
+    value,
+    guess;
+    settings=ContinuationSettings(),
 )
     n, degree = n_variables(m), settings.po_mesh[2]
     T = times[end] - times[1]
@@ -675,7 +681,7 @@ point: up to `settings.period_doublings` of them are followed.
 """
 function cycles_from_doubling(
     m::Model,
-    p,
+    p::Parameters,
     name,
     times,
     states,
@@ -766,7 +772,7 @@ function _collocation(bifprob, mesh, degree, guess)
 end
 
 # The Floquet multiplier of a cycle nearest -1, and its eigenvector
-function _doubling_multiplier(m::Model, p, times, states)
+function _doubling_multiplier(m::Model, p::Parameters, times, states)
     n = n_variables(m)
     λ, V = eigen(_along_orbit(m, p, times, states, Matrix{Float64}(I, n, n))[end])
     i = argmin(abs.(λ .+ 1))
@@ -774,7 +780,7 @@ function _doubling_multiplier(m::Model, p, times, states)
 end
 
 # The perturbation of a cycle that changes sign in a period, at each of the times
-function _doubling_mode(m::Model, p, times, states)
+function _doubling_mode(m::Model, p::Parameters, times, states)
     _, ζ = _doubling_multiplier(m, p, times, states)
     return reduce(hcat, _along_orbit(m, p, times, states, reshape(ζ, :, 1)))
 end
@@ -784,7 +790,7 @@ end
 #
 # The cycle at parameter value `v`, from the cycle x at `from`: in one go, or by way of the
 # value halfway
-function _cycle_at(coll, m::Model, p, name, x, from, v; tol=1e-10, depth=4)
+function _cycle_at(coll, m::Model, p::Parameters, name, x, from, v; tol=1e-10, depth=4)
     y, q = copy(x), set_param(p, name, v)
     for _ in 1:10
         r = BK.po_residual(coll, y, q)
@@ -800,7 +806,9 @@ end
 
 # The cycle, and its parameter value, whose distance from `guess` along `mode` is that of
 # guess + mode, by Newton's method in the states, the period and the parameter
-function _at_distance(coll, m::Model, p, name, guess, value, mode; tol=1e-9, max_iter=20)
+function _at_distance(
+    coll, m::Model, p::Parameters, name, guess, value, mode; tol=1e-9, max_iter=20
+)
     x, v = guess .+ [mode; 0.0], Float64(value)
     direction = [mode; 0.0] ./ dot(mode, mode)
     residual(x, v) = BK.po_residual(coll, x, set_param(p, name, v))

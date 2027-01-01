@@ -29,11 +29,11 @@ struct WaveGrid
     H::Int
     ξ::Vector{Float64}
 end
-WaveGrid(k, H) = WaveGrid(Float64(k), H, collect(0:2H) .* (2π / k / (2H + 1)))
+WaveGrid(k::Real, H) = WaveGrid(Float64(k), H, collect(0:2H) .* (2π / k / (2H + 1)))
 n_points(g::WaveGrid) = 2g.H + 1
 
 # Derivative along ξ of every column
-function _wave_slope(g::WaveGrid, U)
+function _wave_slope(g::WaveGrid, U::AbstractMatrix)
     return FFTW.irfft(im * g.k .* (0:g.H) .* FFTW.rfft(U, 1), n_points(g), 1)
 end
 
@@ -47,7 +47,7 @@ struct WaveSplit
     core::Vector{Int}
     linear::Vector{Int}
 end
-function WaveSplit(m::Model, p)
+function WaveSplit(m::Model, p::Parameters)
     n, ni = n_variables(m), length(m.inputs)
     # a PDE: its stability is an ordinary eigenvalue problem in all variables
     ni == 0 && return WaveSplit(collect(1:n), Int[])
@@ -72,7 +72,7 @@ function WaveSplit(m::Model, p)
 end
 
 # Transfer of input j for something that grows like e^{λt}
-function _wave_transfer(inp::FieldInput, p, k, λ)
+function _wave_transfer(inp::FieldInput, p::Parameters, k::Real, λ)
     return evaluate_transfer(
         kernel_transfer(
             input_kernel(inp, p), getproperty(p, inp.scale), input_speed(inp, p), k
@@ -85,7 +85,7 @@ end
 # variables; inputs] in the frame of a wave of speed s, for something that grows like e^{μt
 # + iqξ} there (the wave itself: μ = q = 0). `coupled = false` leaves the inputs out.
 function _wave_response(
-    m::Model, p, g::WaveGrid, sp::WaveSplit, s, hs; μ=0.0, q=0.0, coupled=true
+    m::Model, p::Parameters, g::WaveGrid, sp::WaveSplit, s, hs; μ=0.0, q=0.0, coupled=true
 )
     ni, nl, nc = length(m.inputs), length(sp.linear), length(sp.core)
     zero_u, zero_ψ = zeros(n_variables(m)), zeros(max(ni, 1))
@@ -114,7 +114,7 @@ function _wave_response(
 end
 
 # The constant part of the linear variables: their steady state without input
-function _wave_constant(m::Model, p, sp::WaveSplit)
+function _wave_constant(m::Model, p::Parameters, sp::WaveSplit)
     isempty(sp.linear) && return Float64[]
     u, ψ, f = zeros(n_variables(m)), zeros(max(length(m.inputs), 1)), zeros(n_variables(m))
     m.local_rhs_iip(f, u, ψ, p)
@@ -122,7 +122,9 @@ function _wave_constant(m::Model, p, sp::WaveSplit)
 end
 
 # All variables (point × variable) and inputs of a wave from its core variables
-function _wave_fields(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
+function _wave_fields(
+    m::Model, p::Parameters, g::WaveGrid, sp::WaveSplit, Uc::AbstractMatrix, s
+)
     N, ni, nl = n_points(g), length(m.inputs), length(sp.linear)
     ni == 0 && return Uc, zeros(N, 1)
     G = _wave_response(m, p, g, sp, s, 0:g.H)
@@ -138,7 +140,7 @@ function _wave_fields(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
     U[:, sp.linear] .= Y[:, 1:nl] .+ _wave_constant(m, p, sp)'
     return U, Y[:, (nl + 1):end]
 end
-function _wave_sources(m::Model, p, U)
+function _wave_sources(m::Model, p::Parameters, U::AbstractMatrix)
     return reduce(
         vcat,
         (permutedims(m.source_oop(U[x, :], p)[1:length(m.inputs)]) for x in axes(U, 1)),
@@ -151,7 +153,7 @@ end
 How far `U` (point × variable) moving at speed `s` is from a wave of model `m`: s U' + f(U,
 ψ), the same shape as `U`.
 """
-function wave_residual(m::Model, p, g::WaveGrid, U, s)
+function wave_residual(m::Model, p::Parameters, g::WaveGrid, U::AbstractMatrix, s)
     isempty(m.inputs) && return _wave_local(m, p, g, U, zeros(size(U, 1), 1), s)
     Ŝ = FFTW.rfft(_wave_sources(m, p, U), 1)
     for (j, inp) in enumerate(m.inputs), h in 0:g.H
@@ -159,7 +161,7 @@ function wave_residual(m::Model, p, g::WaveGrid, U, s)
     end
     return _wave_local(m, p, g, U, FFTW.irfft(Ŝ, n_points(g), 1), s)
 end
-function _wave_local(m::Model, p, g::WaveGrid, U, P, s)
+function _wave_local(m::Model, p::Parameters, g::WaveGrid, U::AbstractMatrix, P, s)
     F = s .* _wave_slope(g, U)
     du = zeros(size(U, 2))
     for x in axes(U, 1)
@@ -175,7 +177,9 @@ function _wave_local(m::Model, p, g::WaveGrid, U, P, s)
 end
 
 # Residual of the core variables alone, the linear ones being solved for exactly
-function _core_residual(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
+function _core_residual(
+    m::Model, p::Parameters, g::WaveGrid, sp::WaveSplit, Uc::AbstractMatrix, s
+)
     U, P = _wave_fields(m, p, g, sp, Uc, s)
     return _wave_local(m, p, g, U, P, s)[:, sp.core]
 end
@@ -208,7 +212,9 @@ struct WaveLinear{P}
     Bs::Vector{Matrix{Float64}}
     Ss::Vector{Matrix{Float64}}
 end
-function WaveLinear(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s)
+function WaveLinear(
+    m::Model, p::Parameters, g::WaveGrid, sp::WaveSplit, Uc::AbstractMatrix, s
+)
     U, P = _wave_fields(m, p, g, sp, Uc, s)
     pts = 1:n_points(g)
     Js = _matrices(x -> m.local_jac_oop(U[x, :], P[x, :], p), pts)

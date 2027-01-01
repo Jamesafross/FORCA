@@ -76,7 +76,7 @@ end
 # Points added by Newton where neighbouring ones are further than `step` apart
 # (BifurcationKit takes long steps on a straight branch), or where the state changes too
 # much between them: `_solve_onset` cannot follow it across a gap of 0.05
-function _fill_in(m, p, name, values, states, step)
+function _fill_in(m, p::Parameters, name, values, states, step)
     vs, us = Float64[], Vector{Float64}[]
     for i in eachindex(values)
         if i > 1
@@ -114,7 +114,7 @@ wavenumber starts or stops growing. Returns [`SteadyBranch`](@ref)es.
 """
 function steady_branches(
     L::Level,
-    p,
+    p::Parameters,
     name,
     range;
     settings=ContinuationSettings(),
@@ -212,7 +212,7 @@ Neural field `m` for states that are the same at every point: an ordinary model 
 inputs whose extra variables hold the conduction delays, so its Hopf points are those of the
 field at k = 0. Without finite conduction speeds it is the point model `m` itself.
 """
-function bulk_model(m::Model, p)
+function bulk_model(m::Model, p::Parameters)
     isempty(m.inputs) && return m
     moving(q) = Tuple(
         (getproperty(q, inp.scale), input_speed(inp, q), shape_parameters(inp, q)) for
@@ -308,12 +308,12 @@ function bulk_model(m::Model, p)
         (x, q) -> rhs!(similar(x), x, q),
         rhs!,
         jac,
-        nothing,
-        nothing,
-        nothing,
-        nothing,
-        nothing,
-        nothing,
+        _no_inputs,
+        _no_inputs,
+        _no_inputs,
+        _no_inputs,
+        _no_inputs,
+        _no_inputs,
         q -> zeros(N),
         nothing,
         nothing,
@@ -321,7 +321,7 @@ function bulk_model(m::Model, p)
 end
 
 # The steady state u of m as one of its bulk model
-function _bulk_state(m::Model, p, u)
+function _bulk_state(m::Model, p::Parameters, u::AbstractVector)
     s = m.source_oop(u, p)
     x = copy(u)
     for (j, tf) in enumerate(input_transfers(m, p, 0.0; directions=1))
@@ -343,7 +343,7 @@ where the cycles may end in a SNIC ([`cycle_end`](@ref)).
 """
 function follow_cycle(
     L::Level,
-    p,
+    p::Parameters,
     name,
     range,
     point::NamedPoint,
@@ -431,7 +431,7 @@ struct BranchMap
     line::Union{Nothing,ParameterLine}
     set_on_line::Bool
     waves::Vector{Pair{String,WaveBranch}}
-    params::Any                 # the parameter values of the set
+    params::Parameters                 # the parameter values of the set
 end
 
 # Every branch of limit cycles that was followed, by name
@@ -453,7 +453,7 @@ those that are left. With [`LinkedParameters`](@ref) `p` a second parameter move
 """
 function continue_all(
     L::Level,
-    p,
+    p::Parameters,
     name,
     range;
     kinds=(:turing, :hopf),
@@ -625,7 +625,7 @@ function _stable_pattern_near(br::PatternBranch, v)
     return isempty(c) ? nothing : c[argmin([abs(q.param - v) for q in c])]
 end
 
-function _describe_pattern(io, br::PatternBranch, m::Model, v0)
+function _describe_pattern(io::IO, br::PatternBranch, m::Model, v0)
     r = variable_index(m, m.record[1])
     nm = br.name
     @printf(
@@ -759,7 +759,7 @@ function branch_warnings(found::BranchMap)
     return out
 end
 
-function _describe_cycle(io, q, m::Model, name)
+function _describe_cycle(io::IO, q, m::Model, name)
     c = q.cycle
     i = argmax(c.high[:, 1] .- c.low[:, 1])
     @printf(
@@ -817,7 +817,7 @@ function _describe_cycle(io, q, m::Model, name)
     end
 end
 
-function describe_branches(io, found::BranchMap)
+function describe_branches(io::IO, found::BranchMap)
     m = found.model
     where_ = if isempty(m.inputs)
         ""
@@ -902,13 +902,14 @@ function describe_branches(io, found::BranchMap)
 end
 
 "The lines `Warning: …` that end a summary; the browser app shows them above the diagram."
-function _print_warnings(io, warnings)
+function _print_warnings(io::IO, warnings)
     isempty(warnings) || println(io)
     return foreach(w -> println(io, "Warning: ", w), warnings)
 end
 
 function save_branches(found::BranchMap, dir)
     m, name, rec = found.model, found.name, found.model.record
+    line = found.line
     idx = [variable_index(m, r) for r in rec]
     open(joinpath(dir, "points.csv"), "w") do io
         println(
@@ -942,10 +943,10 @@ function save_branches(found::BranchMap, dir)
             println(
                 io,
                 join((@sprintf("%.12g", x) for x in o.state), ","),
-                if isnothing(found.line)
+                if isnothing(line)
                     ""
                 else
-                    @sprintf(",%.12g", second_value(found.line, o.param))
+                    @sprintf(",%.12g", second_value(line, o.param))
                 end,
             )
         end
@@ -1070,7 +1071,7 @@ end
 
 # The stable patterns nearest the set and in the middle of every bistable range, against
 # perturbations that fit n of their wavelengths
-function _test_wavelengths(m::Model, p, br::PatternBranch, v0, n)
+function _test_wavelengths(m::Model, p::Parameters, br::PatternBranch, v0, n)
     sheet = field_dimension(m) == 2
     if sheet
         p = without_delays(m, p)
@@ -1145,7 +1146,7 @@ wave_<name>.csv for everything followed, and diagram.png and .pdf in
 results/<name>/continue-<what>/. Returns the [`BranchMap`](@ref). Except for `wave`, a PDE
 model goes to [`run_space_continuation`](@ref), which follows its patterns.
 """
-function run_continue(cfg, what::Symbol)
+function run_continue(cfg::AbstractDict, what::Symbol)
     if !isnothing(cfg["_model"].space) && what != :wave
         haskey(_section(cfg, "continuation"), "line") &&
             error("--line does not work with PDE models yet")
@@ -1264,7 +1265,7 @@ function run_continue(cfg, what::Symbol)
     return _save_continue(cfg, found, what, tests, p)
 end
 
-function _save_continue(cfg, found::BranchMap, what, tests, p)
+function _save_continue(cfg::AbstractDict, found::BranchMap, what, tests, p::Parameters)
     dir = results_dir(cfg, "continue-$what")
     describe(io) = (describe_branches(io, found); foreach(t -> println(io, t), tests))
     println()

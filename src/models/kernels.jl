@@ -61,7 +61,7 @@ wavenumber `k`. Returns a plain number when there are no delays (`c = Inf`,
 or kernels without delays), otherwise `(N, D)`: numerator and denominator
 coefficients in ascending powers of λ.
 """
-function kernel_transfer(kind::Symbol, σ, c, k)
+function kernel_transfer(kind::Symbol, σ, c, k::Real)
     q = σ * k
     kind == :local && return 1.0
     if kind == :gaussian
@@ -174,7 +174,7 @@ with a finite conduction speed `c`, a [`StateSpace`](@ref) with four fitted wave
 plane-wave response over `directions` angles in a quarter turn. Use [`sheet_symbol`](@ref)
 for the exact value.
 """
-function sheet_transfer(kind::Symbol, σ, c, k; directions=0)
+function sheet_transfer(kind::Symbol, σ, c, k::Real; directions=0)
     kind == :local && return 1.0
     if kind == :gaussian || isinf(c)
         kind == :gaussian && return kernel_transfer(kind, σ, c, k)   # same Ŵ as in 1D
@@ -208,7 +208,7 @@ end
 Exact Ŵ(k, λ) in 2D and its derivative ∂Ŵ/∂λ, for Re λ > -c/σ (where
 the delayed integral converges).
 """
-function sheet_symbol(kind::Symbol, σ, c, k, λ)
+function sheet_symbol(kind::Symbol, σ, c, k::Real, λ)
     q2 = (σ * k)^2
     kind == :local && return complex(1.0), complex(0.0)
     if kind == :gaussian

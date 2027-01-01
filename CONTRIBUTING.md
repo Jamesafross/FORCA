@@ -62,7 +62,7 @@ with an answer that can be worked out by hand is the most useful, because it is 
    a comparison; `make test-auto` runs only those).
 3. Document it: a docstring for a new function, and the page in `docs/src/` if a command, an
    option or a result changes. `make docs` builds the site in `docs/build`.
-4. Run `make format`, then `make test`. GitHub runs the same checks on the pull request.
+4. Run `make format`, `make types`, then `make test`. GitHub runs the same checks on the pull request.
 
 If a change alters the numbers that Forca gives, say so in the pull request, with an example
 before and after.
@@ -80,6 +80,21 @@ from tables and long messages. An assignment goes in an `if` block, not after `&
 `make hooks`, once per clone, makes git check the format at every commit: it formats the Julia
 files you changed and stops the commit if there was something to change, so that you can look and
 commit again.
+
+### Types
+
+Arguments that have one kind of value say so: `m::Model`, `p::Parameters` (the parameter values of
+a model), `cfg::AbstractDict`. Write numbers as `Real` and states as `AbstractVector`, not
+`Float64` and `Vector{Float64}`: the derivatives (ForwardDiff) pass numbers of their own through
+the same functions. Fields of a struct always get a type. Variables inside a function need none,
+Julia works those out.
+
+`make types` runs [JET](https://github.com/aviatesk/JET.jl), which follows the types through the
+whole package without running it, and lists calls that no method accepts, misspelt fields, and
+variables that may not be defined. It takes about five minutes. GitHub runs it as the check
+`types`. How far JET follows a value can differ a little between two installations, so GitHub may
+list a place that your machine does not. For a value that may be `nothing`, the check has to be
+on a local variable (`x = m.space; isnothing(x) && ...`), or use `@something`, not `something`.
 
 ### AI tools
 

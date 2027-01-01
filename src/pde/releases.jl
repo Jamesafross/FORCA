@@ -55,7 +55,7 @@ end
 The length (1D) or area (2D) that each grid point stands for, so that
 `sum(point_sizes(G, p) .* v)` is the integral of `v` over the domain.
 """
-function point_sizes(G::GridModel, p)
+function point_sizes(G::GridModel, p::Parameters)
     g, L = G.grid, domain_length(G.model, p)
     is_masked(g) && return fill((L * g.L / g.n_side)^2, g.n_points)
     n = g.n_side
@@ -71,7 +71,7 @@ function point_sizes(G::GridModel, p)
 end
 
 "Grid points that a release changes: those within its radius, or else the nearest one."
-function release_points(r::Release, G::GridModel, p)
+function release_points(r::Release, G::GridModel, p::Parameters)
     dims = G.grid.dims
     length(r.at) == dims || error("Release $(r.name): `at` needs $dims coordinate(s)")
     coords = grid_coordinates(G, p)
@@ -90,7 +90,7 @@ function release_points(r::Release, G::GridModel, p)
     return [nearest]
 end
 
-function release!(U, r::Release, G::GridModel, p)
+function release!(U::AbstractVector, r::Release, G::GridModel, p::Parameters)
     points = release_points(r, G, p)
     v = grid_values(G, U, r.variable)
     if isnothing(r.amount)
@@ -149,7 +149,7 @@ const PDE_SIM_KEYS = (
 # `other_kind` of model reads. A parameter file may hold both, for use with several models:
 # what this model does not read is left out. Typed for this run, it is an error, as is a
 # setting that no model has.
-function space_sim_section(cfg, known, others, other_kind)
+function space_sim_section(cfg::AbstractDict, known, others, other_kind)
     s = _section(cfg, "simulate_space")
     unknown = setdiff(keys(s), known, others)
     isempty(unknown) || error(
@@ -165,14 +165,14 @@ end
 
 # The settings of a PDE simulation that are not in SpaceRunSettings: those of [simulate],
 # replaced by the ones in [simulate_space]
-function pde_sim_settings(cfg)
+function pde_sim_settings(cfg::AbstractDict)
     return merge(
         _section(cfg, "simulate"),
         space_sim_section(cfg, PDE_SIM_KEYS, FIELD_SIM_KEYS, "a neural field"),
     )
 end
 
-function space_run_settings(cfg)
+function space_run_settings(cfg::AbstractDict)
     s = space_sim_section(cfg, PDE_SIM_KEYS, FIELD_SIM_KEYS, "a neural field")
     symbols(x) = Symbol[Symbol(v) for v in (x isa AbstractVector ? x : [x])]
     d = SpaceRunSettings()

@@ -46,11 +46,11 @@ are not computed here. Returns a [`PatternBranch`](@ref).
 """
 function follow_pattern(
     m::Model,
-    p,
+    p::Parameters,
     name,
     onset,
-    k,
-    u,
+    k::Real,
+    u::AbstractVector,
     range;
     unstable_above,
     scale,
@@ -89,11 +89,11 @@ end
 
 function _follow_pattern(
     m,
-    p,
+    p::Parameters,
     name,
     onset,
-    k,
-    u,
+    k::Real,
+    u::AbstractVector,
     (lo, hi),
     H;
     unstable_above,
@@ -183,7 +183,19 @@ end
 # record variable, and a pattern under `smallest` in it has shrunk to nothing. Returns the
 # folds, why it stopped, and the last direction.
 function _walk_patterns!(
-    pts, m, p, name, g, r, w, t, (lo, hi); smallest, max_steps, max_step, max_tail
+    pts,
+    m,
+    p::Parameters,
+    name,
+    g,
+    r,
+    w,
+    t,
+    (lo, hi);
+    smallest,
+    max_steps,
+    max_step,
+    max_tail,
 )
     M, n = size(pts[1].U)
     N = M * n
@@ -263,7 +275,7 @@ end
 
 # The null vector of the static k-matrix: the variables of the mode that starts to grow at a
 # Turing onset
-function _critical_mode(m::Model, p, u, k)
+function _critical_mode(m::Model, p::Parameters, u::AbstractVector, k::Real)
     ψ = homogeneous_inputs(m, u, p)
     A = Matrix{Float64}(m.local_jac_oop(u, ψ, p))
     for (j, inp) in enumerate(m.inputs)
@@ -369,13 +381,13 @@ end
 
 # Size of the two highest cosines of a pattern against its largest one: small if it is
 # resolved
-function _tail(g::HalfWave, U)
+function _tail(g::HalfWave, U::AbstractMatrix)
     coef = maximum(abs.(g.T * U); dims=2)
     return maximum(coef[(end - 1):end]) / maximum(coef[2:end])
 end
 
 # Growth rate of point q of a branch and the error of the grid in it
-function _branch_growth(m::Model, p, br::PatternBranch, q)
+function _branch_growth(m::Model, p::Parameters, br::PatternBranch, q)
     pq = set_param(p, br.name, q.param)
     field_dimension(m) == 2 && return _stripe_growth(m, pq, br.k, q.U; quick=true)
     r = _pattern_growth_and_error(m, pq, br.k, q.U, 0.0; slide=true)
@@ -389,7 +401,7 @@ Fill in the growth rates of the patterns on `branch` (at `n_points` of them,
 spread along it, and at both sides of every fold) and of the uniform state,
 over all wavenumbers of `level`, at the same parameter values.
 """
-function pattern_stability!(br::PatternBranch, L::Level, p; n_points=60)
+function pattern_stability!(br::PatternBranch, L::Level, p::Parameters; n_points=60)
     pts = br.points
     v, u = br.onset, br.uniform
     for q in pts                              # uniform state, followed along the branch
@@ -479,7 +491,14 @@ says why there is no branch. In 2D the conduction delays are left out
 ([`without_delays`](@ref)).
 """
 function follow_patterns(
-    m::Model, p, name, onsets, range; edges=Float64[], n_harmonics=16, max_steps=400
+    m::Model,
+    p::Parameters,
+    name,
+    onsets,
+    range;
+    edges=Float64[],
+    n_harmonics=16,
+    max_steps=400,
 )
     lo, hi = minmax(range...)
     if field_dimension(m) == 2

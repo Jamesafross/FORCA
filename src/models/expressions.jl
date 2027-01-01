@@ -120,42 +120,6 @@ function _lagged(ex, lags::LagRegistry, what)
     end
 end
 
-"""
-    DelayParts
-
-The delays of a DDE model, compiled. `exprs` are the delay expressions as
-written (`tau`, `2*tau` …); the delayed states are passed to the compiled
-functions as one vector `lagged` = [u(t - τ₁); u(t - τ₂); …] (variable
-order within each block). Build with [`load_model`](@ref).
-"""
-struct DelayParts
-    exprs::Vector{String}
-    # p -> [τ₁, τ₂, …]
-    taus_oop::Any
-    # (u, lagged, p) -> du        point model
-    rhs_oop::Any
-    # (du, u, lagged, p)
-    rhs_iip::Any
-    # (u, p) -> ∂f/∂u(t)          at a steady state (constant history)
-    jac_now::Any
-    # (u, p) -> [∂f/∂u(t-τ₁) … ]  n × (n·m), at a steady state
-    jac_lag::Any
-    # (du, u, lagged, ψ, p)       field inputs given explicitly
-    local_rhs_iip::Any
-    # (u, ψ, p)
-    local_jac_now::Any
-    # (u, ψ, p) -> n × (n·m)
-    local_jac_lag::Any
-    # (u, ψ, p) -> ∂f/∂ψ
-    input_jac::Any
-    # (s, u, lagged, p)
-    source_iip::Any
-    # (u, p)
-    source_jac_now::Any
-    # (u, p) -> n_inputs × (n·m)
-    source_jac_lag::Any
-end
-
 "True if model `m` has delays (is a DDE)."
 has_delays(m) = !isnothing(m.delays)
 
@@ -164,7 +128,9 @@ has_delays(m) = !isnothing(m.delays)
 
 The delays τ₁, τ₂, … of model `m` at parameters `p` (empty for an ODE model).
 """
-delay_values(m, p) = has_delays(m) ? Float64.(m.delays.taus_oop(_pvec(p))) : Float64[]
+function delay_values(m, p::Parameters)
+    return has_delays(m) ? Float64.(m.delays.taus_oop(_pvec(p))) : Float64[]
+end
 
 _pvec(p::NamedTuple) = collect(Float64, values(p))
-_pvec(p) = p
+_pvec(p::Parameters) = p

@@ -7,7 +7,7 @@
 Write a CSV file: `header` are the names of the columns, and each of `rows` holds one value
 for every column. Numbers are written in full; [`sig`](@ref) shortens them.
 """
-function write_csv(path, header, rows)
+function write_csv(path::AbstractString, header, rows)
     open(path, "w") do io
         println(io, join(header, ","))
         return foreach(row -> println(io, join(row, ",")), rows)
@@ -51,7 +51,7 @@ Draw a figure of `kind` (e.g. `:diagram`, `:timeseries`) and save it to `path`,
 if Plots.jl is loaded; otherwise do nothing. Returns the path, or `nothing` if
 nothing was drawn (a drawing error is a warning: the results are saved anyway).
 """
-function save_plot(kind, data, path)
+function save_plot(kind, data, path::AbstractString)
     f = PLOTTER[]
     isnothing(f) && return nothing
     try
