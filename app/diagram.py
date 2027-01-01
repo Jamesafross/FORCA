@@ -27,7 +27,7 @@ from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 
-# the colours of the saved figures (ext/ForcaPlotsExt.jl): patterns blue, limit cycles red, Turing points blue
+# the colours of the saved figures (ext/ForcaPlotsExt/): patterns blue, limit cycles red, Turing points blue
 EQ_COLOR, PO_STABLE, PO_UNSTABLE, PATTERN_COLOR, WAVE_COLOR = "black", "#d1495b", "#d1495b", "#2a78d6", "#7a4fb5"
 POINT_COLORS = {"hopf": "red", "fold": "darkorange", "bp": "purple", "fold_po": "darkorange",
                 "pd": "magenta", "ns": "brown", "snic": "crimson", "homoclinic": "crimson", "turing": "blue", "turing_hopf": "purple"}
@@ -260,7 +260,7 @@ def warnings(folder: Path) -> list[str]:
 TWO_PAR_STYLE = {"turing": ("blue", "solid", "Turing"), "hopf": ("red", "dash", "Hopf"),
                  "turing_hopf": ("purple", "dashdot", "Turing–Hopf"), "fold": ("green", "solid", "saddle-node"),
                  "real": ("orange", "dot", "branch point"), "pattern_fold": ("#2a78d6", "dot", "saddle-node of patterns")}
-# One numeral for each region name, the same in every figure: a copy of REGION_NUMERALS in src/continuation/two_par.jl
+# One numeral for each region name, the same in every figure: a copy of REGION_NUMERALS in src/continuation/two_par/regions.jl
 # (test/two_par.jl checks that they agree). Other names take VIII, IX, ... in alphabetical order.
 REGION_NUMERALS = {"Uniform state": "I", "Steady state stable": "I", "Bistability": "II", "Perhaps bistable": "II?", "Turing": "III",
                    "Turing + bulk oscillation": "IV", "Bulk oscillation": "V", "Oscillation (Hopf)": "V",

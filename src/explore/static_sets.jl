@@ -190,40 +190,7 @@ function find_static_sets(cfg, file)
         return StaticCheck[]
     end
     wanted = Int(get(sample, "n_static", 20))
-    # growth rates first: a slow set would use the whole run length and still not settle
-    checks, starts, todo = StaticCheck[], [], Int[]
-    for (i, set) in enumerate(sets)
-        length(todo) == wanted && break
-        q = foldl((q, (name, value)) -> set_param(q, name, value), collect(set); init=p)
-        state = labelled_state(m, q, fs, "static"; steady)
-        push!(starts, (; q, state))
-        if isnothing(state)
-            push!(
-                checks,
-                StaticCheck(; outcome="error", detail="no steady state with a Turing mode"),
-            )
-            continue
-        end
-        growth = maximum(real, dispersion(state, m, q, fs))
-        shortest = static_run_lengths(growth, t_max).shortest
-        slow = shortest > t_max
-        push!(
-            checks,
-            StaticCheck(;
-                outcome="unfinished",
-                growth,
-                t_end=0.0,
-                detail=if slow
-                    @sprintf(
-                        "not simulated: grows so slowly that it needs t = %.2g", shortest
-                    )
-                else
-                    ""
-                end,
-            ),
-        )
-        slow || push!(todo, i)
-    end
+    checks, starts, todo = _choose_static_candidates(m, p, fs, sets, wanted, t_max; steady)
     n = length(checks)
     runs = Vector{Any}(nothing, n)
     @printf(
@@ -250,66 +217,31 @@ function find_static_sets(cfg, file)
     static = findall(c -> c.outcome == "static", checks)
     dir = dirname(file)
     names = sort(collect(keys(sets[1])))
-    open(joinpath(dir, "static.csv"), "w") do io
-        println(
-            io,
-            "turing,static,outcome,end_state,detail,k_dom,stripes,size,change,growth,t_end,",
-            join(names, ","),
-        )
-        for (i, c) in enumerate(checks)
-            println(
-                io,
-                i,
-                ",",
-                something(findfirst(==(i), static), ""),
-                ",",
-                c.outcome,
-                ",",
-                c.end_state,
-                ",\"",
-                replace(c.detail, "\"" => "'"),
-                "\",",
-                join(
-                    (
-                        @sprintf("%.6g", x) for
-                        x in (c.k_dom, c.stripes, c.size, c.change, c.growth, c.t_end)
-                    ),
-                    ",",
-                ),
-                ",",
-                join((@sprintf("%.8g", sets[i][name]) for name in names), ","),
-            )
-        end
-    end
+    write_csv(
+        joinpath(dir, "static.csv"),
+        [
+            "turing,static,outcome,end_state,detail,k_dom,stripes,size,change,growth,t_end"
+            names
+        ],
+        (
+            [
+                i
+                something(findfirst(==(i), static), "")
+                c.outcome
+                c.end_state
+                quoted(c.detail)
+                sig.([c.k_dom, c.stripes, c.size, c.change, c.growth, c.t_end], 6)
+                [sig(sets[i][name], 8) for name in names]
+            ] for (i, c) in enumerate(checks)
+        ),
+    )
     delete!(groups, "static")
     if !isempty(static)
         groups["static"] = sets[static]
     end
     save_regime_sets(file, groups)
 
-    println("\n  turing  outcome      k       settled by  end state")
-    for (i, c) in enumerate(checks)
-        @printf(
-            "  %6d  %-11s  %-6s  %-10s  %s\n",
-            i,
-            c.outcome,
-            isnan(c.k_dom) || c.k_dom == 0 ? "-" : @sprintf("%.3g", c.k_dom),
-            if c.outcome in ("static", "moves", "uniform")
-                @sprintf("t = %.0f", c.t_end)
-            else
-                "-"
-            end,
-            join(filter(!isempty, [c.end_state, c.detail]), ": ")
-        )
-    end
-    println()
-    for outcome in ("static", "moves", "uniform", "unfinished", "error")
-        k = count(c -> c.outcome == outcome, checks)
-        k > 0 && @printf("  %-11s %4d\n", outcome, k)
-    end
-    any(c -> c.outcome == "unfinished", checks) && println(
-        "Unfinished sets had not settled by the longest run, or grow too slowly for it: raise sample.static_t_max to follow them.",
-    )
+    _print_static_checks(checks)
     for (j, i) in enumerate(static)
         save_plot(
             :sheet,
@@ -327,6 +259,61 @@ function find_static_sets(cfg, file)
     end
     println("Saved ", joinpath(dir, "static.csv"))
     return checks
+end
+
+# Which of the `turing` sets are simulated: the first `wanted` that grow fast enough to settle
+# by `t_max` (a slow set would use the whole run length and still not settle). Returns
+# (checks, starts, todo): for every set looked at a StaticCheck and its parameters and
+# state, and the numbers of those to simulate
+function _choose_static_candidates(m, p, fs, sets, wanted, t_max; steady)
+    checks, starts, todo = StaticCheck[], [], Int[]
+    for (i, set) in enumerate(sets)
+        length(todo) == wanted && break
+        q = foldl((q, (name, value)) -> set_param(q, name, value), collect(set); init=p)
+        state = labelled_state(m, q, fs, "static"; steady)
+        push!(starts, (; q, state))
+        if isnothing(state)
+            none = "no steady state with a Turing mode"
+            push!(checks, StaticCheck(; outcome="error", detail=none))
+            continue
+        end
+        growth = maximum(real, dispersion(state, m, q, fs))
+        shortest = static_run_lengths(growth, t_max).shortest
+        slow = shortest > t_max
+        detail = if slow
+            @sprintf("not simulated: grows so slowly that it needs t = %.2g", shortest)
+        else
+            ""
+        end
+        push!(checks, StaticCheck(; outcome="unfinished", growth, t_end=0.0, detail))
+        slow || push!(todo, i)
+    end
+    return checks, starts, todo
+end
+
+# What each set did, and how many did the same
+function _print_static_checks(checks)
+    println("\n  turing  outcome      k       settled by  end state")
+    for (i, c) in enumerate(checks)
+        settled = c.outcome in ("static", "moves", "uniform")
+        @printf(
+            "  %6d  %-11s  %-6s  %-10s  %s\n",
+            i,
+            c.outcome,
+            isnan(c.k_dom) || c.k_dom == 0 ? "-" : @sprintf("%.3g", c.k_dom),
+            settled ? @sprintf("t = %.0f", c.t_end) : "-",
+            join(filter(!isempty, [c.end_state, c.detail]), ": ")
+        )
+    end
+    println()
+    for outcome in ("static", "moves", "uniform", "unfinished", "error")
+        k = count(c -> c.outcome == outcome, checks)
+        k > 0 && @printf("  %-11s %4d\n", outcome, k)
+    end
+    any(c -> c.outcome == "unfinished", checks) && println(
+        "Unfinished sets had not settled by the longest run, or grow too slowly for it: raise sample.static_t_max to follow them.",
+    )
+    return nothing
 end
 
 """

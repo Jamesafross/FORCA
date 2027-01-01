@@ -1,6 +1,6 @@
 # sheet_transforms.jl
 # Fast real Fourier transforms on a square or rectangular grid, for sheets
-# (simulate_sheet.jl), and the loop that shares work between threads.
+# (sheet_equations.jl), and the loop that shares work between threads.
 #
 # The basis of a sheet is the product of the ring's real basis {1, cos, sin, …}
 # in x and in y. Its coefficients are, up to order and scale, what FFTW calls a

@@ -511,39 +511,28 @@ function run_onset(cfg)
     end
 
     dir = results_dir(cfg, "onset")
-    open(joinpath(dir, "onsets.csv"), "w") do io
-        println(
-            io,
-            "parameter,set_value,onset,change,change_share_of_range,type,k_c,omega_c,unstable_side,other_unstable_modes,growth_at_k_max,",
-            join(variable_names(m), ","),
-        )
-        for o in onsets
-            println(
-                io,
-                o.name,
-                ",",
-                @sprintf(
-                    "%.15g,%.15g,%.10g,%.6g",
-                    o.from,
-                    o.param,
-                    o.param - o.from,
-                    abs(o.param - o.from) / widths[o.name]
-                ),
-                ",",
-                o.type,
-                ",",
-                @sprintf("%.8g,%.8g", o.k, o.ω),
-                ",",
-                o.unstable_above ? "above" : "below",
-                ",",
-                join(o.others, "+"),
-                ",",
-                @sprintf("%.6g", o.tail),
-                ",",
-                join((@sprintf("%.12g", x) for x in o.state), ","),
-            )
-        end
-    end
+    write_csv(
+        joinpath(dir, "onsets.csv"),
+        [
+            "parameter,set_value,onset,change,change_share_of_range,type,k_c,omega_c,unstable_side,other_unstable_modes,growth_at_k_max"
+            variable_names(m)
+        ],
+        map(onsets) do o
+            change = o.param - o.from
+            return [
+                o.name
+                sig.([o.from, o.param], 15)
+                sig(change, 10)
+                sig(abs(change) / widths[o.name], 6)
+                o.type
+                sig.([o.k, o.ω], 8)
+                o.unstable_above ? "above" : "below"
+                join(o.others, "+")
+                sig(o.tail, 6)
+                sig.(o.state, 12)
+            ]
+        end,
+    )
     # a parameter file at each parameter's nearest bifurcation, without the set it came from
     plain = Dict{String,Any}(k => v for (k, v) in cfg if k != "onset")
     for os in found

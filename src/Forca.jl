@@ -67,56 +67,18 @@ function model_dirs()
     ]
 end
 
-# Plotting is provided by the Plots extension (ext/ForcaPlotsExt.jl).
-const PLOTTER = Ref{Any}(nothing)
-
-"""
-    load_plots_when_needed()
-
-Have the first figure load Plots, instead of `using Plots` at the start: a
-command that draws nothing never waits for it, and one that does only waits
-once its results are computed. Used by the command line (make and forca).
-"""
-function load_plots_when_needed()
-    PLOTTER[] = function (kind, data, path)
-        # draw without a display
-        ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")
-        # stays so if Plots is not installed: results are still written as CSV
-        PLOTTER[] = nothing
-        # the extension sets PLOTTER, and later figures call it directly
-        Core.eval(Main, :(using Plots))
-        return Base.invokelatest(PLOTTER[], kind, data, path)
-    end
-    return nothing
-end
-
-"""
-    save_plot(kind, data, path)
-
-Draw a figure of `kind` (e.g. `:diagram`, `:timeseries`) and save it to `path`,
-if Plots.jl is loaded; otherwise do nothing. Returns the path, or `nothing` if
-nothing was drawn (a drawing error is a warning: the results are saved anyway).
-"""
-function save_plot(kind, data, path)
-    f = PLOTTER[]
-    isnothing(f) && return nothing
-    try
-        # invokelatest: Plots may have been loaded since the command started
-        # (load_plots_when_needed)
-        Base.invokelatest(f, kind, data, path)
-        return path
-    catch err
-        @warn "Could not draw $kind" exception = err
-        return nothing
-    end
-end
-
 # In the order the files need each other; README.md in this folder says what is in each folder.
+
+include("output.jl")
 
 # models and parameter files
 include("models/kernels.jl")
 include("pde/outline.jl")
+include("models/model.jl")
+include("models/expressions.jl")
 include("models/model_file.jl")
+include("models/compile.jl")
+include("models/inputs.jl")
 include("models/config.jl")
 include("continuation/line.jl")
 
@@ -144,15 +106,24 @@ include("pde/space_continuation.jl")
 include("simulation/simulate.jl")
 include("simulation/edges.jl")
 include("simulation/grid.jl")
+include("simulation/ring_equations.jl")
+include("simulation/field_start.jl")
 include("simulation/simulate_field.jl")
 include("simulation/sheet_transforms.jl")
+include("simulation/sheet_equations.jl")
 include("simulation/simulate_sheet.jl")
+include("simulation/sheet_dynamics.jl")
+include("simulation/sheet_output.jl")
 include("simulation/sheet_history.jl")
 include("simulation/sheet_steps.jl")
 include("simulation/compare.jl")
 
 # exploring parameter space
-include("explore/scans.jl")
+include("explore/onset_map.jl")
+include("explore/sensitivity.jl")
+include("explore/sample.jl")
+include("explore/sweep.jl")
+include("explore/ring_dynamics.jl")
 include("explore/sim_sample.jl")
 include("explore/static_sets.jl")
 include("explore/pipeline.jl")
@@ -160,10 +131,21 @@ include("explore/bank.jl")
 
 # continuation of patterns, waves and onset curves
 include("continuation/onset.jl")
-include("continuation/patterns.jl")
-include("continuation/waves.jl")
+include("continuation/patterns/equations.jl")
+include("continuation/patterns/stability.jl")
+include("continuation/patterns/follow.jl")
+include("continuation/waves/equations.jl")
+include("continuation/waves/follow.jl")
+include("continuation/waves/stability.jl")
+include("continuation/waves/output.jl")
 include("continuation/branches.jl")
-include("continuation/two_par.jl")
+include("continuation/two_par/plane.jl")
+include("continuation/two_par/onset_curves.jl")
+include("continuation/two_par/fold_curves.jl")
+include("continuation/two_par/pattern_folds.jl")
+include("continuation/two_par/regions.jl")
+include("continuation/two_par/diagram.jl")
+include("continuation/two_par/output.jl")
 include("continuation/results.jl")
 
 # the command line
