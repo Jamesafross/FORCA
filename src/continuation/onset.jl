@@ -358,7 +358,7 @@ function load_set(cfg, section)
     isempty(spec) || println("Set: ", use_set!(cfg, spec))
     m, p = cfg["_model"], model_params(cfg)
     L = level_from_config(
-        cfg, !isempty(m.inputs) || !isempty(m.diffusion) ? "field" : "mass"
+        cfg, !isempty(m.inputs) || !isempty(m.diffusion) ? "space" : "point"
     )
     states = level_states(L, p)
     isempty(states) && error("This set has no steady state")

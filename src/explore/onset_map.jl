@@ -1,6 +1,6 @@
 # onset_map.jl
 # Field analysis: every instability of the homogeneous state along param1, and onset curves
-# in the plane of param1 and param2 (make field).
+# in the plane of param1 and param2 (make instabilities).
 
 _range_of(sec, key) = Tuple(Float64.(sec[key]))
 
@@ -39,22 +39,22 @@ function field_onset_map(L::Level, p, param1, range1, param2, range2; n1=150, n2
 end
 
 """
-    run_field(cfg)
+    run_instabilities(cfg)
 
-`make field`: field instability analysis with `[field]`, `[continuation]`
-(param1/range1, param2/range2) and `[field_scan]` (`n1`, `n2`; `n2 = 0`
+`make instabilities`: instabilities at every wavelength, with `[field]`, `[continuation]`
+(param1/range1, param2/range2) and `[instabilities]` (`n1`, `n2`; `n2 = 0`
 skips the onset map). Prints every instability along param1 and saves
 events.csv, dispersion.csv, onset_map.csv (and plots with Plots loaded) in
-results/<name>/field/.
+results/<name>/instabilities/.
 """
-function run_field(cfg)
+function run_instabilities(cfg)
     m, p = cfg["_model"], model_params(cfg)
-    L = level_from_config(cfg, "field")
+    L = level_from_config(cfg, "space")
     e = _section(cfg, "continuation")
-    sc = _section(cfg, "field_scan")
+    sc = _section(cfg, "instabilities")
     n1, n2 = Int(get(sc, "n1", 150)), Int(get(sc, "n2", 30))
     s1, range1 = e["param1"], _range_of(e, "range1")
-    dir = results_dir(cfg, "field")
+    dir = results_dir(cfg, "instabilities")
     println(
         if isempty(m.inputs)
             ""

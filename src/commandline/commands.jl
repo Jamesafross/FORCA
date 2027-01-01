@@ -5,9 +5,9 @@
 #   check                        steady states + stability
 #   continue steady-state | pattern | cycle | wave | all   follow steady states and what branches off them
 #   diagram                      redraw the XPP-style diagram from saved results
-#   field                        field instabilities + onset map
+#   instabilities                where the uniform state loses stability + onset map
 #   onset                        exact bifurcations around one parameter set
-#   sim      mass | field | replot | space   time simulation
+#   sim      point | space | replot | compare   time simulation
 #   explore  sample | regroup | simulate | sweep | sensitivity
 #   pipeline all | select | events | simpast
 #   bank     list | add | import the bank of saved parameter sets
@@ -115,12 +115,12 @@ const COMMANDS = Dict(
             ),
         ),
     ),
-    "field" => (
+    "instabilities" => (
         "",
         Dict(
             "" => (
-                run_field,
-                "field instabilities (Hopf / Turing / Turing–Hopf) along param1 and onset map",
+                run_instabilities,
+                "where the uniform state loses stability, at every wavelength (Hopf / Turing / Turing–Hopf), along param1, and onset map",
             ),
         ),
     ),
@@ -134,24 +134,20 @@ const COMMANDS = Dict(
         ),
     ),
     "sim" => (
-        "mass",
+        "point",
         Dict(
-            "mass" => (run_simulation, "point-model time series"),
-            "field" => (
-                run_field_simulation,
-                "neural field on a ring, or in 2D with field.dimension=2",
+            "point" => (run_simulation, "the model at a single point: a time series"),
+            "space" => (
+                run_space_simulation,
+                "the model in space, 1D or 2D: a PDE or a neural field, whichever the model file describes",
             ),
             "replot" => (
                 run_field_replot,
-                "redraw the last field simulation (t_plot, gif) without simulating again",
+                "redraw the last simulation in space (t_plot, gif) without simulating again; neural fields",
             ),
             "compare" => (
                 run_compare,
                 "one set at a few values of one parameter, side by side ([compare] vary, values)",
-            ),
-            "space" => (
-                run_space_simulation,
-                "PDE model on its grid (reaction–diffusion, Turing patterns)",
             ),
         ),
     ),
@@ -218,7 +214,7 @@ const COMMAND_ORDER = (
     "check",
     "continue",
     "diagram",
-    "field",
+    "instabilities",
     "onset",
     "sim",
     "explore",
@@ -260,7 +256,7 @@ end
 Turn command-line arguments into a config. An argument ending in `.toml`
 with no `=` is the parameter file, and so is an existing file (the results
 folder `rabbits-foxes__m=1.2` has a `=` in its name); every other argument (so also
-`simulate_field.sets_file=path.toml`) is an override `key=value`,
+`simulate_space.sets_file=path.toml`) is an override `key=value`,
 `section.key=value` or `model=...` (see [`load_config`](@ref)).
 """
 function config_from_args(
@@ -297,7 +293,7 @@ function main(args; results_root=joinpath(pwd(), "results"))
         print_usage()
         return nothing
     end
-    cmd = args[1]
+    cmd = CLI.new_command(args[1])
     haskey(CLI.REMOVED, cmd) && error("\"$cmd\" is now: $(CLI.REMOVED[cmd])")
     if !haskey(COMMANDS, cmd)
         print_usage()
@@ -306,7 +302,11 @@ function main(args; results_root=joinpath(pwd(), "results"))
     cmd == "models" && return list_models()
     def, modes = COMMANDS[cmd]
     rest = args[2:end]
-    mode = (!isempty(rest) && haskey(modes, rest[1])) ? popfirst!(rest) : def
+    mode = if !isempty(rest) && haskey(modes, CLI.new_mode(cmd, rest[1]))
+        CLI.new_mode(cmd, popfirst!(rest))
+    else
+        def
+    end
     if !isempty(rest) && !endswith(rest[1], ".toml") && !occursin('=', rest[1])
         error(
             "Unknown mode '$(rest[1])' for $cmd. Modes: $(join(sort(collect(keys(modes))), ", "))",

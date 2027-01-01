@@ -427,7 +427,7 @@ function simulated_wave(m::Model, p, u, k; t_end=600.0, n_x=128, amplitude=0.3)
         "save_from" => t_end - 40,
     )
     println("Simulating one wavelength for $t_end time units to find the wave")
-    res = simulate_field(m, p, FieldSettings([k]), sc; state=u)
+    res = simulate_space(m, p, FieldSettings([k]), sc; state=u)
     profile(y) = reshape(y[1:(n_x * n_variables(m))], n_x, :)
     phase(y) = angle(FFTW.rfft(profile(y)[:, r])[2])
     # e^{-ikst}: the phase of the first harmonic falls at rate ks

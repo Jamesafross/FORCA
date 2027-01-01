@@ -1,5 +1,5 @@
 # edges.jl
-# Absorbing edges for field simulations (`simulate_field.boundary = "absorbing"`).
+# Absorbing edges for field simulations (`simulate_space.boundary = "absorbing"`).
 #
 # The simulations work in Fourier space, which is periodic. An open domain is
 # therefore simulated inside a larger periodic one: a strip of width `w` is added
@@ -33,13 +33,13 @@ struct AbsorbingEdges
     inside::Vector{Int}
 end
 
-"Boundary conditions of a field simulation (`simulate_field.boundary`)."
+"Boundary conditions of a field simulation (`simulate_space.boundary`)."
 const FIELD_BOUNDARIES = ("periodic", "absorbing")
 
 function field_boundary(sc)
     b = String(get(sc, "boundary", "periodic"))
     b in FIELD_BOUNDARIES ||
-        error("simulate_field.boundary must be \"periodic\" or \"absorbing\", got \"$b\"")
+        error("simulate_space.boundary must be \"periodic\" or \"absorbing\", got \"$b\"")
     return b
 end
 
@@ -48,7 +48,7 @@ end
 
 The [`AbsorbingEdges`](@ref) of a domain of length `L` with `n` points per side
 in `dims` dimensions, damping towards the steady state `u`; `nothing` if
-`simulate_field.boundary` is `"periodic"`. `edge_width` is the width of the
+`simulate_space.boundary` is `"periodic"`. `edge_width` is the width of the
 strips, in the units of x; `"auto"` is 5 times the longest kernel scale (a
 tenth of the domain for a model without kernels).
 """
@@ -57,8 +57,8 @@ function absorbing_edges(u, m::Model, p, sc, L, n; dims=1)
     h, w = L / n, get(sc, "edge_width", "auto")
     w isa Number ||
         w == "auto" ||
-        error("simulate_field.edge_width must be a length or \"auto\", got \"$w\"")
-    w isa Number && w <= 0 && error("simulate_field.edge_width must be above 0, got $w")
+        error("simulate_space.edge_width must be a length or \"auto\", got \"$w\"")
+    w isa Number && w <= 0 && error("simulate_space.edge_width must be above 0, got $w")
     σ = isempty(m.inputs) ? 0.0 : maximum(_scales(m, p))
     width = w isa Number ? Float64(w) : max(5σ, isempty(m.inputs) ? L / 10 : 0.0)
     points = max(2, ceil(Int, width / h - 1e-9))

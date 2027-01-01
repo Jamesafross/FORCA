@@ -3,7 +3,7 @@
 # and suggestions for a mistyped name.
 
 """
-File with the remembered parameter file and last field simulation
+File with the remembered parameter file and last simulation in space
 (`~/.config/forca/state.toml`).
 """
 function state_file()
@@ -77,6 +77,7 @@ Path of a parameter file given as a path, or by the name of one of [`param_files
 function find_params(name)
     path = expanduser(name)
     isfile(path) && endswith(path, ".toml") && return abspath(path)
+    name = get(OLD_PARAM_FILES, name, name)
     for (nm, f) in param_files()
         (name == nm || name == nm * ".toml") && return f
     end

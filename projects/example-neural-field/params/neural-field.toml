@@ -45,11 +45,11 @@ k_max = 5.0
 n_k = 200
 domain_length = 0.0
 
-[field_scan]
+[instabilities]
 n1 = 150
 n2 = 30
 
-[simulate_field]
+[simulate_space]
 t_end = 500.0
 save_every = 0.5
 n_x = "auto"
@@ -65,7 +65,7 @@ gif_frames = 150
 gif_fps = 15
 
 [sensitivity]
-level = "mass"
+level = "point"
 parameters = "all"
 rel_step = 0.01
 n_grid = 300
@@ -75,7 +75,7 @@ n = 500
 method = "lhs"
 seed = 1
 decimals = 3
-level = "field"
+level = "space"
 static = false
 n_static = 20
 static_t_max = 10000.0
@@ -114,7 +114,7 @@ periodic_orbits = false
 
 [pipeline]
 source = "sample"
-level = "field"
+level = "space"
 labels = ["turing", "turing_hopf", "hopf"]
 per_label = 2
 window = 0.25

@@ -64,7 +64,7 @@ parameter file if that is elsewhere), with a `params_used.toml` that
 reproduces them.
 
 Every command is also a make command, run from this folder:
-`make sim MODE=field PARAMS=file.toml MODEL=gap-all SET="etaI=-14.5 simulate_field.t_end=3000"`
+`make sim MODE=space PARAMS=file.toml MODEL=gap-all SET="etaI=-14.5 simulate_space.t_end=3000"`
 (`make help`).
 
 From Julia:

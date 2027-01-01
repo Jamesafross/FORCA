@@ -272,7 +272,7 @@ end
     m = model("delayed-neural-field")
     p = model_params(m; kappa=3.2)
     fs = Forca.FieldSettings(collect(range(0, 6, length=60)))
-    res = simulate_field(
+    res = simulate_space(
         m, p, fs, Dict("t_end" => 40.0, "save_every" => 0.25, "n_wavelengths" => 3)
     )
     @test res.kind == "eigenvector"
