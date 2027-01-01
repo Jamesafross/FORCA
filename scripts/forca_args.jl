@@ -2,7 +2,7 @@
 #   julia --compile=min scripts/forca_args.jl <file> <command> [mode] [set] [options]
 # Answers help, `forca use` and typing mistakes itself, in under half a second.
 # For anything else it writes the parsed command to <file>, for scripts/forca.jl.
-include(joinpath(@__DIR__, "..", "src", "cli.jl"))
+include(joinpath(@__DIR__, "..", "src", "commandline", "cli.jl"))
 
 function forca_args(file, args)
     if isempty(args) || args[1] in ("help", "-h", "--help")

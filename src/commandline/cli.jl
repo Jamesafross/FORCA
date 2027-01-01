@@ -20,7 +20,7 @@ Base.Experimental.@compiler_options compile = min optimize = 0 infer = false
 
 using TOML
 
-const ROOT = dirname(@__DIR__)      # the Forca folder
+const ROOT = dirname(dirname(@__DIR__))      # the Forca folder
 # bin/forca passes these on to make
 const MAKE_TARGETS = ("setup", "test", "docs", "app-setup", "app")
 

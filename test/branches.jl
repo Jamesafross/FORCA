@@ -1,4 +1,4 @@
-# forca continue pattern | cycle | all (src/branches.jl)
+# forca continue pattern | cycle | all (src/continuation/branches.jl)
 
 @testset "limit cycles and their multipliers" begin
     # Hopf normal form with a fifth-order term: r' = r (μ + r² - r⁴), so cycles have r² = (1

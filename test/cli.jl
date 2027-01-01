@@ -1,4 +1,4 @@
-# The `forca` command: arguments → what Forca.main takes (src/cli.jl)
+# The `forca` command: arguments → what Forca.main takes (src/commandline/cli.jl)
 using Forca: CLI
 
 @testset "forca command" begin
