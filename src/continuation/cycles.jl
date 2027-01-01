@@ -381,7 +381,7 @@ end
 # the size of each. What follows is the steady state itself, or the same cycles over again:
 # the solver can come back from the steady state along the branch. It can also step over the
 # Hopf point, from a small cycle to one of the other side, which is the same cycle half a
-# period on: `turned(j)` says if cycle j + 1 goes the other way round its mean than cycle j.
+# period on: `turned(j)` says if cycles j and j + 1 go opposite ways round their means.
 function _before_shrinking(swings, turned=j -> false)
     largest = maximum(swings; init=0.0)
     nothing_left = <=(1e-6 * largest)
