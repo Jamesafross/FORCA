@@ -138,3 +138,82 @@ field:
     F = sheet_rhs(m, model_params(m; c=Inf), SheetGrid(12.0, 12))
     @test !Forca.can_step(F)
 end
+
+@testset "delays on a sheet against the full history" begin
+    # ψ̂(t) = Ŵ(k, 0) ŝ(0) + ∫₀ᵗ (c²τ/σ²) e^{-cτ/σ} J₀(kcτ) (ŝ(t - τ) - ŝ(0)) dτ with every
+    # past value of ŝ, from a disk with a sharp edge
+    m = sheet_model("gap-ii-conductance")
+    p = model_params(m; c=1.0)
+    u, L, n, T = find_steady_states(m, p)[1], 8.0, 16, 1.0
+    N, nv, ni = n^2, n_variables(m), length(m.inputs)
+    function start(F)
+        y = Forca.homogeneous_field_state(F, u)
+        y[1:N] .*= [hypot(a - 8.5, b - 8.5) < 4 ? 1.5 : 0.8 for a in 1:n for b in 1:n]
+        return y
+    end
+    function with_waves(directions; delays=:waves)
+        F = sheet_rhs(m, p, SheetGrid(L, n; fields=ni); directions)
+        y = Forca.equilibrate_delays!(start(F), F)
+        S = Forca.SheetStepper(F, y; abstol=1e-10, reltol=1e-9, delays)
+        Forca.step_to!(S, T)
+        return S.y[1:(nv * N)]
+    end
+    function with_history(steps)
+        g, h = SheetGrid(L, n; fields=ni), T / steps
+        y = start(sheet_rhs(m, p, g))[1:(nv * N)]
+        σs = [getproperty(p, inp.scale) for inp in m.inputs]
+        ks = sort(unique(round.(g.k; digits=9)))
+        shell = [findfirst(==(round(k; digits=9)), ks) for k in g.k]
+        G = [
+            (τ=j * h; h * p.c^2 * τ / σ^2 * exp(-p.c * τ / σ) * bessel_j0(k * p.c * τ)) for
+            k in ks, j in 1:steps, σ in σs
+        ]
+        function source(y)
+            s, one = zeros(N, ni), zeros(ni)
+            for x in 1:N
+                m.source_iip(one, y[x:N:end], p)
+                s[x, :] .= one
+            end
+            return Forca.to_fourier!(similar(s), s, g.transforms)
+        end
+        s₀, past = source(y), Matrix{Float64}[]
+        function drive()
+            ψ̂ = [(1 + (σ * k)^2)^-1.5 for k in g.k, σ in σs] .* s₀
+            for j in eachindex(past)
+                ψ̂ .+= G[shell, j, :] .* past[end + 1 - j]
+            end
+            return Forca.to_grid!(similar(ψ̂), ψ̂, g.transforms)
+        end
+        function rate(y, ψ)
+            dy, one = similar(y), zeros(nv)
+            for x in 1:N
+                m.local_rhs_iip(one, y[x:N:end], ψ[x, :], p)
+                dy[x:N:end] .= one
+            end
+            return dy
+        end
+        ψ = drive()
+        # Heun's method; ψ(t + h) needs earlier sources only
+        for _ in 1:steps
+            push!(past, source(y) .- s₀)
+            ψ_next, f = drive(), rate(y, ψ)
+            y += h / 2 .* (f .+ rate(y .+ h .* f, ψ_next))
+            ψ = ψ_next
+        end
+        return y
+    end
+    rough, fine, finest = with_history.((100, 200, 400))
+    first_guess, reference = (4 .* fine .- rough) ./ 3, (4 .* finest .- fine) ./ 3
+    own_error = maximum(abs, first_guess .- reference)
+    distance(directions) = maximum(abs, with_waves(directions) .- reference)
+    @test own_error < 1e-8
+    @test distance(0) < 1e-7
+    @test distance(24) < 1e-6
+    # the solver that keeps the past, with adaptive steps
+    past = with_waves(0; delays=:history)
+    @test maximum(abs, past .- reference) < 1e-7
+    @test Forca.bessel_j0(2.404825557695773) ≈ 0 atol = 1e-13
+    @test Forca.bessel_j0(300.0) ≈ -0.03329855487630567 atol = 1e-12
+    # the comparison does see a wrong kernel
+    @test distance(2) > 1e-4
+end

@@ -26,11 +26,12 @@ make setup        # installs the packages; the first time takes 10 minutes or mo
 make test         # the whole test suite
 ```
 
-While you work, one test file is quicker than all of them: put a `#` before the other `include`
-lines at the end of `test/runtests.jl` (do not commit that), and run
+The tests are in folders with the same names as those of `src/`, and a new file in one of them runs
+without any other change. While you work, a part of them is quicker:
 
 ```
-julia --project=cli test/runtests.jl
+make test-part DIR=pde                 # one folder, or several: DIR="pde delays"
+julia --project=cli -e 'include("test/helpers.jl"); include("test/pde/space.jl")'    # one file
 ```
 
 ## Where things are

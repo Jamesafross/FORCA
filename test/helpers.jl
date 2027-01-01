@@ -1,6 +1,6 @@
 # helpers.jl
 # Models and shortcuts shared by the test files. To run one file on its own:
-#   julia --project=cli -e 'include("test/helpers.jl"); include("test/waves.jl")'
+#   julia --project=cli -e 'include("test/helpers.jl"); include("test/continuation/waves.jl")'
 
 using Forca, Test, LinearAlgebra
 
@@ -66,6 +66,9 @@ field:
       scale: sigma
 record: [u]
 """)
+
+# J₀ from its integral
+bessel_j0(x) = sum(cos(x * sin((i - 0.5) * π / 200)) for i in 1:200) / 200
 
 # a model by name as a field on a sheet
 sheet_model(name) = set_field_dimension!(model(name), 2)
