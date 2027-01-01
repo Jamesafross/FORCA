@@ -80,6 +80,8 @@ end
     e = cycles[1].events[end]
     @test e.type == :snic && e.value in folds && isapprox(e.value, 39.96; atol=0.02)
     @test isempty(Forca.branch_warnings(found))
+    # the period grows without bound, so it is no canard explosion
+    @test !any(a -> a.canard, cycles[1].abrupt)
     # subcritical: unstable from the very first cycle on
     @test !any(Forca.is_stable(cycles[1])[1:5])
     found, folds, cycles = last_event(0.23)
@@ -87,6 +89,7 @@ end
     @test e.type == :homoclinic &&
         [q.type for q in cycles[1].events] == [:fold, :homoclinic] &&
         Forca.is_stable(cycles[1])[end]
+    @test !any(a -> a.canard, cycles[1].abrupt)
     @test minimum(abs.(folds .- e.value)) > 1
 end
 
@@ -176,7 +179,7 @@ end
         return cycles_from_hopf(m, p, "I", br, i, range_; settings)
     end
     @test isempty(messages)
-    @test all(i -> occursin("size of the cycle at this fold is uncertain", c.notes[i]), 1:2)
+    @test all(i -> occursin("in the canard explosion", c.notes[i]), 1:2)
     # the model is the same with v, w, I and their opposites about I = a/b = 0.875
     @test [e.type for e in c.events] == [:fold, :fold]
     @test sum(e.value for e in c.events) ≈ 1.75 rtol = 1e-7
@@ -184,6 +187,14 @@ end
     # the fold is where the multiplier is 1, not where the error of the mesh turns I round
     @test c.events[1].high[1] - c.events[1].low[1] ≈ 2.760 rtol = 0.01
     @test c.shrank && abs(c.values[end] - br.specialpoint[other].param) < 0.01
+    # both are named. AUTO has max v from -0.115 to 1.597 within 1e-6 of the lower one.
+    lower, upper = c.abrupt
+    @test lower.canard && upper.canard
+    @test lower.value ≈ 0.3241785 atol = 1e-6
+    @test upper.value ≈ 1.4258215 atol = 1e-6
+    @test c.high[lower.from, 1] < 0.1 && c.high[lower.to, 1] > 1.4
+    text = Forca.describe_abrupt(upper, c, "I", ["v"])
+    @test occursin("canard explosion at I = 1.42582: min v from", text)
 
     # the multipliers of cycles on both sides of the fold
     o = Forca.opts_po(range_, settings, 4)
@@ -240,7 +251,7 @@ end
     res = explore(m, model_params(m); param1="mu", range1=(-0.4, 0.4), settings)
     c = only(res.orbits).branch
     e = only(c.events)
-    @test e.type == :fold && isempty(c.notes)
+    @test e.type == :fold && isempty(c.notes) && isempty(c.abrupt)
     @test e.value ≈ -0.25 rtol = 1e-7
     @test e.high[1] ≈ √0.5 rtol = 1e-3                     # the largest at a point of the mesh
 end

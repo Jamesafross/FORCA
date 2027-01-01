@@ -715,18 +715,23 @@ function summarize(res; io=stdout)
     cycles = _named_orbits(res)
     println(io, "== Periodic-orbit branches: ", length(cycles))
     hopfs = [o.from.param for o in res.orbits]
-    for (o, q) in enumerate(cycles), (i, e) in enumerate(q.cycle.events)
+    for (o, q) in enumerate(cycles)
         from = if isempty(q.parent)
             "Hopf at $s1 = $(round(hopfs[o], sigdigits = 6))"
         else
             q.name
         end
-        println(
-            io,
-            "  from $from: $(PO_LABELS[e.type]) at $s1 = $(round(e.value, sigdigits = 6))",
-            e.type == :pd ? " ($(q.points[i]))" : "",
-            haskey(q.cycle.notes, i) ? ": $(q.cycle.notes[i])" : "",
-        )
+        for (i, e) in enumerate(q.cycle.events)
+            println(
+                io,
+                "  from $from: $(PO_LABELS[e.type]) at $s1 = $(round(e.value, sigdigits = 6))",
+                e.type == :pd ? " ($(q.points[i]))" : "",
+                haskey(q.cycle.notes, i) ? ": $(q.cycle.notes[i])" : "",
+            )
+        end
+        for a in q.cycle.abrupt
+            println(io, "  from $from: ", describe_abrupt(a, q.cycle, s1, res.model.record))
+        end
     end
 end
 

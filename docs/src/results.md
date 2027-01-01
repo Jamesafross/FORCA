@@ -81,7 +81,7 @@ A branch that starts at a bifurcation is named after it: `cycle_H1`, `cycle_PD1`
 | `type` | lists | besides |
 |---|---|---|
 | `steady` | `values`, by variable (`max`, `min` and `mean` over space for a PDE) | |
-| `cycle` | `max` and `min` by variable, `period`, `largest_multiplier` | `from`, the Hopf point or period doubling |
+| `cycle` | `max` and `min` by variable, `period`, `largest_multiplier` | `from`, the Hopf point or period doubling; `abrupt_growth`, only where the cycles grow abruptly: a list with for each its `type` (`canard_explosion` or `abrupt_growth`), `param`, and `max`, `min` and `period` at its two ends |
 | `pattern` | `max` and `min` by variable, `growth` | `from`, `wavenumber`, `profile` of one stable pattern |
 | `wave` | `max` and `min` by variable, `speed`, `growth`, `local_growth` | `from`, `wavenumber`, `profile` of one wave |
 

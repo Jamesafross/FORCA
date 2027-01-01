@@ -65,6 +65,18 @@ explosion*. The FitzHugh–Nagumo example does it at `epsilon = 0.08`. The branc
 fold is well defined, but the size of the cycle there is not, and another mesh or another program can give a different one.
 Forca warns where this happens, and gives the cycle whose Floquet multiplier is 1.
 
+The summary names the explosion itself and how far the cycles grow in it:
+
+```
+canard explosion at I = 0.324179: max v from -0.128 to 1.59 while I changes by 8e-07, period from 45.9 to 59.2
+```
+
+Forca calls it that if the cycles change size by more than a quarter of the largest while the parameter changes by less than a
+millionth of what the branch spans, the period stays finite (at a SNIC or a homoclinic orbit it does not), and small
+perturbations grow more than a thousandfold on part of the cycle, which means that the cycle follows states that repel it.
+Abrupt growth without the last two is listed as such, without the name. In `results.json` it is under `abrupt_growth` of the
+branch of cycles.
+
 ## XPP-style diagrams: `make diagram`
 
 The diagram is drawn the way XPP/AUTO draws it:
