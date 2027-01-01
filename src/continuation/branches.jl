@@ -298,7 +298,10 @@ function bulk_model(m::Model, p)
         nothing,
         nothing,
         nothing,
-        q -> zeros(N),
+        q -> zeros(N, N),
+        q -> zeros(N, 2N),
+        false,
+        (false, false),
         nothing,
         nothing,
     )
