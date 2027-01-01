@@ -87,7 +87,7 @@ const COMMANDS = [
             "mass" =>
                 ModeSpec("point-model time series", ["simulate", "steady_states"]),
             "field" => ModeSpec(
-                "neural field on a ring, or on a sheet with --2d (chosen for you when you give a set)",
+                "neural field on a ring, or in 2D with --2d (chosen for you when you give a set)",
                 FIELD_SIM;
                 set="simulate_field.set",
             ),
@@ -120,7 +120,7 @@ const COMMANDS = [
                 ["sample"],
             ),
             "static" => ModeSpec(
-                "simulate the turing sets of the last 2D search on a sheet; save those that stand still as static:1, static:2, …",
+                "simulate the turing sets of the last 2D search; save those that stand still as static:1, static:2, …",
                 ["sample", "simulate_field", "field", "steady_states"],
             ),
             "simulate" => ModeSpec(

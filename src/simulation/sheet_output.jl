@@ -4,7 +4,7 @@
 """
     save_field_run(res::SheetRun, dir; title = "", t_plot = Inf, gif = false, gif_frames = 150, gif_fps = 15, show = Symbol[])
 
-Save a sheet simulation: `trace.csv` (mean, range and target mode over the
+Save a 2D simulation: `trace.csv` (mean, range and target mode over the
 whole run), `final_<variable>.csv` (the last frame on the grid),
 `frames_<variable>.f32` (all kept frames: Float32, x fastest, then y, then
 time; `frame_times.csv` lists the times), `summary.txt` and, with Plots
@@ -117,11 +117,11 @@ function plot_field_run(
     return out
 end
 
-"A sheet simulation saved by [`save_field_run`](@ref) in `dir`, read back to plot it again."
+"A 2D simulation saved by [`save_field_run`](@ref) in `dir`, read back to plot it again."
 function read_sheet_run(cfg::AbstractDict, dir)
     m = cfg["_model"]
     isfile(joinpath(dir, "trace.csv")) || error(
-        "No saved sheet simulation in $dir: run make sim MODE=field first (same PARAMS and SET)",
+        "No saved 2D simulation in $dir: run make sim MODE=field first (same PARAMS and SET)",
     )
     summ = Dict(
         strip(a) => strip(b) for (a, b) in (

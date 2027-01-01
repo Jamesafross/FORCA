@@ -483,7 +483,7 @@ Follow the static patterns from every Turing onset in `onsets` ([`Onset`](@ref)s
 parameter `name`) with [`follow_pattern`](@ref). Returns one `(; onset, branch, ends_at,
 note)` for each: a branch that shrinks back to the uniform state ends at another of the
 onsets, `ends_at`, whose own `branch` is then `nothing`, since it is the same one; `note`
-says why there is no branch. On a sheet the conduction delays are left out
+says why there is no branch. In 2D the conduction delays are left out
 ([`without_delays`](@ref)).
 """
 function follow_patterns(

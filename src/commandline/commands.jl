@@ -139,7 +139,7 @@ const COMMANDS = Dict(
             "mass" => (run_simulation, "point-model time series"),
             "field" => (
                 run_field_simulation,
-                "neural field on a ring, or on a sheet with field.dimension=2",
+                "neural field on a ring, or in 2D with field.dimension=2",
             ),
             "replot" => (
                 run_field_replot,

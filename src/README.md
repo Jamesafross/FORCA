@@ -8,7 +8,7 @@ One folder for each kind of work. Every file starts with a comment that says wha
 | `stability/` | finds steady states and their growth rates, for the point model and at every wavenumber of a field | `steady_states.jl` |
 | `delays/` | eigenvalues, simulation and continuation of delay equations | `delays.jl` |
 | `continuation/` | follows steady states, limit cycles, patterns and waves, and finds their bifurcations | `continuation.jl` |
-| `simulation/` | runs a model in time: at a point, on a ring, on a sheet | `simulate.jl` |
+| `simulation/` | runs a model in time: at a point, on a ring, in 2D | `simulate.jl` |
 | `pde/` | puts a reaction–diffusion model on a grid, then follows or simulates it | `space.jl` |
 | `explore/` | samples and sweeps parameter space, and keeps the sets worth keeping | `sample.jl` |
 | `commandline/` | the commands: what you type, and the function that each one runs | `commands.jl` |
@@ -54,7 +54,7 @@ each kind of curve in `two_par/`), stability, and what is printed and saved (`ou
 
 ## The files of `simulation/`
 
-| ring | sheet | what it does |
+| 1D (ring) | 2D | what it does |
 |---|---|---|
 | `ring_equations.jl` | `sheet_equations.jl`, `sheet_transforms.jl`, `sheet_history.jl` | the field equations on the grid, with delays |
 | `field_start.jl` | (the same) | settings, and the state a run starts from |

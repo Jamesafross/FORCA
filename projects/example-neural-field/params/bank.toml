@@ -5,7 +5,7 @@
 added = "2026-12-30"
 label = "turing"
 model = "../models/gap-ii.yaml"
-note = "Static stripes on a ring, holes on a sheet. The uniform state becomes stable again at etaE = 6.452; the stripes survive beyond that."
+note = "Static stripes on a ring, holes in 2D. The uniform state becomes stable again at etaE = 6.452; the stripes survive beyond that."
 runs = []
 source = "found by sampling neural-field-turing"
 

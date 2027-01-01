@@ -806,9 +806,9 @@ function describe_branches(io::IO, found::BranchMap)
     where_ = if isempty(m.inputs)
         ""
     elseif field_dimension(m) == 2
-        " on a sheet (2D)"
+        " in 2D"
     else
-        " on a line (1D)"
+        " in 1D"
     end
     @printf(
         io,
@@ -1084,7 +1084,7 @@ function _test_wavelengths(m::Model, p::Parameters, br::PatternBranch, v0, n)
                 "  At %s = %.6g on a %s of %d wavelengths: %s (largest growth %.3g).",
                 br.name,
                 q.param,
-                sheet ? "sheet" : "ring",
+                sheet ? "square" : "ring",
                 n,
                 if growth < 0
                     "stable" * (bends ? " apart from slow bending" : "")
@@ -1115,7 +1115,7 @@ names to continue from, such as `T1` or `H1,H2`. With `line = [a1, b1, a2, b2]` 
 ends.
 
 `pattern` follows one static pattern, from the Turing onset nearest the set unless `from`
-says otherwise, and tests it on a ring or sheet of `n_wavelengths` (6) wavelengths; `k`
+says otherwise, and tests it on a ring (1D) or square (2D) of `n_wavelengths` (6) wavelengths; `k`
 gives it another wavenumber than the critical one. `cycle` follows the limit cycle of every
 bulk Hopf point, and at each period doubling those of twice the period
 ([`cycles_from_doubling`](@ref)). `wave` follows one travelling wave on a ring, from the Turing–Hopf onset
@@ -1198,7 +1198,7 @@ function run_continue(cfg::AbstractDict, what::Symbol)
         any(inp -> isfinite(input_speed(inp, p)), m.inputs) &&
         what != :cycle &&
         println(
-            "On a sheet, patterns are followed without conduction delays: these do not change static patterns.",
+            "In 2D, patterns are followed without conduction delays: these do not change static patterns.",
         )
     if what == :wave
         found = continue_all(

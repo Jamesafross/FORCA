@@ -243,7 +243,7 @@ end
 """
     ripple_growths(m, p, br::WaveBranch, q, ring; n_wavelengths = 6, n_ripples = 12)
 
-For wave `q` of a branch of a PDE as straight crests on a sheet: `(ripples, growths)`, the
+For wave `q` of a branch of a PDE as straight crests in 2D: `(ripples, growths)`, the
 largest growth rate of disturbances that vary along the crests with each wavenumber in
 `ripples`, up to twice that of the wave. Across the crests they fit `n_wavelengths` of it;
 `ring` is what [`ring_growths`](@ref) gives for those, without ripples.
@@ -278,8 +278,8 @@ default the one nearest the set. With `from = ["set"]`, or if the range has no s
 the wave is simulated at the set from its steady state `u` ([`simulated_wave`](@ref)) and
 followed both ways. `settings`: `k`, `n_wavelengths`, `n_harmonics`, `max_harmonics` and
 `max_steps_pattern` of `[continuation]`. Returns lines that say whether the wave nearest the
-set is stable on a ring of `n_wavelengths` wavelengths and, in a PDE, as straight crests on
-a sheet ([`ripple_growths`](@ref)).
+set is stable on a ring of `n_wavelengths` wavelengths and, in a PDE, as straight crests in
+2D ([`ripple_growths`](@ref)).
 """
 function follow_waves!(found, L::Level, p::Parameters, u::AbstractVector, e; from=String[])
     m, name, (lo, hi) = found.model, found.name, found.range
@@ -375,10 +375,10 @@ function _stability_at_set(
     ripples, rates = ripple_growths(m, p, wave, q, ring; n_wavelengths)
     i = argmax(rates)
     on_sheet = if rates[i] < max(growth, 1e-3)
-        "  On a sheet, as straight crests: ripples along the crests make nothing grow faster."
+        "  In 2D, as straight crests: ripples along the crests make nothing grow faster."
     else
         @sprintf(
-            "  On a sheet, as straight crests: unstable to ripples along the crests, fastest at a wavelength of %.4g (growth %.3g).",
+            "  In 2D, as straight crests: unstable to ripples along the crests, fastest at a wavelength of %.4g (growth %.3g).",
             2π / ripples[i],
             rates[i]
         )

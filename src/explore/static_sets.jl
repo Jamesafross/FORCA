@@ -87,7 +87,7 @@ end
 """
     check_static(m, p, fs, sc; state, t_max = 10000)
 
-Simulate the field on a sheet from noise around the unstable steady state
+Simulate the field in 2D from noise around the unstable steady state
 `state`, until it is clear whether a static pattern forms, and return
 `(check, run)`: a [`StaticCheck`](@ref) and the last frames as a
 [`SheetRun`](@ref).
@@ -98,7 +98,7 @@ a moving state also has to last to 32/λ, as a pattern may move while it
 forms. The longest run is 64/λ or `t_max`, whichever is shorter; a set that is
 still changing then is `"unfinished"`, not static.
 
-A sheet of 4 wavelengths with 12 points each is used unless `sc` sets
+A square of 4 wavelengths with 12 points each is used unless `sc` sets
 `n_wavelengths` or `domain_length`, and `n_x`. If the pattern turns out too
 fine for that grid it is simulated again with twice the points.
 """
@@ -196,7 +196,7 @@ function find_static_sets(cfg::AbstractDict, file)
     n = length(checks)
     runs = Vector{Any}(nothing, n)
     @printf(
-        "\nSimulating %d of %d turing sets on a sheet, from noise, until each settles (at most t = %g) on %d thread(s) …\n",
+        "\nSimulating %d of %d turing sets in 2D, from noise, until each settles (at most t = %g) on %d thread(s) …\n",
         length(todo),
         length(sets),
         t_max,
@@ -349,6 +349,6 @@ end
 
 function require_sheet(cfg::AbstractDict)
     return field_dimension(cfg["_model"]) == 2 || error(
-        "Looking for static patterns simulates a sheet: add --2d (field.dimension = 2). On a line, use make explore MODE=simulate",
+        "Looking for static patterns needs a 2D field: add --2d (field.dimension = 2). In 1D, use make explore MODE=simulate",
     )
 end

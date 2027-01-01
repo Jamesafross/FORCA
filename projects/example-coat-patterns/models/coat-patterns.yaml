@@ -28,5 +28,5 @@ space:
   length: L
   points: 64          # along each side
   boundary: neumann   # nothing crosses the edges
-  dimensions: 2       # a square (1 would be a line)
+  dimensions: 2       # 2D, a square
 record: [u]           # the one to draw
