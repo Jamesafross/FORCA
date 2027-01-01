@@ -219,11 +219,8 @@ function _cycle_branch(m::Model, p, name, range, po; settings, folds, level=0)
     good = good[1:_steps_that_count(
         values[good], [orbits[j].t[end] - orbits[j].t[1] for j in good]
     )]
-    # where the cycles shrink to nothing at another Hopf point, the last steps can be the
-    # steady state itself: not cycles
     swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
-    swings = swing.(states[good])
-    last_cycle = something(findlast(>(1e-6 * maximum(swings; init=0.0)), swings), 0)
+    last_cycle = _before_shrinking(swing.(states[good]))
     # cycles of twice the period: up to where they join the ones they come from
     if level > 0
         gaps = [_gap(orbits[j].t, states[j]) for j in good]
@@ -372,6 +369,16 @@ function _steps_that_count(values, period)
         ) && return i
     end
     return length(values)
+end
+
+# How many cycles of a branch come before they shrink to nothing at another Hopf point, from
+# the size of each. What follows is the steady state itself, or the same cycles over again:
+# the solver can come back from the steady state along the branch.
+function _before_shrinking(swings)
+    nothing_left = <=(1e-6 * maximum(swings; init=0.0))
+    first_cycle = findfirst(!nothing_left, swings)
+    isnothing(first_cycle) && return 0
+    return something(findnext(nothing_left, swings, first_cycle), length(swings) + 1) - 1
 end
 
 """

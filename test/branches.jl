@@ -117,6 +117,10 @@ end
     e = only(c.events)
     @test e.type == :pd && isapprox(e.value, 0.10964; atol=1e-4)
     @test all(Forca.is_stable(c) .== (c.values .< e.value))
+    # a branch stops where the cycles have shrunk to nothing, also if the solver comes back
+    @test Forca._before_shrinking([0.1, 0.5, 0.2, 1e-12, 0.1, 0.5]) == 3
+    @test Forca._before_shrinking([0.1, 0.5, 0.2]) == 3
+    @test Forca._before_shrinking([0.0, 0.0]) == Forca._before_shrinking(Float64[]) == 0
     # turns that only the mesh makes are not folds
     @test Forca._turns([0, 1, 2, 1.9999, 2.1, 3, 2, 1], falses(8)) == [6]
 end
