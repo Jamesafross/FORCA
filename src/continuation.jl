@@ -223,12 +223,35 @@ function _polyline_distance(xs, ys, qx, qy)
     return d
 end
 
-function _on_branch(m::Model, br, pv, u; tol=1e-2)
-    scale = 1 + maximum(abs(u[variable_index(m, r)]) for r in m.record)
-    return all(
-        _polyline_distance(br.param, getproperty(br, r), pv, u[variable_index(m, r)]) <
-        tol * scale for r in m.record
-    )
+# Whether the steady state `u` at parameter value `pv` is on branch `br`. Where the branch
+# passes `pv`, its state there, from the two points around it, is corrected by Newton's
+# method, and is compared with `u` in every variable, recorded or not.
+function _on_branch(m::Model, br, name, p, pv, u; tol=1e-6)
+    sols = br.sol
+    q = set_param(p, name, pv)
+    # at a bifurcation many states near the right one satisfy the equations to rounding:
+    # those have a residual of nothing between them as well
+    flat(w) =
+        maximum(abs, w .- u) < 1e-2 * (1 + maximum(abs, u)) && all(
+            t -> norm(rhs(u .+ t .* (w .- u), m, q)) <= 1e-9 * (1 + norm(u)),
+            (0.25, 0.5, 0.75),
+        )
+    same(w) = all(abs.(w .- u) .<= tol .* (1e-3 .+ abs.(u))) || flat(w)
+    for i in 1:(length(sols) - 1)
+        a, b = sols[i], sols[i + 1]
+        min(a.p, b.p) <= pv <= max(a.p, b.p) || continue
+        t = a.p == b.p ? 0.0 : (pv - a.p) / (b.p - a.p)
+        guess = a.x .+ t .* (b.x .- a.x)
+        w, ok = newton(m, q, guess)
+        # near a fold Newton's method may reach the other branch: then the steps between the
+        # points decide
+        if ok && _state_distance(w, guess) <= _state_distance(a.x, b.x) + 1e-6
+            same(w) && return true
+        elseif all(abs.(guess .- u) .<= abs.(b.x .- a.x) .+ tol .* (1 .+ abs.(u)))
+            return true
+        end
+    end
+    return false
 end
 
 function _curve_contains(c, s1, p1, p2; tol=1e-3)
@@ -313,7 +336,7 @@ function equilibrium_branches(
     for pv in seeds
         ps = set_param(p, name, pv)
         for u0 in find_steady_states(m, ps; settings=steady)
-            any(br -> _on_branch(m, br, pv, u0), branches) && continue
+            any(br -> _on_branch(m, br, name, p, pv, u0), branches) && continue
             br = _try("equilibrium branch from $name = $pv") do
                 return continuation(
                     bifurcation_problem(m, u0, ps, name),

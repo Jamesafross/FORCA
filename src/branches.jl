@@ -136,9 +136,9 @@ function steady_branches(
         )
         kept, growths, onsets = Int[], Float64[], Onset[]
         for stretch in _stretches(values, states, hi - lo)
-            peaks = Vector{Dict{Symbol,Probe}}(undef, length(stretch))
+            peaks = Vector{Dict{Symbol,Vector{Probe}}}(undef, length(stretch))
             Threads.@threads :dynamic for i in eachindex(stretch)
-                peaks[i] = mode_peaks(
+                peaks[i] = ranked_peaks(
                     L,
                     states[stretch[i]],
                     at(values[stretch[i]]);
@@ -149,7 +149,7 @@ function steady_branches(
             append!(kept, stretch)
             append!(
                 growths,
-                [maximum(q.growth for q in Base.values(pk); init=-Inf) for pk in peaks],
+                [maximum(q[1].growth for q in Base.values(pk); init=-Inf) for pk in peaks],
             )
             for i in 1:(length(stretch) - 1)
                 a, b = stretch[i], stretch[i + 1]
@@ -644,6 +644,12 @@ function _describe_pattern(io, br::PatternBranch, m::Model, v0)
             hi
         )
     end
+    !isempty(ranges) &&
+        field_dimension(m) == 1 &&
+        println(
+            io,
+            "  (Stable to perturbations of the pattern's own period. Longer ones, which can change the number of stripes, are tested by continue pattern.)",
+        )
     q = _stable_pattern_near(br, v0)
     if isnothing(q)
         println(

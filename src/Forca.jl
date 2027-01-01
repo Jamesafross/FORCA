@@ -121,6 +121,7 @@ include("steady_states.jl")
 include("delays.jl")
 include("field.jl")
 include("field_2d.jl")
+include("modes.jl")
 include("events.jl")
 include("cycles.jl")
 include("continuation.jl")
@@ -278,6 +279,8 @@ export load_model,
     run_static,
     Onset,
     mode_peaks,
+    ranked_peaks,
+    spectra,
     find_onsets,
     use_set!,
     load_set,

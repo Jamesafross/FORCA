@@ -53,9 +53,9 @@ function WaveSplit(m::Model, p)
     ni == 0 && return WaveSplit(collect(1:n), Int[])
     rng = Random.MersenneTwister(1)
     # the Jacobian at a few random points: a row that never changes is a linear equation
-    looks = map(1:4) do _
+    looks = map(1:16) do _
         u = [v.range[1] + rand(rng) * (v.range[2] - v.range[1]) for v in m.variables]
-        ψ = rand(rng, ni)
+        ψ = 10 .* (2 .* rand(rng, ni) .- 1)
         return hcat(m.local_jac_oop(u, ψ, p), m.input_jac_oop(u, ψ, p)[:, 1:ni]),
         m.source_jac_oop(u, p)
     end
@@ -549,6 +549,7 @@ function _walk_waves(
                 tn[end],
             )
             if isnothing(f)
+                _warn_rough_fold(W.name, pts[end].param, next.param)
                 f = t[end] * (next.param - pts[end].param) > 0 ? next : pts[end]
             end
             push!(folds, f.param)
@@ -998,9 +999,12 @@ period: the largest growth rate Re μ found, sliding excluded, with its frequenc
 moving frame, and the number of growth rates above `δ`. `lock` is the wave's
 [`local_growth`](@ref); where it is positive that is the answer.
 
-The number is exact, not a search: it is how often D(μ), the determinant of the linearised
-equations divided by that without inputs, winds round 0 as μ goes along the line Re μ = δ.
-The conduction delays are exact in D, as in the wave itself.
+The number is how often D(μ), the determinant of the linearised equations divided by that
+without inputs, winds round 0 as μ goes along the line Re μ = δ, which finds them all if the
+line is followed closely enough. It is followed in steps, halved where D turns quickly, and
+out to where D is close to 1; a warning says if either could not be reached. A growth rate
+that is counted but not found is given as `δ`, a lower bound, with ω = NaN. The conduction
+delays are exact in D, as in the wave itself.
 
 In a PDE the growth rates are simply the eigenvalues of the linearised equations
 ([`wave_eigenvalues`](@ref)).
@@ -1011,7 +1015,7 @@ function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
         q == 0 && deleteat!(μ, argmin(abs.(μ)))        # sliding
         return (; growth=real(μ[1]), ω=abs(imag(μ[1])), unstable=count(z -> real(z) > δ, μ))
     end
-    lock > -δ && return (; growth=lock, ω=NaN, unstable=lock > 0 ? typemax(Int) : 0)
+    lock > 0 && return (; growth=lock, ω=NaN, unstable=typemax(Int))
     D = WaveEvans(L, q)
     step = L.s * L.g.k / 4
     line(w) = _threaded(x -> D(complex(δ, x)), w)
@@ -1029,12 +1033,14 @@ function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
         ds = [line(below); ds]
         ws = [below; ws]
     end
+    far = maximum(abs.(ds[(end - 7):end] .- 1))
     # more points where D turns quickly
-    for _ in 1:14
-        wide = [
-            i for i in 1:(length(ws) - 1) if
-            abs(angle(ds[i + 1] / ds[i])) > 0.7 || !(1 / 3 < abs(ds[i + 1] / ds[i]) < 3)
-        ]
+    too_wide() = [
+        i for i in 1:(length(ws) - 1) if
+        abs(angle(ds[i + 1] / ds[i])) > 0.7 || !(1 / 3 < abs(ds[i + 1] / ds[i]) < 3)
+    ]
+    for _ in 1:20
+        wide = too_wide()
         isempty(wide) && break
         mid = [(ws[i] + ws[i + 1]) / 2 for i in wide]
         ws, ds = [ws; mid], [ds; line(mid)]
@@ -1043,6 +1049,10 @@ function wave_growth(L::WaveLinear, lock; q=0.0, δ=1e-3)
     end
     turn = sum(angle(ds[i + 1] / ds[i]) for i in 1:(length(ws) - 1)) * (q == 0 ? 2 : 1)
     unstable = round(Int, -turn / 2π)
+    if !isempty(too_wide()) || far > 0.5
+        @warn "The number of growing perturbations of a wave ($unstable, at q = $q) is not certain: the line on which they are counted could not be followed closely enough" maxlog =
+            3
+    end
     # the zeros themselves: Newton from the smallest |D| on the line, each one found divided
     # out
     found = q == 0 ? ComplexF64[0] : ComplexF64[]
