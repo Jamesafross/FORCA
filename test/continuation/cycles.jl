@@ -148,6 +148,103 @@ end
     @test only(crossings(through)).type == only(crossings(reverse(through))).type == :bp
 end
 
+@testset "cycles that grow abruptly" begin
+    # FitzHugh–Nagumo: next to each Hopf point the cycles grow from small to large while I
+    # changes by less than 1e-6 (a canard explosion). Perturbations of a cycle there grow by
+    # up to 1e10 and shrink again, and rounding made period doublings out of that.
+    # z and y, which stay 0, give multipliers known from an integral along the cycle too.
+    m = load_model(tmp_model("""
+    name: canard
+    parameters: {I: 0.0}
+    variables:
+      v: [-3.0, 3.0]
+      w: [-3.0, 3.0]
+      z: [0.0, 0.0]
+      y: [0.0, 0.0]
+    equations:
+      v: v - v^3/3 - w + I + z
+      w: 0.08*(v + 0.7 - 0.8*w) + y
+      z: (1 - v^2 - 0.3)*z + y
+      y: -0.1*y
+    record: [v]
+    """))
+    p, range_ = model_params(m), (0.0, 2.0)
+    settings = Forca.ContinuationSettings(; po_mesh=(80, 4))
+    br = only(Forca.equilibrium_branches(m, p, "I", range_; settings))
+    i, other = findall(q -> q.type == :hopf, br.specialpoint)
+    messages, c = Test.collect_test_logs() do
+        return cycles_from_hopf(m, p, "I", br, i, range_; settings)
+    end
+    @test isempty(messages)
+    @test all(i -> occursin("size of the cycle at this fold is uncertain", c.notes[i]), 1:2)
+    # the model is the same with v, w, I and their opposites about I = a/b = 0.875
+    @test [e.type for e in c.events] == [:fold, :fold]
+    @test sum(e.value for e in c.events) ≈ 1.75 rtol = 1e-7
+    @test c.events[1].value ≈ 0.3241785225 rtol = 1e-7     # on a mesh of 320 intervals
+    # the fold is where the multiplier is 1, not where the error of the mesh turns I round
+    @test c.events[1].high[1] - c.events[1].low[1] ≈ 2.760 rtol = 0.01
+    @test c.shrank && abs(c.values[end] - br.specialpoint[other].param) < 0.01
+
+    # the multipliers of cycles on both sides of the fold
+    o = Forca.opts_po(range_, settings, 4)
+    po = Forca.BK.continuation(
+        br,
+        i,
+        Forca.BK.ContinuationPar(o; ds=(-o.ds), max_steps=60),
+        Forca.BK.Collocation(settings.po_mesh...; meshadapt=true);
+        normC=Forca.norminf,
+    )
+    for j in 20:5:60
+        cycle = Forca.BK.get_periodic_orbit(po, j)
+        t, x = collect(cycle.t), Matrix(cycle.u)
+        along(f) = sum(diff(t) .* (f.(x[1, 1:(end - 1)]) .+ f.(x[1, 2:end])) ./ 2)
+        # their logarithms: of the cycle itself, of z and of y
+        exact = [along(v -> 1 - v^2 - 0.08 * 0.8), along(v -> 0.7 - v^2), -0.1 * t[end]]
+        μ = floquet_multipliers(m, Forca.set_param(p, "I", po.sol[j].p), t, x)
+        @test all(z -> imag(z) == 0 && real(z) > 0, μ)
+        @test log.(abs.(μ)) ≈ sort(exact; rev=true) atol = 0.05
+    end
+end
+
+@testset "a fold where the parameter hardly changes" begin
+    # the parameter turns round at cycle 6, a multiplier goes through 1 between 3 and 4
+    values, swing = [1, 0.5, 1e-7, 5e-8, 2e-8, 0, 0.5, 1], collect(1.0:8)
+    @test Forca._abrupt_growth(values, swing, 6) == 3:6
+    @test isempty(Forca._abrupt_growth(values, swing, 2))
+    @test isempty(Forca._abrupt_growth(values, 1 .+ swing ./ 1000, 6))
+    at(i, type) = (i, Forca.CycleEvent(type, 0.1, [0.0], [1.0]))
+    abrupt(i) = Forca._abrupt_growth(values, swing, i)
+    function joined(others...)
+        found = Forca._join_folds([at(6.0, :fold)], [others...], abrupt)
+        return [(i, e.type) for (i, e) in sort(found; by=first)]
+    end
+    @test joined(at(3.5, :bp)) == [(3.5, :fold)]
+    # not one where the parameter is different, nor another bifurcation
+    @test joined(at(1.5, :bp)) == [(1.5, :bp), (6.0, :fold)]
+    @test joined(at(3.5, :ns)) == [(3.5, :ns), (6.0, :fold)]
+end
+
+@testset "folds of cycles are solved for" begin
+    # r' = r (μ + r² - r⁴) again: the fold is at μ = -1/4, r² = 1/2, also with long steps
+    m = load_model(tmp_model("""
+    name: fold-of-cycles
+    parameters: {mu: -0.1}
+    variables:
+      x: [-1.5, 1.5]
+      y: [-1.5, 1.5]
+    equations:
+      x: mu*x - y + x*(x^2 + y^2) - x*(x^2 + y^2)^2
+      y: x + mu*y + y*(x^2 + y^2) - y*(x^2 + y^2)^2
+    """))
+    settings = Forca.ContinuationSettings(; dsmax_po=0.1)
+    res = explore(m, model_params(m); param1="mu", range1=(-0.4, 0.4), settings)
+    c = only(res.orbits).branch
+    e = only(c.events)
+    @test e.type == :fold && isempty(c.notes)
+    @test e.value ≈ -0.25 rtol = 1e-7
+    @test e.high[1] ≈ √0.5 rtol = 1e-3                     # the largest at a point of the mesh
+end
+
 @testset "bulk states with conduction delays" begin
     # the Hopf of the field at k = 0 and the one of the ordinary model with extra delay
     # variables are the same
