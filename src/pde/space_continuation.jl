@@ -110,7 +110,8 @@ is continued in `param1` over `range1`; the Turing bifurcations along them
 branches of patterns that start there are followed (up to
 `space.max_patterns`). Returns a NamedTuple with the grid model `G`, the
 `homogeneous` branches, the `patterns` (each with the point it starts
-from) and the `turing_points`.
+from) and the `turing_points`. The branches start at the value of `param1` in `p`, or at the
+nearest end of `range1` if that lies outside.
 """
 function explore_space(
     m::Model,
@@ -129,6 +130,13 @@ function explore_space(
     )
     s1 = Symbol(param1)
     opts = _grid_opts(G, range1, settings, space)
+    # a branch has to start inside the range
+    v0 = Float64(getproperty(p, s1))
+    start = clamp(v0, extrema(range1)...)
+    if start != v0
+        @info "$s1 = $v0 is outside its range $(range1): the branches start at $s1 = $start"
+        p = set_param(p, s1, start)
+    end
     homog = Any[]
     for U0 in grid_steady_states(G, p; settings=steady)
         br = _try("homogeneous branch") do

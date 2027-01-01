@@ -109,8 +109,10 @@ n_states(tf::StateSpace) = length(tf.b)
 #   short waves need very many;
 #   FITTED_WAVES: four decaying waves that serve all wavenumbers. They minimise the error
 #   of Ŵ(k, λ) for σk up to 300 and λ on the imaginary axis, and `static_correction` makes
-#   λ = 0 exact. The error left is below 0.0025 everywhere, and below 0.0001 for σk < 4
-#   (exponential kernel). test/sheet.jl compares a run with one that keeps the history.
+#   λ = 0 exact. The error left (exponential kernel; wizard hat) is at most
+#   0.0001; 0.0002 for σk < 4, 0.0045; 0.007 up to 60 and 0.009 up to 300. The
+#   largest errors are in narrow peaks at ω = ck, where waves travel at the conduction
+#   speed. test/sheet.jl checks these numbers and compares a run with one that keeps the history.
 const FITTED_WAVES = (
     a=[
         0.08292216884499974 - 0.9985678512515416im,
@@ -163,7 +165,7 @@ sheet_stage_weights(kind::Symbol) = kind == :wizard_hat ? (0.0, -2.0, 2.0) : (0.
 
 Ŵ(k, λ) on a sheet (two space dimensions). A plain number without delays;
 with a finite conduction speed `c`, a [`StateSpace`](@ref) with four fitted waves
-(`directions = 0`; error below 0.0025, and none for static patterns), or that averages the
+(`directions = 0`; error below 0.0002 for σk < 4 and 0.009 for any k, none for static patterns), or that averages the
 plane-wave response over `directions` angles in a quarter turn. Use [`sheet_symbol`](@ref)
 for the exact value.
 """

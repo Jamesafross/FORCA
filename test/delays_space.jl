@@ -106,6 +106,54 @@ end
     @test maximum(abs.(c.ω .- π ./ (2 .* c.tau))) < 1e-6
 end
 
+@testset "cycles and codimension-two points of a delay equation" begin
+    # y has the Hopf curve aτ = π/2, and the growth rate a - 1.37 of x crosses zero on it
+    m = load_model(tmp_model("""
+           name: zero-hopf
+           parameters: {tau: 1.0, a: 1.0, s: 0.37}
+           variables:
+             x: [-0.5, 0.5]
+             y: [-0.5, 0.5]
+           equations:
+             x: (a - 1 - s)*x
+             y: -a*y(t - tau) - y^3
+           """))
+    p = model_params(m)
+    res = explore(
+        m,
+        p;
+        param1=:tau,
+        range1=(0.3, 3.0),
+        param2=:a,
+        range2=(0.6, 2.4),
+        settings=ContinuationSettings(;
+            n_seeds=1, periodic_orbits=false, max_steps_codim2=200, dsmax=0.1
+        ),
+    )
+    z = only(filter(q -> q.type == :zh, res.codim2_points))
+    @test z.p2 ≈ 1.37 atol = 1e-3
+    @test z.p1 ≈ π / 2 / 1.37 atol = 5e-3
+
+    # Hutchinson's equation: the cycles grow like the square root of the distance to the Hopf
+    # point, also next to it, where a run takes long to settle
+    m = model("hutchinson")
+    p = model_params(m)
+    res = explore(
+        m,
+        p;
+        param1=:tau,
+        range1=(1.0, 1.7),
+        settings=ContinuationSettings(; n_seeds=1, periodic_orbits=false, dsmax=0.05),
+    )
+    br = only(res.equilibria)
+    sp = only(filter(q -> q.type == :hopf, br.specialpoint))
+    c = Forca.dde_orbit_sweep(m, p, br, sp, :tau, (1.0, 1.7); n=6)
+    @test minimum(c.values) > π / 2
+    swing = (c.high .- c.low)[:, 1] ./ sqrt.(c.values .- π / 2)
+    @test length(c.values) >= 5
+    @test maximum(swing) < 1.5minimum(swing)
+end
+
 @testset "spatial DDE: field with delays" begin
     m = model("delayed-neural-field")
     @test has_delays(m) && length(m.inputs) == 1

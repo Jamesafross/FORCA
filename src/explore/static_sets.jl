@@ -242,7 +242,7 @@ function find_static_sets(cfg, file)
             end
             check
         catch err
-            StaticCheck(; outcome="error", detail=first(sprint(showerror, err), 120))
+            StaticCheck(; outcome="error", detail=_short_error(err))
         end
         tick!(progress, checks[i].outcome)
     end
