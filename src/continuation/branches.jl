@@ -214,25 +214,40 @@ field at k = 0. Without finite conduction speeds it is the point model `m` itsel
 """
 function bulk_model(m::Model, p::Parameters)
     isempty(m.inputs) && return m
-    moving(q) = Tuple((getproperty(q, inp.scale), input_speed(inp, q)) for inp in m.inputs)
+    moving(q) = Tuple(
+        (getproperty(q, inp.scale), input_speed(inp, q), shape_parameters(inp, q)) for
+        inp in m.inputs
+    )
     parts(q) = [
         if tf isa Number
             tf
-        elseif tf isa StateSpace
-            realize(tf)
         else
-            realize(tf...)
+            realize(tf)
         end for tf in input_transfers(m, q, 0.0; directions=1)
     ]
     kept = Ref((moving(p), parts(p)))
-    # only made again when a scale or speed is the parameter that moves
+    # the parameters seen last, to save even the comparison of their values
+    seen = Ref{Any}((p, kept[][2]))
+    # only made again when a scale, a speed or a parameter of a kernel is the parameter that
+    # moves
     function current(q)
+        q === seen[][1] && return seen[][2]
+        found = _current(q)
+        seen[] = (q, found)
+        return found
+    end
+    function _current(q)
         key = moving(q)
         # dual numbers: the derivative with respect to that parameter
         key isa typeof(kept[][1]) || return parts(q)
         now = kept[]
         now[1] == key && return now[2]
-        kept[] = (key, parts(q))
+        made = parts(q)
+        # the kernel of a formula can need another number of states for another shape
+        map(length ∘ last, made) == map(length ∘ last, now[2]) || error(
+            "Limit cycles cannot be followed here: a kernel given as a formula changes its shape too much while its conduction speed is finite. Use c = inf, or vary another parameter",
+        )
+        kept[] = (key, made)
         return kept[][2]
     end
     sizes = [tf isa Number ? 0 : length(tf[2]) for tf in parts(p)]
@@ -285,6 +300,7 @@ function bulk_model(m::Model, p::Parameters)
         m.defaults,
         FieldInput[],
         Dict{Symbol,String}(),
+        Dict{Symbol,KernelFormula}(),
         false,
         Quantity[],
         recorded_variables(m),
@@ -310,7 +326,7 @@ function _bulk_state(m::Model, p::Parameters, u::AbstractVector)
     x = copy(u)
     for (j, tf) in enumerate(input_transfers(m, p, 0.0; directions=1))
         tf isa Number && continue
-        A, b, _ = tf isa StateSpace ? realize(tf) : realize(tf...)
+        A, b, _ = realize(tf)
         append!(x, -(A \ (b .* s[j])))
     end
     return x

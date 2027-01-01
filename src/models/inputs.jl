@@ -11,35 +11,39 @@ section, such as models of several populations where the sign of a connection
 belongs in its synaptic strength.
 """
 function check_kernel_signs(inputs; model="")
-    bad = [inp.name for inp in inputs if kernel_weight(inp.kernel) == 0.0]
+    bad = [
+        inp.name for
+        inp in inputs if isnothing(inp.formula) && kernel_weight(inp.kernel) == 0.0
+    ]
     isempty(bad) && return nothing
     return error(
         "The file of model \"$model\" asks for non-negative kernels (field.nonnegative_kernels), " *
-        "but $(join(bad, ", ")) would use a wizard hat, which changes sign. Use an exponential or gaussian kernel.",
+        "but $(join(bad, ", ")) would use a wizard hat, which changes sign. Use an exponential or gaussian kernel, or your own.",
     )
 end
 
 """
     set_kernel!(m, kernel; input = "all")
 
-Change the kernel of one field input (or of all of them). The hidden weight
+Change the kernel of one field input (or of all of them) to a built-in one or one of the
+model file's own. The hidden weight
 parameter of the input changes with it; rebuild parameters afterwards with
 [`model_params`](@ref) or call [`kernel_weights`](@ref) to update an
 existing NamedTuple.
 """
 function set_kernel!(m::Model, kernel; input="all")
     k = Symbol(kernel)
-    k in KERNELS || error("Unknown kernel '$k'. Known: $(join(KERNELS, ", "))")
-    old = [inp.kernel for inp in m.inputs]
+    _check_kernel_name(k, m.formulas)
+    old = [(inp.kernel, inp.formula) for inp in m.inputs]
     for inp in m.inputs
         if (input == "all" || String(inp.name) == String(input))
-            inp.kernel = k
+            inp.kernel, inp.formula = k, formula_for_input(m.formulas, k)
         end
     end
     try
         m.nonnegative_kernels && check_kernel_signs(m.inputs; model=m.name)
     catch
-        foreach((inp, o) -> inp.kernel = o, m.inputs, old)
+        foreach((inp, o) -> (inp.kernel, inp.formula) = o, m.inputs, old)
         rethrow()
     end
     return m
@@ -76,7 +80,7 @@ weight of its current kernel.
 function kernel_weights(m::Model, p::Parameters)
     isempty(m.inputs) && return p
     w = NamedTuple{Tuple(Symbol("weight_", inp.name) for inp in m.inputs)}(
-        Tuple(kernel_weight(inp.kernel) for inp in m.inputs)
+        Tuple(Float64(input_weight(inp, p)) for inp in m.inputs)
     )
     return merge(p, w)
 end

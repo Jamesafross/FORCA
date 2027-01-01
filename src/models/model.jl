@@ -49,10 +49,10 @@ symbol `name`; in the field it stands for
 
     name(x, t) = ∫ w(x - y) source(y, t - |x - y| / speed) dy
 
-with kernel `w` of type `kernel` and spatial scale given by the parameter
+with kernel `w` of type `kernel` (one of `KERNELS`, or the model file's own `formula`) and spatial scale given by the parameter
 `scale`, and the conduction speed given by the parameter `speed` (`nothing`
 means instantaneous). For a spatially homogeneous state the input equals
-`kernel_weight(kernel) * source`, which is what the point (mass) model uses.
+`input_weight(input, p) * source`, which is what the point (mass) model uses.
 `dimension` is the number of space dimensions the field lives in (1 or 2).
 """
 mutable struct FieldInput
@@ -62,9 +62,10 @@ mutable struct FieldInput
     scale::Symbol
     speed::Union{Symbol,Nothing}
     dimension::Int               # 1: line or ring, 2: sheet (set_field_dimension!)
+    formula::Union{Nothing,KernelFormula}   # of a kernel that is not built in
 end
 function FieldInput(name, source, kernel, scale, speed)
-    return FieldInput(name, source, kernel, scale, speed, 1)
+    return FieldInput(name, source, kernel, scale, speed, 1, nothing)
 end
 
 """
@@ -161,6 +162,7 @@ A compiled model. Build it with [`load_model`](@ref). Fields:
   followed by one hidden weight parameter per field input
 - `defaults::NamedTuple`: default value of every parameter
 - `inputs::Vector{FieldInput}`, `diffusion::Dict{Symbol,String}`: field structure
+- `formulas::Dict{Symbol,KernelFormula}`: the kernels that the model file defines
 - `nonnegative_kernels::Bool`: the model file asked that no kernel changes sign
 - `quantities::Vector{Quantity}`: what else a field simulation can show
 - `record::Vector{Symbol}`: variables shown along branches and in plots
@@ -177,6 +179,7 @@ struct Model
     defaults::NamedTuple
     inputs::Vector{FieldInput}
     diffusion::Dict{Symbol,String}
+    formulas::Dict{Symbol,KernelFormula}
     nonnegative_kernels::Bool
     quantities::Vector{Quantity}
     record::Vector{Symbol}

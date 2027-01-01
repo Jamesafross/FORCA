@@ -93,9 +93,9 @@ function input_transfers(m::Model, p::Parameters, k::Real; directions=0)
         begin
             σ, c = getproperty(p, inp.scale), input_speed(inp, p)
             if inp.dimension == 2
-                sheet_transfer(inp.kernel, σ, c, k; directions)
+                sheet_transfer(input_kernel(inp, p), σ, c, k; directions)
             else
-                kernel_transfer(inp.kernel, σ, c, k)
+                kernel_transfer(input_kernel(inp, p), σ, c, k)
             end
         end for inp in m.inputs
     ]
@@ -105,7 +105,7 @@ end
 function homogeneous_inputs(m::Model, u::AbstractVector, p::Parameters)
     isempty(m.inputs) && return [0.0]
     s = m.source_oop(u, p)
-    return [kernel_weight(inp.kernel) * s[j] for (j, inp) in enumerate(m.inputs)]
+    return [input_weight(inp, p) * s[j] for (j, inp) in enumerate(m.inputs)]
 end
 
 """
@@ -158,7 +158,7 @@ function field_system(u::AbstractVector, m::Model, p::Parameters, k::Real; direc
                 Ms[d][1:n, 1:n] .+= tfs[j] .* (Bψ[:, j] * Slag[j, lagblk(d)]')
             end
         else
-            A, b, c = tfs[j] isa StateSpace ? realize(tfs[j]) : realize(tfs[j]...)
+            A, b, c = realize(tfs[j])
             z = (off + 1):(off + nz[j])
             M[z, z] .= A
             M[z, 1:n] .+= b * S[j, :]'

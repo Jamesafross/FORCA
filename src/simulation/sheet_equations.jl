@@ -74,6 +74,10 @@ end
 
 n_input_states(inp::InputOnSheet) = 2 * inp.stages * length(inp.waves)
 
+"Whether the delay of an input can only be summed over the stored past: it has no waves."
+needs_past(inp::InputOnSheet) = inp.stages > 0 && isempty(inp.waves)
+const NEEDS_PAST = "the conduction delays of a kernel given as a formula need delays = :history"
+
 """
     SheetRHS
 
@@ -113,8 +117,9 @@ function sheet_rhs(m::Model, p::Parameters, g::SheetGrid; directions=0, edges=no
     N, off, inputs = g.N, n_variables(m) * g.N, InputOnSheet[]
     for inp in m.inputs
         σ, c = getproperty(p, inp.scale), input_speed(inp, p)
-        if isinf(c) || inp.kernel in (:local, :gaussian)
-            W = [sheet_transfer(inp.kernel, σ, c, k) for k in g.k]
+        kernel = input_kernel(inp, p)
+        if !is_delayed(kernel, c)
+            W = [sheet_transfer(kernel, σ, c, k) for k in g.k]
             push!(
                 inputs,
                 InputOnSheet(
@@ -128,6 +133,10 @@ function sheet_rhs(m::Model, p::Parameters, g::SheetGrid; directions=0, edges=no
                     off,
                 ),
             )
+        elseif kernel isa OwnKernel
+            # summed over the stored past (sheet_history.jl): a delay without waves
+            no_waves = (ComplexF64[], zeros(ComplexF64, 0, 0), Float64[])
+            push!(inputs, InputOnSheet(1, Float64[], c / σ, σ .* g.k, no_waves..., off))
         else
             waves = kernel_waves(directions)
             w = [s * w for s in sheet_stage_weights(inp.kernel), w in waves.w]
@@ -224,6 +233,7 @@ end
 function (F::SheetRHS)(dy, y, _, t)
     m, p, g = F.model, F.p, F.g
     N, n, ni = g.N, n_variables(m), length(F.inputs)
+    any(needs_past, F.inputs) && error("In 2D, $NEEDS_PAST")
     _sheet_sources!(F.source, y, m.source_iip, n, ni, N, p)
     for (j, inp) in enumerate(F.inputs)
         s, ψ̂ = view(F.source_hat, :, j), view(F.psi_hat, :, j)
@@ -311,7 +321,9 @@ function add_field_mode!(y, F::SheetRHS, v, j, a)
             a .* (real(v[i]) .* cos.(θ) .- imag(v[i]) .* sin.(θ)), g.n
         )
     end
-    for r in (n + 1):length(v)          # delay states: coefficients that are constant in y
+    # delay states: coefficients that are constant in y. A run that stores the past can have
+    # fewer than the eigenvector
+    for r in (n + 1):min(length(v), length(y) ÷ g.N)
         base = (r - 1) * g.N
         y[base + cc] += a * real(v[r])
         if sc != 0

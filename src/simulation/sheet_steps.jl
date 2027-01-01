@@ -166,6 +166,7 @@ function SheetStepper(F::SheetRHS, y; abstol=1e-8, reltol=1e-6, delays=:waves)
     delays in (:waves, :history) || error("delays must be :waves or :history")
     can_step(F) ||
         error("SheetStepper needs a model with field inputs and without diffusion")
+    delays == :waves && any(needs_past, F.inputs) && error("In 2D, $NEEDS_PAST")
     N, ni, n = F.g.N, length(F.inputs), n_variables(F.model)
     texts = [inp.source for inp in F.model.inputs]
     different = unique(texts)

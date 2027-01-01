@@ -75,6 +75,7 @@ include("output.jl")
 # models and parameter files
 include("continuation/line.jl")
 include("models/kernels.jl")
+include("models/own_kernels.jl")
 include("pde/outline.jl")
 include("models/model.jl")
 include("models/expressions.jl")

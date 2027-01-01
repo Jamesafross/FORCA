@@ -91,7 +91,7 @@ function _perturbation_matrix(
             [
                 real(
                     sheet_symbol(
-                        inp.kernel,
+                        input_kernel(inp, p),
                         getproperty(p, inp.scale),
                         input_speed(inp, p),
                         abs(κ),
@@ -124,7 +124,7 @@ function _perturbation_matrix(
             continue
         end
         for (c, tf) in enumerate(tfs)
-            a, b, cc = realize(tf[j]...)
+            a, b, cc = realize(tf[j])
             z = (off + (c - 1) * nz[j] + 1):(off + c * nz[j])
             A[z, z] .= a
             for l in 1:n, x in 1:N

@@ -83,7 +83,9 @@ function _fold_on_line(Lp::_PatternLine, U0::AbstractMatrix, c, w; h0=0.02)
     function arc(q, t, h)
         z = pack(q.U, q.s) .+ h .* t ./ w
         cn = t .* w
-        r = _line_newton(Lp, reshape(z[1:N], size(U0)), z[N + 1], cn, dot(cn, z))
+        r = if_kernel() do
+            return _line_newton(Lp, reshape(z[1:N], size(U0)), z[N + 1], cn, dot(cn, z))
+        end
         isnothing(r) && return nothing
         tq = unit(r[4])
         if dot(tq, t) < 0
