@@ -376,7 +376,8 @@ end
 # the solver can come back from the steady state along the branch.
 function _before_shrinking(swings)
     nothing_left = <=(1e-6 * maximum(swings; init=0.0))
-    first_cycle = something(findfirst(!nothing_left, swings), length(swings) + 1)
+    first_cycle = findfirst(!nothing_left, swings)
+    isnothing(first_cycle) && return 0
     return something(findnext(nothing_left, swings, first_cycle), length(swings) + 1) - 1
 end
 
