@@ -10,6 +10,8 @@ for b in (0.8, 0.9)
         "fitzhugh-nagumo", "a=$a", "b=$b", "epsilon=$ε", "continuation.param2=\"\""
     )
     branch = forca["branches"]["steady_1"]
+    @test count(q -> q["type"] == "steady", values(forca["branches"])) == 1
+    @test collect(extrema(branch["param"])) ≈ [0, 2]
     v = branch["values"]["v"]
     @test branch["values"]["w"] ≈ (v .+ a) ./ b rtol = 1e-7
     @test branch["param"] ≈ current.(v, b) rtol = 1e-7
