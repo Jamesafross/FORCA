@@ -26,6 +26,20 @@ struct CycleEvent
 end
 
 """
+A stretch of a branch of limit cycles where they grow (or shrink) a lot while the parameter
+hardly changes: `value` of the parameter, and `from` and `to`, the numbers of the first and
+last of these cycles along the branch. `canard` says whether it is a canard explosion: the
+period stays finite, and for part of it small perturbations grow by more than
+`CANARD_GROWTH`, because the cycle follows states that repel it.
+"""
+struct AbruptGrowth
+    value::Float64
+    from::Int
+    to::Int
+    canard::Bool
+end
+
+"""
     CycleBranch
 
 Limit cycles in order along their branch: parameter `values`, `period`, the lowest and
@@ -38,6 +52,8 @@ the branch ends there with an infinite period ([`cycle_end`](@ref)).
 `doubled[i]` is the branch of cycles of twice the period that starts at `events[i]`, a period
 doubling, and `notes[i]` says why there is none ([`cycles_from_doubling`](@ref)).
 [`named_cycles`](@ref) lists a branch with all that branch off it.
+
+`abrupt` lists where the cycles grow abruptly ([`AbruptGrowth`](@ref)).
 """
 struct CycleBranch
     values::Vector{Float64}
@@ -51,6 +67,7 @@ struct CycleBranch
     shrank::Bool
     doubled::Dict{Int,CycleBranch}
     notes::Dict{Int,String}
+    abrupt::Vector{AbruptGrowth}
 end
 function CycleBranch(values, period, low, high, multiplier, events, shrank=false)
     return CycleBranch(
@@ -63,6 +80,7 @@ function CycleBranch(values, period, low, high, multiplier, events, shrank=false
         shrank,
         Dict{Int,CycleBranch}(),
         Dict{Int,String}(),
+        AbruptGrowth[],
     )
 end
 
@@ -143,14 +161,7 @@ matrix times a triangular one.
 """
 function floquet_multipliers(m::Model, p::Parameters, times, states; substeps=2)
     n = n_variables(m)
-    # the directions across the orbit at each point, the same at the last as at the first
-    across = [_across(rhs(x, m, p)) for x in eachcol(states[:, 1:(end - 1)])]
-    push!(across, across[1])
-    steps = map(1:(length(times) - 1)) do i
-        now = i:(i + 1)
-        P = _along_orbit(m, p, times[now], states[:, now], across[i]; substeps)[end]
-        return across[i + 1]' * P
-    end
+    steps = _steps_across(m, p, times, states; substeps)
     # Each time round, the directions Q come closer to those that grow most, second most and
     # so on, and Q'PQ to a triangular matrix, which keeps small multipliers exact too
     one_ = Matrix{Float64}(I, n - 1, n - 1)
@@ -165,6 +176,37 @@ function floquet_multipliers(m::Model, p::Parameters, times, states; substeps=2)
     end
     all(isfinite, product) || return fill(ComplexF64(Inf), n - 1)
     return sort(ComplexF64.(eigvals(product)); by=abs, rev=true)
+end
+
+# What becomes of small perturbations across an orbit from each of the times to the next: a
+# matrix for each step, in directions at right angles to the orbit
+function _steps_across(m::Model, p::Parameters, times, states; substeps=2)
+    # the directions at each point, the same at the last as at the first
+    across = [_across(rhs(x, m, p)) for x in eachcol(states[:, 1:(end - 1)])]
+    push!(across, across[1])
+    return map(1:(length(times) - 1)) do i
+        now = i:(i + 1)
+        P = _along_orbit(m, p, times[now], states[:, now], across[i]; substeps)[end]
+        return across[i + 1]' * P
+    end
+end
+
+# The most that a small perturbation across an orbit grows within a period, from any of 20
+# points of it to any later one
+function _largest_growth(m::Model, p::Parameters, times, states)
+    steps = _steps_across(m, p, times, states)
+    n, largest = length(steps), 0.0
+    for start in unique(round.(Int, range(1, n, 20)))
+        P, size_ = Matrix{Float64}(I, size(steps[1])...), 0.0        # size_ is a logarithm
+        for i in start:(start + n - 1)
+            P = steps[mod1(i, n)] * P
+            now = opnorm(P)
+            0 < now < Inf || break
+            P, size_ = P ./ now, size_ + log(now)
+            largest = max(largest, size_)
+        end
+    end
+    return exp(largest)
 end
 
 # Orthonormal directions at right angles to the vector f, as columns
@@ -337,12 +379,21 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
     # the cycle nearest to a period doubling
     near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
     swing = vec(maximum(high .- low; dims=2))
+    for growing in _abrupt_stretches(values, swing)
+        j = (first(growing) + last(growing)) ÷ 2
+        q = set_param(p, name, values[j])
+        canard =
+            maximum(period[growing]) < 3 * minimum(period[growing]) &&
+            _largest_growth(m, q, orbits[j].t, states[j]) > CANARD_GROWTH
+        push!(c.abrupt, AbruptGrowth(values[j], first(growing), last(growing), canard))
+    end
     for i in eachindex(at)
         events[i].type == :fold || continue
         j = near(i)
         growing = _abrupt_growth(values, swing, j)
         if !isempty(growing)
-            c.notes[i] = _not_a_sure_size(name, values[growing], swing[growing])
+            canard = any(a -> a.canard && a.from <= j <= a.to, c.abrupt)
+            c.notes[i] = _not_a_sure_size(name, canard)
             continue
         end
         try
@@ -419,14 +470,38 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
 end
 
 # What is said of a fold where the cycles grow abruptly
-function _not_a_sure_size(name, values, swing)
-    lowest, highest = extrema(values)
+function _not_a_sure_size(name, canard)
+    canard &&
+        return "warning: it is in the canard explosion, so $name is well defined there but the size of the cycle is not"
+    return "warning: the size of the cycle at this fold is uncertain, because the cycles grow abruptly there. " *
+           "$name at the fold is well defined, but the size depends on the mesh: compare it with that on a finer po_mesh."
+end
+
+"""
+    describe_abrupt(a::AbruptGrowth, c::CycleBranch, name, record)
+
+One line on a stretch `a` of the cycles `c` where they grow abruptly, such as `canard
+explosion at I = 0.324179: max v from -0.1 to 1.6`. `name` is the parameter and `record` the
+recorded variables; of the first of them, the maximum or the minimum is given, whichever
+changes most.
+"""
+function describe_abrupt(a::AbruptGrowth, c::CycleBranch, name, record)
+    change(y) = abs(y[a.to, 1] - y[a.from, 1])
+    what, y = change(c.high) >= change(c.low) ? ("max", c.high) : ("min", c.low)
+    lowest, highest = extrema(c.values[(a.from):(a.to)])
     return @sprintf(
-        "warning: the size of the cycle at this fold is uncertain. Its size grows from %.3g to %.3g while %s changes by %.1g (a canard explosion), so %s at the fold is well defined but the size depends on the mesh: compare it with that on a finer po_mesh.",
-        extrema(swing)...,
+        "%s at %s = %.6g: %s %s from %.3g to %.3g while %s changes by %.1g, period from %.3g to %.3g",
+        a.canard ? "canard explosion" : "the cycles change size abruptly",
+        name,
+        a.value,
+        what,
+        record[1],
+        y[a.from, 1],
+        y[a.to, 1],
         name,
         highest - lowest,
-        name
+        c.period[a.from],
+        c.period[a.to]
     )
 end
 
@@ -450,6 +525,8 @@ function _with_doubling(d::CycleBranch, e::CycleEvent, period, μ; first)
         d.shrank,
         d.doubled,
         d.notes,
+        # the numbers of the cycles are one higher if one is put in front
+        [AbruptGrowth(a.value, a.from + first, a.to + first, a.canard) for a in d.abrupt],
     )
 end
 
@@ -640,7 +717,23 @@ function _turning_point(s, values, i, skip)
     return near, (left + right) / 2
 end
 
-# Where the cycles grow abruptly (a canard explosion): the cycles next to number `i` with the
+# From how large a growth of small perturbations within a period on abrupt growth of the
+# cycles is called a canard explosion
+const CANARD_GROWTH = 1e3
+
+# Where the cycles grow abruptly along a branch, as ranges that do not overlap: those of
+# `_abrupt_growth`, the largest change of size first
+function _abrupt_stretches(values, swing)
+    growth(r) = -(extrema(swing[r])...)
+    found = unique(_abrupt_growth(values, swing, i) for i in eachindex(values))
+    stretches = typeof(1:2)[]
+    for r in sort(filter(!isempty, found); by=growth)
+        all(q -> isempty(intersect(q, r)), stretches) && push!(stretches, r)
+    end
+    return sort(stretches; by=first)
+end
+
+# Where the cycles grow abruptly: the cycles next to number `i` with the
 # same parameter value, to 1e-6 of what the branch spans, if their `swing` differs by more
 # than a quarter of the largest. Otherwise empty.
 function _abrupt_growth(values, swing, i)

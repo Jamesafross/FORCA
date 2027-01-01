@@ -71,6 +71,19 @@ function _add_cycle!(d, m::Model, q)
             has_delays(m) ? fill(NaN, length(c.values)) : copy(c.multiplier),
         "stable" => collect(Bool, is_stable(c)),
     )
+    isempty(c.abrupt) || (
+        d["branches"][name]["abrupt_growth"] = map(c.abrupt) do a
+            ends = [a.from, a.to]
+            return _Dict(
+                "type" => a.canard ? "canard_explosion" : "abrupt_growth",
+                "param" => a.value,
+                "param_range" => collect(extrema(c.values[(a.from):(a.to)])),
+                "max" => _by_name(rec, eachcol(c.high[ends, :])),
+                "min" => _by_name(rec, eachcol(c.low[ends, :])),
+                "period" => c.period[ends],
+            )
+        end
+    )
     for (i, e) in enumerate(c.events)
         d["points"][q.points[i]] = _Dict(
             "type" => CYCLE_POINTS[e.type][2],

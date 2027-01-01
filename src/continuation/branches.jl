@@ -788,6 +788,9 @@ function _describe_cycle(io::IO, q, m::Model, name)
         name,
         c.values[i]
     )
+    for a in c.abrupt
+        println(io, "  ", uppercasefirst(describe_abrupt(a, c, name, m.record)), ".")
+    end
     s = is_stable(c)
     println(
         io,
