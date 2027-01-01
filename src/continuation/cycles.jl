@@ -132,16 +132,45 @@ const RADAU_A = [
 
 Floquet multipliers of the periodic orbit of `m` that passes through the columns of `states`
 at `times` (the last is the first again), largest first and without the one that belongs to
-a shift in time. The linearised equations are integrated along the orbit (cubic between the
-given points), with `substeps` Radau steps from each point to the next.
+a shift in time, which is always 1. The linearised equations are integrated along the orbit
+(cubic between the given points), with `substeps` Radau steps from each point to the next.
+
+Perturbations can grow by many orders of magnitude on one part of an orbit and shrink again
+on another, as on the cycles of a canard explosion. The product of all steps then has lost
+its multipliers in rounding error, the 1 included. So the perturbations are taken across the
+orbit only, which leaves the 1 out from the start, and the product is kept as an orthogonal
+matrix times a triangular one.
 """
 function floquet_multipliers(m::Model, p::Parameters, times, states; substeps=2)
     n = n_variables(m)
-    P = _along_orbit(m, p, times, states, Matrix{Float64}(I, n, n); substeps)[end]
-    all(isfinite, P) || return fill(ComplexF64(Inf), n - 1)
-    μ = eigvals(P)
-    deleteat!(μ, argmin(abs.(μ .- 1)))
-    return sort(ComplexF64.(μ); by=abs, rev=true)
+    # the directions across the orbit at each point, the same at the last as at the first
+    across = [_across(rhs(x, m, p)) for x in eachcol(states[:, 1:(end - 1)])]
+    push!(across, across[1])
+    steps = map(1:(length(times) - 1)) do i
+        now = i:(i + 1)
+        P = _along_orbit(m, p, times[now], states[:, now], across[i]; substeps)[end]
+        return across[i + 1]' * P
+    end
+    # Each time round, the directions Q come closer to those that grow most, second most and
+    # so on, and Q'PQ to a triangular matrix, which keeps small multipliers exact too
+    one_ = Matrix{Float64}(I, n - 1, n - 1)
+    Q, product = one_, one_
+    for _ in 1:3
+        before, R = Q, one_
+        for A in steps
+            F = qr(A * Q)
+            Q, R = Matrix(F.Q), F.R * R
+        end
+        product = before' * Q * R
+    end
+    all(isfinite, product) || return fill(ComplexF64(Inf), n - 1)
+    return sort(ComplexF64.(eigvals(product)); by=abs, rev=true)
+end
+
+# Orthonormal directions at right angles to the vector f, as columns
+function _across(f)
+    n = length(f)
+    return (qr(reshape(f, :, 1)).Q * Matrix{Float64}(I, n, n))[:, 2:end]
 end
 
 # Small perturbations of an orbit, the columns of P, carried along it by the linearised
@@ -193,20 +222,56 @@ function cycles_from_hopf(
     # COPBLS eliminates each mesh interval first: ten times faster than the default dense
     # solve
     options = opts_po(range, settings, n_variables(m))
-    po = continuation(
-        br,
-        i,
-        ContinuationPar(options; ds=_side_of_cycles(br, i) * options.ds),
-        Collocation(settings.po_mesh...; meshadapt=true);
-        linear_algo=BK.COPBLS(),
-        normC=norminf,
-        verbosity=settings.verbosity,
-        callback_newton=NewtonContracts(;
-            rate=settings.newton_rate_po, also=_newton_stays_near
-        ),
-    )
+    po = with_logger(WithoutStiffWarning(current_logger())) do
+        return continuation(
+            br,
+            i,
+            ContinuationPar(options; ds=_side_of_cycles(br, i) * options.ds),
+            Collocation(settings.po_mesh...; meshadapt=true);
+            linear_algo=BK.COPBLS(),
+            normC=norminf,
+            verbosity=settings.verbosity,
+            callback_newton=NewtonContracts(;
+                rate=settings.newton_rate_po, also=_newton_stays_near
+            ),
+            finalise_solution=_until_shrunk(),
+        )
+    end
     return _cycle_branch(m, p, name, range, po; settings, folds)
 end
+
+# Passes on all messages but BifurcationKit's "Very stiff bifurcation" at a Hopf point. That
+# compares the change of the frequency over the first step with the length of the step, and
+# one is proportional to the other: it says nothing about whether the cycles are found.
+struct WithoutStiffWarning{L<:AbstractLogger} <: AbstractLogger
+    logger::L
+end
+Logging.min_enabled_level(l::WithoutStiffWarning) = Logging.min_enabled_level(l.logger)
+Logging.catch_exceptions(l::WithoutStiffWarning) = Logging.catch_exceptions(l.logger)
+Logging.shouldlog(l::WithoutStiffWarning, args...) = Logging.shouldlog(l.logger, args...)
+function Logging.handle_message(
+    l::WithoutStiffWarning, level, message, mod, args...; kwargs...
+)
+    mod === BK && startswith(string(message), "Very stiff bifurcation") && return nothing
+    return Logging.handle_message(l.logger, level, message, mod, args...; kwargs...)
+end
+
+# A callback for `continuation` that stops a branch of cycles once they have shrunk to
+# nothing at another Hopf point. What would follow is the steady state, or the same branch
+# over again.
+function _until_shrunk()
+    swings, cycles = Float64[], Any[]
+    turned(j) = _opposite(cycles[j], cycles[j + 1])
+    return function (z, tau, step, res; iter, kwargs...)
+        o = get_periodic_orbit(BK.getprob(iter), z.u, z.p)
+        push!(cycles, (collect(o.t), Matrix(o.u)))
+        push!(swings, _swing(cycles[end][2]))
+        return _before_shrinking(swings, turned) == length(swings)
+    end
+end
+
+# The size of a cycle: the largest swing of any variable
+_swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
 
 # The CycleBranch of a BifurcationKit branch of cycles `po`, with those that branch off it at
 # period doublings. `level` counts the doublings so far: above 0 its cycles have twice the
@@ -219,9 +284,8 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
     good = good[1:_steps_that_count(
         values[good], [orbits[j].t[end] - orbits[j].t[1] for j in good]
     )]
-    swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
     last_cycle = _before_shrinking(
-        swing.(states[good]),
+        _swing.(states[good]),
         j -> _opposite(
             (orbits[good[j]].t, states[good[j]]),
             (orbits[good[j + 1]].t, states[good[j + 1]]),
@@ -272,6 +336,35 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
     c = CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
     # the cycle nearest to a period doubling
     near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
+    swing = vec(maximum(high .- low; dims=2))
+    for i in eachindex(at)
+        events[i].type == :fold || continue
+        j = near(i)
+        growing = _abrupt_growth(values, swing, j)
+        if !isempty(growing)
+            c.notes[i] = _not_a_sure_size(name, values[growing], swing[growing])
+            continue
+        end
+        try
+            k = j == length(values) ? j - 1 : j + 1
+            v, _, x = fold_of_cycles(
+                m,
+                p,
+                name,
+                (orbits[j].t, states[j], values[j]),
+                (orbits[k].t, states[k], values[k]);
+                settings,
+            )
+            events[i] = CycleEvent(
+                :fold, v, [minimum(x[l, :]) for l in idx], [maximum(x[l, :]) for l in idx]
+            )
+        catch err
+            err isa InterruptException && rethrow()
+            c.notes[i] =
+                "warning: this is an estimate from the cycles next to it: " *
+                first(sprint(showerror, err), 100)
+        end
+    end
     pds = [i for i in eachindex(at) if events[i].type == :pd]
     # the exact cycles there: (value, times, states)
     exact = Dict{Int,Tuple{Float64,Vector{Float64},Matrix{Float64}}}()
@@ -323,6 +416,18 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
         end
     end
     return c
+end
+
+# What is said of a fold where the cycles grow abruptly
+function _not_a_sure_size(name, values, swing)
+    lowest, highest = extrema(values)
+    return @sprintf(
+        "warning: the size of the cycle at this fold is uncertain. Its size grows from %.3g to %.3g while %s changes by %.1g (a canard explosion), so %s at the fold is well defined but the size depends on the mesh: compare it with that on a finer po_mesh.",
+        extrema(swing)...,
+        name,
+        highest - lowest,
+        name
+    )
 end
 
 function _not_doubled(err)
@@ -535,6 +640,43 @@ function _turning_point(s, values, i, skip)
     return near, (left + right) / 2
 end
 
+# Where the cycles grow abruptly (a canard explosion): the cycles next to number `i` with the
+# same parameter value, to 1e-6 of what the branch spans, if their `swing` differs by more
+# than a quarter of the largest. Otherwise empty.
+function _abrupt_growth(values, swing, i)
+    small = 1e-6 * (maximum(values) - minimum(values))
+    same(j) = abs(values[j] - values[i]) < small
+    from = something(findprev(!same, eachindex(values), i), 0) + 1
+    to = something(findnext(!same, eachindex(values), i), length(values) + 1) - 1
+    lowest, highest = extrema(swing[from:to])
+    return highest - lowest > maximum(swing) / 4 ? (from:to) : (i:(i - 1))
+end
+
+# A fold of cycles is where the parameter turns round and also where a multiplier goes
+# through 1. Where the cycles grow abruptly the two are found at different places: there the
+# parameter hardly changes over many cycles, less than the error of the mesh, and seems to
+# turn round elsewhere. The multiplier is then the better guide, so each of the `folds` moves to the
+# closest of the `crossings` of 1 among those cycles (`abrupt(i)` at cycle i), which is no
+# branch point of its own. Both are `(index, event)`; returns the two together.
+function _join_folds(folds, crossings, abrupt)
+    joined = copy(crossings)
+    for fold in folds
+        growing = abrupt(Int(fold[1]))
+        same = filter(eachindex(joined)) do i
+            at, e = joined[i]
+            return e.type == :bp && floor(Int, at) in growing && ceil(Int, at) in growing
+        end
+        if isempty(same)
+            push!(joined, fold)
+        else
+            i = argmin(i -> abs(joined[i][1] - fold[1]), same)
+            at, e = joined[i]
+            joined[i] = (at, CycleEvent(:fold, e.value, e.low, e.high))
+        end
+    end
+    return joined
+end
+
 # Folds and crossings of the unit circle along a branch of cycles, in order along it: where
 # they are, as indices with a fraction, and what. Nothing is looked for at the cycles that are
 # `tiny` (by default those of little swing).
@@ -558,14 +700,15 @@ function _cycle_events(values, period, low, high, μ, tiny=nothing)
             ),
         )
     ]
-    found = Tuple{Float64,CycleEvent}[]
+    folds, crossings = Tuple{Float64,CycleEvent}[], Tuple{Float64,CycleEvent}[]
     turns = _turns(values, tiny)
+    abrupt(i) = _abrupt_growth(values, swing, i)
     for i in turns
         near, top = _turning_point(s, values, i, tiny)
         # the cycle there: next to a fold its size changes fast with the parameter
         at_top(size) = [_lagrange(s[near], y, top) for y in eachcol(size[near, :])]
         v = _lagrange(s[near], values[near], top)
-        push!(found, (i, CycleEvent(:fold, v, at_top(low), at_top(high))))
+        push!(folds, (i, CycleEvent(:fold, v, at_top(low), at_top(high))))
     end
     for i in 2:n
         tiny[i - 1] && continue
@@ -576,8 +719,10 @@ function _cycle_events(values, period, low, high, μ, tiny=nothing)
         size(j) = log(abs(μ[j][k]))
         a, b = size(i - 1), size(i)
         type = _crossing_type(abs(a) < abs(b) ? μ[i - 1][k] : μ[i][k])
-        # the fold itself
-        type == :bp && any(j -> i - 2 <= j <= i + 1, turns) && continue
+        # the fold itself (_join_folds sees to those where the cycles grow abruptly)
+        type == :bp &&
+            any(j -> i - 2 <= j <= i + 1 && isempty(abrupt(j)), turns) &&
+            continue
         # a multiplier that only leaves 1, as next to a Hopf point, does not cross it
         type == :bp &&
             !_comes_from_below(j -> size(j), n1 > n2 ? (i:n) : ((i - 1):-1:1)) &&
@@ -601,7 +746,7 @@ function _cycle_events(values, period, low, high, μ, tiny=nothing)
             v = _lagrange(s[four], values[four], (left + right) / 2)
         end
         push!(
-            found,
+            crossings,
             (
                 i - 0.5,
                 CycleEvent(
@@ -613,8 +758,87 @@ function _cycle_events(values, period, low, high, μ, tiny=nothing)
             ),
         )
     end
-    sort!(found; by=first)
+    found = sort!(_join_folds(folds, crossings, abrupt); by=first)
     return first.(found), last.(found)
+end
+
+"""
+    fold_of_cycles(m, p, name, cycle, next; settings)
+
+The fold of cycles close to `cycle`, where parameter `name` turns round along the branch.
+`cycle` and `next`, the one beside it on the branch, are each `(times, states, value)`, with
+the states as columns. Returns the parameter value and the times and states of the cycle at
+the fold.
+
+Every cycle on the way is the exact one, on the mesh of `cycle`: Newton's method finds it at
+a set distance along the branch, with the parameter free. The distance is changed, by the
+secant method, until the direction of the branch has no part along the parameter.
+"""
+function fold_of_cycles(
+    m::Model, p::Parameters, name, cycle, next; settings=ContinuationSettings()
+)
+    times, states, value = cycle
+    n, degree = n_variables(m), settings.po_mesh[2]
+    T = times[end] - times[1]
+    mesh = (times .- times[1]) ./ T
+    z = [vec(states); T; value]           # the cycle, its period and the parameter
+    coll = _collocation(
+        bifurcation_problem(m, states[:, 1], set_param(p, name, value), name),
+        mesh[1:degree:end],
+        degree,
+        z[1:(end - 1)],
+    )
+    residual(z) = BK.po_residual(coll, z[1:(end - 1)], set_param(p, name, z[end]))
+    function slope(z)
+        h = 1e-6 * max(abs(z[end]), 1e-2)
+        δ = [zeros(length(z) - 1); h]
+        ∂v = (residual(z .+ δ) .- residual(z .- δ)) ./ 2h
+        q = set_param(p, name, z[end])
+        return [sparse(BK.po_analytical_jacobian(coll, z[1:(end - 1)], q)) sparse(∂v)]
+    end
+    # distances with the mean square of the states, as BifurcationKit has them
+    weights = [fill(1 / length(states), length(states)); 1.0; 1.0]
+    distance(a) = sqrt(sum(weights .* a .^ 2))
+    along(A, direction) = qr([A; sparse((weights .* direction)')])
+    function tangent(z, direction)
+        t = along(slope(z), direction) \ [zeros(length(z) - 1); 1.0]
+        return t ./ distance(t)
+    end
+
+    other_times, other_states, other_value = next
+    other = reduce(hcat, [_state_at(other_times, other_states, s) for s in mesh])
+    chord = [vec(other); other_times[end] - other_times[1]; other_value] .- z
+    far = distance(chord)
+    direction = tangent(z, chord)
+    # the cycle one step on, or nothing if Newton's method goes far from the prediction: then
+    # it is on its way to another solution, such as the steady state
+    function cycle_after(step)
+        y = z .+ step .* direction
+        for _ in 1:10
+            r = residual(y)
+            maximum(abs, r) < 1e-10 && return y
+            y = y .- along(slope(y), direction) \ [r; 0.0]
+            distance(y .- z .- step .* direction) < abs(step) / 4 || return nothing
+        end
+        return nothing
+    end
+    step, moved = far / 10, 0.0
+    for _ in 1:40
+        z_next = cycle_after(step)
+        if isnothing(z_next)
+            step /= 2
+            abs(step) > 1e-6 * far || error("Newton's method lost the cycle")
+            continue
+        end
+        before, moved = direction[end], moved + step
+        z, direction = z_next, tangent(z_next, direction)
+        abs(moved) < 3 * far || error("the parameter does not turn round close by")
+        now = direction[end]
+        step = now == before ? 0.0 : clamp(-now * step / (now - before), -far, far)
+        abs(step) < 1e-6 * far &&
+            return z[end], z[end - 1] .* mesh, reshape(z[1:(end - 2)], n, :)
+    end
+    return error("the search for where the parameter turns round did not settle")
 end
 
 # --------------------------------------------------------------------------
@@ -659,7 +883,10 @@ function period_doubling(
     )
     unpack(x) = (x[end] .* τ, reshape(x[1:(end - 1)], n, :))
     # zero at the period doubling
-    beyond(x, v) = real(_doubling_multiplier(m, set_param(p, name, v), unpack(x)...)[1]) + 1
+    function beyond(x, v)
+        μ = floquet_multipliers(m, set_param(p, name, v), unpack(x)...)
+        return real(argmin(z -> abs(z + 1), μ)) + 1
+    end
     v, last_v, last_g = Float64(guess), Float64(value), beyond(x, value)
     for _ in 1:12
         x = _cycle_at(coll, m, p, name, x, last_v, v)
@@ -783,17 +1010,11 @@ function _collocation(bifprob, mesh, degree, guess)
     return coll
 end
 
-# The Floquet multiplier of a cycle nearest -1, and its eigenvector
-function _doubling_multiplier(m::Model, p::Parameters, times, states)
-    n = n_variables(m)
-    λ, V = eigen(_along_orbit(m, p, times, states, Matrix{Float64}(I, n, n))[end])
-    i = argmin(abs.(λ .+ 1))
-    return λ[i], real.(V[:, i])
-end
-
 # The perturbation of a cycle that changes sign in a period, at each of the times
 function _doubling_mode(m::Model, p::Parameters, times, states)
-    _, ζ = _doubling_multiplier(m, p, times, states)
+    n = n_variables(m)
+    λ, V = eigen(_along_orbit(m, p, times, states, Matrix{Float64}(I, n, n))[end])
+    ζ = real.(V[:, argmin(abs.(λ .+ 1))])
     return reduce(hcat, _along_orbit(m, p, times, states, reshape(ζ, :, 1)))
 end
 

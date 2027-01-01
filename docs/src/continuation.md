@@ -55,6 +55,16 @@ off them, up to `period_doublings = 3` in a row (periods 2, 4 and 8). `--period-
 
 [The Rössler system](@ref tutorial_roessler) follows such a cascade into chaos.
 
+## Folds of cycles where the cycles grow abruptly
+
+At a fold of cycles Forca solves for the cycle itself ([`fold_of_cycles`](@ref)), so both the parameter and the size of the
+cycle are as exact as the mesh (`po_mesh`).
+
+In models with a slow variable the cycles can grow from small to large while the parameter hardly changes, a *canard
+explosion*. The FitzHugh–Nagumo example does it at `epsilon = 0.08`. The branch is then almost vertical: the parameter at the
+fold is well defined, but the size of the cycle there is not, and another mesh or another program can give a different one.
+Forca warns where this happens, and gives the cycle whose Floquet multiplier is 1.
+
 ## XPP-style diagrams: `make diagram`
 
 The diagram is drawn the way XPP/AUTO draws it:
