@@ -112,7 +112,7 @@ end
 """
     SheetStepper(F::SheetRHS, y; abstol = 1e-8, reltol = 1e-6, delays = :waves)
 
-Integrator of a neural field on a sheet, starting from the state `y` at t = 0;
+Integrator of a neural field in 2D, starting from the state `y` at t = 0;
 [`step_to!`](@ref) moves it on. Its state `y` is laid out as for
 [`SheetRHS`](@ref). For models with field inputs and without diffusion
 ([`can_step`](@ref)).
@@ -334,9 +334,12 @@ end
         Base.Cartesian.@nexprs 7 stage -> begin
             for i in 1:n
                 v = zero(V)
+                # the `else` is for Julia 1.10, where the macro cannot take an `if` without it
                 Base.Cartesian.@nexprs 6 r -> (
                     if r < stage
                         v = muladd(RK_A[stage][r], b.du[(r - 1) * n + i], v)
+                    else
+                        nothing
                     end
                 )
                 b.v[i] = muladd(h, v, b.u[i])

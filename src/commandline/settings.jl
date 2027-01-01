@@ -56,14 +56,14 @@ const EXTRA_SETTINGS = Dict(
         Setting("save_from", "save only from this time on", false, false),
         Setting(
             "directions",
-            "sheets: how the conduction delays are computed: auto, or a number of wave directions",
+            "2D fields: how the conduction delays are computed: auto, or a number of wave directions",
             false,
             false,
         ),
-        Setting("reltol", "sheets: relative tolerance of the solver", false, false),
+        Setting("reltol", "2D fields: relative tolerance of the solver", false, false),
         Setting(
             "delays",
-            "sheets: history (stores the past, exact kernel), waves (faster) or auto",
+            "2D fields: history (stores the past, exact kernel), waves (faster) or auto",
             false,
             false,
         ),
@@ -103,12 +103,7 @@ const EXTRA_SETTINGS = Dict(
             false,
             false,
         ),
-        Setting(
-            "both",
-            "two-par: curves on a line (1D) and on a sheet (2D), side by side",
-            true,
-            false,
-        ),
+        Setting("both", "two-par: curves in 1D and in 2D, side by side", true, false),
         Setting(
             "patterns",
             "two-par: also the fold curves of the static patterns (the far edge of bistability; --no-patterns leaves them out)",
@@ -135,7 +130,7 @@ const EXTRA_SETTINGS = Dict(
         ),
         Setting(
             "n_wavelengths",
-            "pattern, wave: wavelengths on the ring or sheet used to test stability (default 6)",
+            "pattern, wave: wavelengths across the domain used to test stability (default 6)",
             false,
             false,
         ),

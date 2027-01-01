@@ -12,7 +12,8 @@ make test         # runs the test suite
 
 `make setup` builds two small environments: `cli/` (Forca + Plots, used by
 the make commands) and `docs/` (Documenter). To use Forca in your own
-project instead: `] add https://github.com/Jamesafross/FORCA`.
+project instead: `] add https://github.com/Jamesafross/FORCA`. That gives you the Julia functions; the
+`forca` command and the browser app need the clone.
 
 ## The forca command
 

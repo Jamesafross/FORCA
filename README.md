@@ -14,7 +14,7 @@ automatic bifurcation exploration on top of
 - delay differential equations: write `x(t - tau)` in an equation; exact stability from the characteristic equation, simulation with DelayDiffEq.jl, continuation of equilibria, folds and Hopf points
 - reaction–diffusion PDEs: add `diffusion` and a `space` section; Turing analysis, continuation of patterns on a grid, simulation in 1D and 2D and on maps
 - spatial DDEs: delays on a grid, and neural fields with both conduction and fixed delays
-- simulation of the point model, of the field on a ring or a 2D sheet, and of PDEs on their grid
+- simulation of the point model, of the field in 1D (a ring) or 2D, and of PDEs on their grid
 
 One TOML parameter file drives every command, so simulations always use the
 parameters of the diagram they check.
@@ -48,8 +48,8 @@ For a neural field:
 forca use neural-field-turing         # a name, or the path to your own .toml file
 forca explore                         # random parameter sets, labelled by regime
 forca sim turing:1 --gif              # simulate the first Turing set it found
-forca sim turing:1 --2d               # the same set on a 2D sheet
-forca explore --2d --static           # search on a sheet; keep the Turing sets that stay static
+forca sim turing:1 --2d               # the same set in 2D
+forca explore --2d --static           # search in 2D; keep the Turing sets that stay static
 forca replot --t-plot 500             # redraw the last run, last 500 time units
 forca onset turing:1 --vary etaI      # the exact bifurcation next to it
 forca continue all turing:1 --vary etaI # name every bifurcation, follow the patterns and cycles from them
@@ -154,25 +154,16 @@ equations:
 `make docs` builds the site in `docs/build`; the source is in
 [docs/src](docs/src). Every function has a docstring (`?name` in the REPL).
 
-## Code style
+## Contributing
 
-The Julia code follows the [Blue style](https://github.com/JuliaDiff/BlueStyle)
-with lines of at most 92 characters. `make format` applies it with
-[JuliaFormatter](https://github.com/domluna/JuliaFormatter.jl) (settings in
-`.JuliaFormatter.toml`), and the `format` check on GitHub fails when a file
-is not formatted. The formatter does not wrap comments and docstrings: keep
-those within 92 characters by hand, apart from tables and long messages.
-An assignment goes in an `if` block, not after `&&` or `||`
-(`cond && return x` and `cond || continue` are fine).
+Bug reports, example models and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md),
+which also covers the tests and the code style.
 
-`make hooks`, once per clone, makes git check the format at every commit: it
-formats the Julia files you changed and stops the commit if there was
-something to change, so you can look and commit again.
+## Use of AI
 
-## Tests
-
-`make test` runs all of them. `make test-auto` runs only the comparisons with
-AUTO-07p, in [test/auto](test/auto), where the README says how to add one.
+Much of the code, tests and documentation of Forca was written with an AI coding tool, Claude
+Code (Anthropic), under the direction of James Ross. The tests compare results with exact
+formulas, published values and independent simulations where these exist.
 
 ## Licence
 

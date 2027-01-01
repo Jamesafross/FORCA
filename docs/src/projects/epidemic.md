@@ -193,7 +193,7 @@ From TH1:
   A smooth disturbance starts to grow at D = 0.107998, speed 26.807 (it oscillates with ω = 5.563 in the moving frame).
   …
   TH1: at D = 0.1 on a ring of 6 wavelengths: stable (largest growth -4.39e-06).
-  On a sheet, as straight crests: ripples along the crests make nothing grow faster.
+  In 2D, as straight crests: ripples along the crests make nothing grow faster.
 ```
 
 ![The wave as people move about more or less](../assets/projects/epidemic_waves.png)

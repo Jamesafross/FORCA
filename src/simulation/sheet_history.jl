@@ -101,7 +101,7 @@ function RingTable(kind, σ, c, shells, points, weights)
 end
 
 """
-The past of the sources of a sheet, and what it takes to sum the delayed inputs over it.
+The past of the sources of a 2D field, and what it takes to sum the delayed inputs over it.
 
 `values` holds a = ŝ - ŝ(0) at the end of every step, one row for each time and one column
 for each coefficient of each source, so that the sum over the past of a coefficient runs

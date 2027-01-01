@@ -175,7 +175,7 @@ end
     stripe_growth(m, p, k, U; n_wavelengths = 6)
 
 Growth rate (largest real part) of perturbations of straight stripes `U` of
-wavenumber `k` on a sheet, sliding excluded: every perturbation with
+wavenumber `k` in 2D, sliding excluded: every perturbation with
 wavenumber jk/`n_wavelengths` along the stripes, up to 1.2k, that across them repeats with
 every stripe or every second one. This covers bending, breaking up and turning into spots or
 holes. `p` must be without conduction delays ([`without_delays`](@ref)): real growth rates

@@ -92,7 +92,7 @@ app or with `forca sim bank:NAME`.
 
 | command | what you choose |
 |---|---|
-| `continue` | the mode: `steady-state` (folds, Hopf points, limit cycles of the point model, with an optional second parameter for fold and Hopf curves), and for neural fields `all` (name every bifurcation T1, H1, F1 … and follow what can be), `pattern`, `cycle` and `wave`; and for every model `two-par` (onset curves in two parameters and where they meet, for neural fields with line and sheet side by side); the parameter and its range; for neural fields, a sheet (2D) instead of a line |
+| `continue` | the mode: `steady-state` (folds, Hopf points, limit cycles of the point model, with an optional second parameter for fold and Hopf curves), and for neural fields `all` (name every bifurcation T1, H1, F1 … and follow what can be), `pattern`, `cycle` and `wave`; and for every model `two-par` (onset curves in two parameters and where they meet, for neural fields with 1D and 2D side by side); the parameter and its range; for neural fields, 2D instead of 1D |
 | `sim` | at a single point (the point model) or in space (a neural field or a PDE); the length of the run; an animation |
 | `check` | nothing: steady states and their stability |
 | `onset` | neural fields: the parameters to move, one at a time |
@@ -127,7 +127,7 @@ Forca's own `diagram.png`:
 - with a second parameter, the two-parameter diagram beside it: fold (LP) and
   Hopf (HB) curves and the codim-2 points BT, CP, GH, ZH, HH
 - `continue two-par`: the onset curves (Turing, Hopf, waves, folds, folds of static patterns), the
-  coloured regions between them and the points where they meet, one panel for the line and one for the sheet; hover
+  coloured regions between them and the points where they meet, one panel for 1D and one for 2D; hover
   for the wavenumber and frequency
 
 Under a `two-par` diagram (not for PDE models), *Bifurcation diagram along a line* moves both parameters together along

@@ -29,7 +29,7 @@ no missed roots. At k = 0 without delays it is the point model's Jacobian.
 
 ## Two space dimensions
 
-`dimension = 2` in `[field]` puts the field on a sheet instead of a line.
+`dimension = 2` in `[field]` makes the field two-dimensional.
 Everything that uses the dispersion relation (`check`, `field`,
 `explore MODE=sample`) then uses the 2D kernels. x becomes the distance r,
 and each kernel keeps its shape and total weight:

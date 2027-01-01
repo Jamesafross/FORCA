@@ -7,8 +7,8 @@ Examples:
   forca check                             its steady states
   forca continue morris-lecar             another parameter file, just this once
   forca explore --n 2000                  sample parameter space
-  forca explore --2d --static             the same on a sheet, and simulate which Turing sets stay static
-  forca sim turing:1 --2d --gif           simulate the first Turing set found, on a sheet
+  forca explore --2d --static             the same in 2D, and simulate which Turing sets stay static
+  forca sim turing:1 --2d --gif           simulate the first Turing set found, in 2D
   forca replot --t-plot 500               redraw that run, last 500 time units
   forca compare turing:1 --vary etaI --values 0,0.4,0.8 --gif   the same set at three values, side by side
   forca compare turing:1 --vary etaI,etaE,c --2d --gif           several parameters, one at a time: a GIF for each
@@ -95,7 +95,7 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
         seen = Set{String}()
         "field" in s.sections &&
             md != "replot" &&
-            println(io, "  --2d, --1d              the field on a sheet, or on a line")
+            println(io, "  --2d, --1d              the field in 2D, or in 1D")
         # the mode's own section in full; the names of the rest
         own, others = first(s.sections), s.sections[2:end]
         for x in get(settings, own, Setting[])

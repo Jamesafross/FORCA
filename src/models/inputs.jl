@@ -48,8 +48,8 @@ end
 """
     set_field_dimension!(m, d)
 
-Put the neural field `m` on a line or ring (`d = 1`, the default) or on a
-sheet (`d = 2`). Every field analysis (dispersion relation, regimes,
+Put the neural field `m` in one dimension (a line or ring, `d = 1`, the default)
+or two (`d = 2`). Every field analysis (dispersion relation, regimes,
 sampling) then uses the kernels of that dimension. In a parameter file:
 `dimension = 2` in `[field]`.
 """
@@ -64,7 +64,7 @@ function set_field_dimension!(m::Model, d)
     return m
 end
 
-"Number of space dimensions of the neural field: 1 (line or ring) or 2 (sheet)."
+"Number of space dimensions of the neural field: 1 (line or ring) or 2."
 field_dimension(m::Model) = isempty(m.inputs) ? 1 : m.inputs[1].dimension
 
 """

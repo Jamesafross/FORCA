@@ -48,7 +48,7 @@ the right one, before anything runs.
 ```
 forca explore --n 2000                  # sample parameter space
 forca sim turing:1 --gif --t-end 3000   # simulate a set
-forca explore --2d --static             # search on a sheet; simulate which turing sets stay static
+forca explore --2d --static             # search in 2D; simulate which turing sets stay static
 forca sim static:1 --2d --gif           # the first of those
 forca sim turing:1 etaI=0.4             # the same set with one value changed
 forca replot --t-plot 500               # redraw the last simulation in space (neural fields)
@@ -57,7 +57,7 @@ forca compare turing:1 --vary etaI --values 0,0.4,0.8 --gif   # the set at three
 forca compare turing:1 --vary etaI,etaE,c --2d --gif          # several parameters, one at a time: a GIF for each
 forca onset turing:1 --vary etaI        # the exact bifurcation next to it
 forca continue all turing:1 --vary etaI   # name every bifurcation and follow the patterns and cycles from them
-forca continue pattern turing:1 --vary etaI --2d   # only the static pattern, as stripes on a sheet
+forca continue pattern turing:1 --vary etaI --2d   # only the static pattern, as stripes in 2D
 forca continue wave turing_hopf:1 --vary etaI   # the travelling wave: shape, speed, stability (ring only)
 forca continue two-par turing:1 --vary etaE,sigmaIE --both   # onset curves in two parameters, 1D and 2D
 forca continue all turing:1 --vary etaE,sigmaIE --line=0,3,15,6   # move two parameters together, along a line in that plane

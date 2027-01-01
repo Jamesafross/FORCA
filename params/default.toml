@@ -54,7 +54,7 @@ amplitude = 1e-3
 
 [field]              # wavelengths to test (make instabilities, level = "space" elsewhere), and the kernels of a neural field
 # kernel = "gaussian"      # set every input's kernel (exponential, gaussian, wizard_hat or local); one input: kernel_psi = "..."
-dimension = 1        # space dimensions of the field: 1 (line or ring) or 2 (sheet)
+dimension = 1        # space dimensions of the field: 1 (line or ring) or 2 (a square)
 k_max = 5.0          # largest wavenumber tested
 n_k = 200            # wavenumbers in [0, k_max]
 domain_length = 0.0  # > 0: only the modes 2πn/L of a ring of length L
@@ -69,7 +69,7 @@ n2 = 30              # values of param2 for the onset map (0 = skip)
 # come from [simulate]. Its grid is set in [space] or in the model file. The other settings below are for neural fields.
 t_end = 500.0
 save_every = 0.5
-n_x = "auto"         # grid points (even; per side of a sheet), or "auto": from the kernels and the wavelength
+n_x = "auto"         # grid points (even; per side in 2D), or "auto": from the kernels and the wavelength
 domain_length = 0.0  # 0 = fit n_wavelengths of the target k exactly
 n_wavelengths = 6
 k = "critical"       # target wavenumber: "critical" (fastest growing) or a number
@@ -115,7 +115,7 @@ level = "point"      # "point", or "space" for a model in space (labels include 
 # keep = ["turing", "turing_hopf"]   # labels saved in sets_by_regime.toml (default: all); a label is kept
 #                                     # if it or any of its "+" parts is listed (hopf+turing_hopf too).
 #                                     # Change it and rebuild without screening: make explore MODE=regroup
-static = false       # sheets (field.dimension = 2): then simulate the turing sets, and save those that stand still as "static"
+static = false       # in 2D (field.dimension = 2): then simulate the turing sets, and save those that stand still as "static"
 n_static = 20        # how many turing sets to simulate (the first ones in sets_by_regime.toml)
 static_t_max = 10000.0   # longest run per set; runs stop by themselves once a set has settled, and slower sets are skipped
 
