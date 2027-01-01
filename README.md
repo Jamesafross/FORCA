@@ -2,6 +2,9 @@
 
 Website and documentation: [forcabif.org](https://forcabif.org)
 
+**Forca is pre-alpha software.** Names, file layouts and results can change from one version to the next,
+and it is tested on Linux only. Check important results in another way, and please report what looks wrong.
+
 A modern XPP/AUTO equivalent in Julia. Define a model in a YAML file and get
 automatic bifurcation exploration on top of
 [BifurcationKit.jl](https://github.com/bifurcationkit/BifurcationKit.jl):

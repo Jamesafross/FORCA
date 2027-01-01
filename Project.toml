@@ -1,6 +1,6 @@
 name = "Forca"
 uuid = "650bee77-9303-4430-88fe-63d3bc1b2ab9"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["James Ross"]
 
 [deps]
