@@ -191,14 +191,21 @@ end
     field_eigen(u, m, p, k; delay_settings = DelaySpectrumSettings())
 
 Eigenvalues (decreasing real part) and eigenvectors of the field model
-linearised about `u` at wavenumber `k`, discrete delays included.
+linearised about `u` at wavenumber `k`, discrete delays included. `growing`: see
+[`delay_eigen`](@ref).
 """
 function field_eigen(
-    u, m::Model, p, k; delay_settings=DelaySpectrumSettings(), nev=delay_settings.n_polish
+    u,
+    m::Model,
+    p,
+    k;
+    delay_settings=DelaySpectrumSettings(),
+    nev=delay_settings.n_polish,
+    growing=false,
 )
     delayed_sheet(m, p) && return sheet_eigen(u, m, p, k; delay_settings)
     M, Ms, τs = field_system(u, m, p, k)
-    isempty(τs) || return delay_eigen(M, Ms, τs; settings=delay_settings, nev)
+    isempty(τs) || return delay_eigen(M, Ms, τs; settings=delay_settings, nev, growing)
     F = eigen(M)
     o = sortperm(F.values; by=real, rev=true)
     return ComplexF64.(F.values[o]), ComplexF64.(F.vectors[:, o])
@@ -234,18 +241,21 @@ wavenumber of `fs`: the dispersion curve λ(k), as a vector of complex
 numbers. Discrete delays are included (see [`field_eigen`](@ref)).
 """
 function dispersion(u, m::Model, p, fs::FieldSettings)
+    return [λ[argmax(real.(λ))] for λ in dispersion_spectra(u, m, p, fs)]
+end
+
+# The rightmost eigenvalues at each wavenumber: all of them without delays, else those that
+# grow and a few more
+function dispersion_spectra(u, m::Model, p, fs::FieldSettings)
     delayed_sheet(m, p) && return sheet_dispersion(u, m, p, fs)
     if has_delays(m)
-        # only the leading root is needed: polish just the few rightmost candidates
         ds = DelaySpectrumSettings(; n_nodes=DELAY_SCAN_NODES[], n_polish=4)
-        return [field_eigen(u, m, p, k; delay_settings=ds, nev=1)[1][1] for k in fs.ks]
+        return [
+            field_eigen(u, m, p, k; delay_settings=ds, nev=1, growing=true)[1] for
+            k in fs.ks
+        ]
     end
-    return [
-        begin
-            λ = eigvals(field_matrix(u, m, p, k))
-            λ[argmax(real.(λ))]
-        end for k in fs.ks
-    ]
+    return [ComplexF64.(eigvals(field_matrix(u, m, p, k))) for k in fs.ks]
 end
 
 # --------------------------------------------------------------------------
@@ -354,6 +364,9 @@ An unstable bulk oscillation (complex λ at k = 0) next to a Turing peak is
 listed too, even where Re λ rises from k = 0 to that peak: it belongs to
 another branch than the real, static mode, so both grow, and the bulk
 oscillation can take over from the static pattern.
+
+A mode that is below a faster one at every k does not show in `λs`: give the level and the
+state, or the [`spectra`](@ref), to find those too.
 """
 function unstable_modes(ks, λs)
     g = real.(λs)
@@ -437,12 +450,7 @@ function regime(L::Level, p)
     isempty(states) &&
         return (n_states=0, n_stable=0, label="none", growth=NaN, ω=NaN, k=NaN)
     modes = map(states) do u
-        if isnothing(L.field)
-            pr = mass_probe(u, L.model, p)
-            pr.growth > 0 ? [pr] : Probe[]
-        else
-            unstable_modes(L.field.ks, dispersion(u, L.model, p, L.field))
-        end
+        return unstable_modes(L, u, p)
     end
     n_stable = count(isempty, modes)
     label = if n_stable >= 2

@@ -111,46 +111,65 @@ function save_plot(kind, data, path)
     end
 end
 
-include("kernels.jl")
-include("outline.jl")
-include("model_file.jl")
-include("config.jl")
-include("line.jl")
-include("delay_spectrum.jl")
-include("steady_states.jl")
-include("delays.jl")
-include("field.jl")
-include("field_2d.jl")
-include("events.jl")
-include("cycles.jl")
-include("continuation.jl")
-include("diagram.jl")
-include("progress.jl")
-include("space.jl")
-include("releases.jl")
-include("space_continuation.jl")
-include("simulate.jl")
-include("edges.jl")
-include("grid.jl")
-include("simulate_field.jl")
-include("sheet_transforms.jl")
-include("simulate_sheet.jl")
-include("sheet_history.jl")
-include("sheet_steps.jl")
-include("compare.jl")
-include("scans.jl")
-include("sim_sample.jl")
-include("static_sets.jl")
-include("pipeline.jl")
-include("bank.jl")
-include("onset.jl")
-include("patterns.jl")
-include("waves.jl")
-include("branches.jl")
-include("two_par.jl")
-include("results.jl")
-include("commands.jl")
-include("cli.jl")
+# In the order the files need each other; README.md in this folder says what is in each folder.
+
+# models and parameter files
+include("models/kernels.jl")
+include("pde/outline.jl")
+include("models/model_file.jl")
+include("models/config.jl")
+include("continuation/line.jl")
+
+# steady states and their stability
+include("delays/delay_spectrum.jl")
+include("stability/steady_states.jl")
+include("delays/delays.jl")
+include("stability/field.jl")
+include("stability/field_2d.jl")
+include("stability/modes.jl")
+include("stability/events.jl")
+
+# continuation of the point model
+include("continuation/cycles.jl")
+include("continuation/continuation.jl")
+include("continuation/diagram.jl")
+
+# PDEs on a grid
+include("simulation/progress.jl")
+include("pde/space.jl")
+include("pde/releases.jl")
+include("pde/space_continuation.jl")
+
+# simulation: a point, a ring, a sheet
+include("simulation/simulate.jl")
+include("simulation/edges.jl")
+include("simulation/grid.jl")
+include("simulation/simulate_field.jl")
+include("simulation/sheet_transforms.jl")
+include("simulation/simulate_sheet.jl")
+include("simulation/sheet_history.jl")
+include("simulation/sheet_steps.jl")
+include("simulation/compare.jl")
+
+# exploring parameter space
+include("explore/scans.jl")
+include("explore/sim_sample.jl")
+include("explore/static_sets.jl")
+include("explore/pipeline.jl")
+include("explore/bank.jl")
+
+# continuation of patterns, waves and onset curves
+include("continuation/onset.jl")
+include("continuation/patterns.jl")
+include("continuation/waves.jl")
+include("continuation/branches.jl")
+include("continuation/two_par.jl")
+include("continuation/results.jl")
+
+# the command line
+include("commandline/commands.jl")
+include("commandline/cli.jl")
+
 include("precompile.jl")
 
 export load_model,
@@ -278,6 +297,8 @@ export load_model,
     run_static,
     Onset,
     mode_peaks,
+    ranked_peaks,
+    spectra,
     find_onsets,
     use_set!,
     load_set,

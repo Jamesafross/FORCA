@@ -156,7 +156,9 @@ function sheet_guesses(
     μ = isempty(τs) ? eigvals(M) : delay_eigen(M, Ms, τs; settings=delay_settings)[1]
     ν = eigvals(C.Jloc)
     rightmost(x, n) =
-        sort(filter(z -> imag(z) >= 0, ComplexF64.(x)); by=real, rev=true)[1:min(end, n)]
+        sort(filter(z -> imag(z) >= 0, ComplexF64.(x)); by=real, rev=true)[1:min(
+            end, max(n, count(z -> real(z) > 0 && imag(z) >= 0, x))
+        )]
     # conjugate pairs share a root, so guesses in the upper half plane are enough
     return [rightmost(μ, n_guess); rightmost(ν, 2)]
 end
@@ -194,8 +196,8 @@ function sheet_eigen(
 end
 
 """
-Dispersion curve on a sheet with conduction delays; each k also starts from the roots of the
-previous one.
+The roots found at each wavenumber on a sheet with conduction delays (Im λ ≥ 0, the rightmost
+first); each k also starts from the roots of the previous one.
 """
 function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
     C = SheetCharacteristic(u, m, p)
@@ -203,18 +205,17 @@ function sheet_dispersion(u, m::Model, p, fs::FieldSettings)
     previous = ComplexF64[]
     return [
         begin
-            best, found = complex(continuum_edge(C)), ComplexF64[]
+            found = ComplexF64[]
             for g in [previous; sheet_guesses(C, u, m, p, k; delay_settings=settings)]
                 λ = sheet_root(C, k, g)
                 isnothing(λ) && continue
-                push!(found, λ)
-                if real(λ) > real(best)
-                    best = λ
-                end
+                λ = complex(real(λ), abs(imag(λ)))
+                any(x -> abs(x - λ) <= 1e-7 * (1 + abs(λ)), found) || push!(found, λ)
             end
-            leading = sort(found; by=real, rev=true)
-            previous = unique(z -> round(z; sigdigits=6), leading)[1:min(end, 3)]
-            best
+            sort!(found; by=real, rev=true)
+            previous = found[1:min(end, 3)]
+            # no root right of the continuous spectrum: its edge is the slowest decay
+            isempty(found) ? [complex(continuum_edge(C))] : found
         end for k in fs.ks
     ]
 end

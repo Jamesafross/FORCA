@@ -1,4 +1,4 @@
-# forca continue wave (src/waves.jl)
+# forca continue wave (src/continuation/waves.jl)
 
 # z = u + iv with z' = (μ + iω)z - |z|²z + A w ⊗ z has the exact waves z = r e^{i(kx - Ωt)}:
 #   r² = μ + A Re Ŵ,  -Ω = ω + A Im Ŵ,  Ŵ = Ŵ(k, -iΩ) with the conduction delays
@@ -116,6 +116,25 @@ record: [u, v]
     @test minimum(
         abs(det2(complex(rate.growth, sg * rate.ω), q + n * k)) for sg in (-1, 1), n in -4:4
     ) < 1e-4
+    # a local growth rate just below zero does not hide that
+    near_zero = wave_growth(
+        WaveLinear(
+            m, ps, WaveGrid(k, size(small.U, 1) ÷ 2), br.split, small.U, small.speed
+        ),
+        -5e-4;
+        q,
+    )
+    @test near_zero.unstable == rate.unstable && near_zero.growth ≈ rate.growth
+end
+
+@testset "solving for a fold" begin
+    # the parameter part of the tangent is `slope`; it is zero at x = 0.3
+    slope(x) = 1 - (x / 0.3)^3
+    point(x) = (x, 1, [0.0, slope(x)])
+    @test Forca._find_fold(point, slope(0), 1.0, slope(1)) ≈ 0.3 atol = 1e-6
+    # where no solution is found next to it there is no fold to give
+    patchy(x) = 0.1 < x < 0.6 ? nothing : point(x)
+    @test isnothing(Forca._find_fold(patchy, slope(0), 1.0, slope(1)))
 end
 
 @testset "forca continue wave" begin

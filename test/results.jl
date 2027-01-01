@@ -1,4 +1,4 @@
-# A bifurcation diagram as a dictionary and as one JSON file (src/results.jl)
+# A bifurcation diagram as a dictionary and as one JSON file (src/continuation/results.jl)
 
 # what every diagram has, whatever made it, and the file reads back as the same dictionary
 function check_results(res)

@@ -1,4 +1,4 @@
-# forca continue pattern | cycle | all (src/branches.jl)
+# forca continue pattern | cycle | all (src/continuation/branches.jl)
 
 @testset "limit cycles and their multipliers" begin
     # Hopf normal form with a fifth-order term: r' = r (μ + r² - r⁴), so cycles have r² = (1
@@ -117,6 +117,10 @@ end
     e = only(c.events)
     @test e.type == :pd && isapprox(e.value, 0.10964; atol=1e-4)
     @test all(Forca.is_stable(c) .== (c.values .< e.value))
+    # a branch stops where the cycles have shrunk to nothing, also if the solver comes back
+    @test Forca._before_shrinking([0.1, 0.5, 0.2, 1e-12, 0.1, 0.5]) == 3
+    @test Forca._before_shrinking([0.1, 0.5, 0.2]) == 3
+    @test Forca._before_shrinking([0.0, 0.0]) == Forca._before_shrinking(Float64[]) == 0
     # turns that only the mesh makes are not folds
     @test Forca._turns([0, 1, 2, 1.9999, 2.1, 3, 2, 1], falses(8)) == [6]
 end
@@ -438,6 +442,8 @@ end
         (Q=-1.0,) => [:fold, :fold, :hopf],
         (c2=11.0,) => [:fold, :fold, :hopf],
         (c1=15.0,) => [:fold, :fold, :hopf, :hopf],
+        # the eigenvalues become complex within the step that crosses the second fold
+        (c3=12.5,) => [:fold, :fold, :hopf],
     )
         p = model_params(m; change...)
         b = only(Forca.equilibrium_branches(m, p, "P", (0.0, 2.5); settings))
@@ -453,4 +459,35 @@ end
             @test passes(b, P) == length(found)
         end
     end
+end
+
+@testset "curves in two parameters do not jump or get lost (Wilson–Cowan)" begin
+    # The fold curve used to jump to its other half next to the cusp, and was lost where
+    # Newton ran away and its linear equations became singular
+    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    m, defaults = cfg["_model"], Forca.continuation_settings(cfg)
+    settings = Forca.setproperties(defaults; periodic_orbits=false)
+    curves(change) = explore(
+        m,
+        model_params(m; change...);
+        param1="P",
+        range1=(0.0, 2.5),
+        param2="Q",
+        range2=(-2.0, 1.0),
+        settings,
+    )
+    cusps = Float64[]
+    for change in ((Q=0.3,), (Q=-0.5,), (c3=16.0,), (c1=17.0,), (c2=10.5,))
+        r = curves(change)
+        c = only(r.folds)
+        @test only(r.hopfs) isa Any
+        @test count(s -> s.type == :cusp, c.specialpoint) == 1
+        # both halves are followed to the end of the range
+        @test all(s.param ≈ -2.0 for s in c.specialpoint if s.type == :endpoint)
+        push!(cusps, only(s.param for s in c.specialpoint if s.type == :cusp))
+        gaps = hypot.(diff(c.P), diff(c.param))
+        @test maximum(gaps) < 3 * settings.dsmax
+    end
+    # the cusp in (P, Q) does not depend on the Q the curve was found at
+    @test cusps[1] ≈ cusps[2] atol = 1e-4
 end

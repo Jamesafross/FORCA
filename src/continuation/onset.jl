@@ -80,50 +80,14 @@ end
 
 The peak growth of each kind of mode at the steady state `u`, positive or
 negative: a Dict from mode type (see [`Probe`](@ref)) to the `Probe` of the
-highest local maximum of Re λ(k) of that type. With `continuous_k` a
+highest peak of that type, also where another mode grows faster at that k
+([`ranked_peaks`](@ref) has the lower peaks too). With `continuous_k` a
 maximum inside the k range is refined between grid points: `only` those of one mode type
 if given, and with `sign_only` just those that could turn out positive while negative on the
 grid.
 """
-function mode_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=false)
-    ks = _level_ks(L)
-    λs = isnothing(L.field) ? [_leading(L, u, p, 0.0)] : dispersion(u, L.model, p, L.field)
-    g = real.(λs)
-    n = length(g)
-    peaks = Dict{Symbol,Probe}()
-    for i in 1:n
-        (i == 1 || g[i] >= g[i - 1]) && (i == n || g[i] >= g[i + 1]) || continue
-        k, λ = ks[i], λs[i]
-        # a smooth peak rises above its highest grid point by less than the drops to the two
-        # next to it
-        clear =
-            sign_only &&
-            (g[i] > 0 || g[i] + 2max(g[i] - g[i - (i > 1)], g[i] - g[i + (i < n)]) < 0)
-        if continuous_k &&
-            1 < i < n &&
-            !clear &&
-            (isnothing(only) || only == _mode_type(ks, i, λ))
-            kr = _golden_max(x -> real(_leading(L, u, p, x)), ks[i - 1], ks[i + 1])
-            λr = _leading(L, u, p, kr)
-            if real(λr) > real(λ)
-                k, λ = kr, λr
-            end
-        end
-        t = _mode_type(ks, i, λ)
-        if (!haskey(peaks, t) || peaks[t].growth < real(λ))
-            peaks[t] = Probe(real(λ), t, abs(imag(λ)), k)
-        end
-    end
-    # a bulk oscillation from which Re λ rises to a static peak is another branch than that
-    # peak (see unstable_modes)
-    if n > 1 && g[2] > g[1] && ks[1] == 0 && _is_complex(λs[1])
-        i = findfirst(i -> i == n || g[i] >= g[i + 1], 2:n) + 1
-        if _mode_type(ks, i, λs[i]) == :turing
-            peaks[:hopf] = Probe(g[1], :hopf, abs(imag(λs[1])), 0.0)
-        end
-    end
-    return peaks
-end
+mode_peaks(L::Level, u, p; kw...) = _highest(ranked_peaks(L, u, p; kw...))
+_highest(peaks) = Dict{Symbol,Probe}(t => first(v) for (t, v) in peaks)
 
 # Newton from a nearby state, plus one undamped step to push the residual to
 # rounding level. Returns nothing if it fails or lands on a different state.
@@ -140,14 +104,21 @@ function _follow_state(L::Level, p, u)
     return all(isfinite, w2) && norm(rhs(w2, m, p)) <= norm(rhs(w, m, p)) ? w2 : w
 end
 
-# Solve for the zero of the growth of mode `type` between v = a (state ua)
-# and b, by false position (Illinois variant), or bisection where one side has
-# no peak of this type. Returns the Probe, value and state there, or nothing if
+# Solve for the zero of the growth of the `rank`-th highest peak of mode `type` between
+# v = a (state ua) and b, by false position (Illinois variant), or bisection where one side
+# has no such peak. Returns the Probe, value and state there, or nothing if
 # the growth does not pass through zero (the peak merged with another one or
 # changed type instead).
-function _solve_onset(L::Level, p, name, type, a, b, ua; continuous_k)
-    peak(v, u) =
-        get(mode_peaks(L, u, set_param(p, name, v); continuous_k, only=type), type, nothing)
+function _solve_onset(L::Level, p, name, type, a, b, ua; continuous_k, rank=1)
+    peak(v, u) = get(
+        get(
+            ranked_peaks(L, u, set_param(p, name, v); continuous_k, only=type),
+            type,
+            Probe[],
+        ),
+        rank,
+        nothing,
+    )
     growth(pr) = isnothing(pr) ? NaN : pr.growth
     u = ua
     ga = growth(peak(a, ua))
@@ -192,10 +163,12 @@ end
 function _onset_at(L::Level, p, name, v0, v, u, type, ω, k, unstable_above)
     pv = set_param(p, name, v)
     ks = _level_ks(L)
-    λs =
-        isnothing(L.field) ? [_leading(L, u, pv, 0.0)] : dispersion(u, L.model, pv, L.field)
-    others = unique([md.type for md in unstable_modes(ks, λs) if md.growth > 1e-7])
-    return Onset(String(name), v0, v, type, ω, k, unstable_above, others, real(λs[end]), u)
+    λs = spectra(L, u, pv, ks)
+    grows = unstable_modes(ks, λs; at=x -> spectra(L, u, pv, [x])[1])
+    others = unique([md.type for md in grows if md.growth > 1e-7])
+    return Onset(
+        String(name), v0, v, type, ω, k, unstable_above, others, real(λs[end][1]), u
+    )
 end
 
 """
@@ -236,27 +209,33 @@ function _type_change(L::Level, p, name, type, a, b, u; continuous_k)
 end
 
 # Every mode type that starts or stops growing between two neighbouring points (value,
-# state, peaks) of a branch: its exact onset goes to `out`, and all changes to `changes`
+# state, ranked_peaks) of a branch: its exact onset goes to `out`, and all changes to `changes`
 # (see OnsetWalk) unless that is nothing
 function _crossings!(
     out, changes, L::Level, p, name, v0, (v, w, peaks), (vn, wn, pn); continuous_k
 )
-    for t in union(keys(peaks), keys(pn))
-        before, after = (haskey(q, t) && q[t].growth > 0 for q in (peaks, pn))
+    n_growing(q, t) = count(x -> x.growth > 0, get(q, t, Probe[]))
+    for t in union(keys(peaks), keys(pn)),
+        rank in 1:max(n_growing(peaks, t), n_growing(pn, t))
+
+        before, after = (n_growing(q, t) >= rank for q in (peaks, pn))
         before == after && continue
-        s = _solve_onset(L, p, name, t, v, vn, w; continuous_k)
+        s = _solve_onset(L, p, name, t, v, vn, w; continuous_k, rank)
         above = after == (vn > v)
-        isnothing(changes) || push!(
-            changes, (
-                t,
-                if isnothing(s)
-                    _type_change(L, p, name, t, v, vn, w; continuous_k)
-                else
-                    s.v
-                end,
-                above,
+        # the type itself starts or stops growing with its first peak
+        isnothing(changes) ||
+            rank > 1 ||
+            push!(
+                changes, (
+                    t,
+                    if isnothing(s)
+                        _type_change(L, p, name, t, v, vn, w; continuous_k)
+                    else
+                        s.v
+                    end,
+                    above,
+                )
             )
-        )
         isnothing(s) ||
             push!(out, _onset_at(L, p, name, v0, s.v, s.u, t, s.probe.ω, s.probe.k, above))
     end
@@ -277,7 +256,7 @@ end
 Follow the steady state `u` of parameter set `p` as parameter `name` moves
 from its value in `p` down and up to the ends of `range`, and solve for
 every bifurcation on the way: each zero of the peak growth rate of a bulk
-(k = 0), Turing, Turing–Hopf or short-wave mode, and the fold where the
+(k = 0), Turing, Turing–Hopf or short-wave mode, also where another mode grows faster, and the fold where the
 state disappears, if it does. The walk takes steps of 1/`n_steps` of the
 range, so a mode that gains and loses stability within one step is missed.
 Returns [`Onset`](@ref)s, nearest to the starting value first.
@@ -296,9 +275,9 @@ function find_onsets(
     out = Onset[]
     for (dir, stop) in ((1, hi), (-1, lo))
         v, w, h = v0, u, h0
-        peaks = mode_peaks(L, w, p; continuous_k, sign_only=true)
+        peaks = ranked_peaks(L, w, p; continuous_k, sign_only=true)
         if dir == 1
-            walk.growing = Set(t for (t, q) in peaks if q.growth > 0)
+            walk.growing = Set(t for (t, q) in peaks if q[1].growth > 0)
         end
         while dir * (stop - v) > 0
             vn = dir * (stop - v) <= h ? stop : v + dir * h
@@ -320,7 +299,7 @@ function find_onsets(
                 end
                 break
             end
-            pn = mode_peaks(L, wn, set_param(p, name, vn); continuous_k, sign_only=true)
+            pn = ranked_peaks(L, wn, set_param(p, name, vn); continuous_k, sign_only=true)
             _crossings!(
                 out, walk.changes, L, p, name, v0, (v, w, peaks), (vn, wn, pn); continuous_k
             )
