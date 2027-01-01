@@ -16,10 +16,8 @@
 
 "Whether `m` is a neural field on a sheet with a finite conduction speed at parameters `p`."
 function delayed_sheet(m::Model, p)
-    return field_dimension(m) == 2 && any(
-        inp -> !(inp.kernel in (:local, :gaussian)) && isfinite(input_speed(inp, p)),
-        m.inputs,
-    )
+    return field_dimension(m) == 2 &&
+           any(inp -> is_delayed(input_kernel(inp, p), input_speed(inp, p)), m.inputs)
 end
 
 """
@@ -36,7 +34,7 @@ struct SheetCharacteristic
     Slag::Vector{Matrix{Float64}}
     D::Vector{Float64}
     τs::Vector{Float64}
-    kernels::Vector{Symbol}
+    kernels::Vector{Union{Symbol,OwnKernel{Float64}}}
     σ::Vector{Float64}
     c::Vector{Float64}
 end
@@ -52,20 +50,21 @@ function SheetCharacteristic(u, m::Model, p)
         isnothing(dl) ? Matrix{Float64}[] : lags(dl.source_jac_lag(u, p)),
         diffusion_coefficients(m, p),
         τs,
-        [inp.kernel for inp in m.inputs],
+        [input_kernel(inp, p) for inp in m.inputs],
         [getproperty(p, inp.scale) for inp in m.inputs],
         [input_speed(inp, p) for inp in m.inputs],
     )
 end
 
 """
-Rightmost real part of the continuous spectrum, -c/σ: characteristic roots are only defined
+Rightmost real part of the continuous spectrum, -c/σ times the decay rate of the kernel
+(1 for the built-in ones): characteristic roots are only defined
 to its right.
 """
 function continuum_edge(C::SheetCharacteristic)
     return maximum(
-        -C.c[j] / C.σ[j] for
-        j in eachindex(C.c) if isfinite(C.c[j]) && !(C.kernels[j] in (:local, :gaussian))
+        -C.c[j] / C.σ[j] * kernel_decay(C.kernels[j]) for
+        j in eachindex(C.c) if is_delayed(C.kernels[j], C.c[j])
     )
 end
 

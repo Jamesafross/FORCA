@@ -131,7 +131,8 @@ Your own projects do not have to be in this folder. Set `FORCA_PROJECTS` to a fo
 
 Delays and space: `hutchinson`, `mackey-glass` and `delayed-neurons` (DDEs),
 `brusselator-turing` (Turing patterns), `diffusive-logistic-delay` (a DDE on a
-grid) and `delayed-neural-field` (conduction and synaptic delays), each with
+grid), `delayed-neural-field` (conduction and synaptic delays) and `own-kernel` (a neural
+field whose kernel is a formula in the model file), each with
 a parameter file in `examples/params/`:
 
 ```yaml

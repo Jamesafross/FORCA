@@ -52,7 +52,7 @@ perturb = "eigenvector"    # "eigenvector" (leading mode), "relative", "random" 
 amplitude = 1e-3
 
 [field]              # field analysis (make field, level = "field" elsewhere)
-# kernel = "gaussian"      # set every input's kernel (exponential, gaussian, wizard_hat or local); one input: kernel_psi = "..."
+# kernel = "gaussian"      # set every input's kernel (exponential, gaussian, wizard_hat, local, or the name of one in the model file); one input: kernel_psi = "..."
 dimension = 1        # space dimensions of the field: 1 (line or ring) or 2 (sheet)
 k_max = 5.0          # largest wavenumber tested
 n_k = 200            # wavenumbers in [0, k_max]

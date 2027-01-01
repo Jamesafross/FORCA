@@ -27,6 +27,12 @@ no missed roots. At k = 0 without delays it is the point model's Jacobian.
 | gaussian | e^{−x²/2σ²}/(σ√2π) | e^{−q²/2} (no delays) | 1 |
 | local | δ(x) | 1 | 1 |
 
+A kernel that the model file gives as a formula ([Your own kernel](@ref)) is
+written as `w(r) = C·e^{Ar} b` with a small matrix `A`, made from the values of the
+formula. Then `Ŵ = 2 C·M (M² + k²)⁻¹ b` with `M = λ/c − A`, which is rational in λ
+as well, so the same method applies and nothing else changes. On a sheet
+`Ŵ = 2π C·M (M² + k²)^{−3/2} b`.
+
 ## Two space dimensions
 
 `dimension = 2` in `[field]` puts the field on a sheet instead of a line.

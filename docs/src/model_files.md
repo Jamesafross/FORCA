@@ -101,7 +101,8 @@ field:
 ```
 
 - `source`: an expression in the variables and parameters
-- `kernel`: `exponential`, `wizard_hat`, `gaussian` (no delays) or `local`.
+- `kernel`: `exponential`, `wizard_hat`, `gaussian` (no delays), `local`, or
+  [one of your own](@ref "Your own kernel")
 - `scale`: the parameter that is the kernel's spatial scale σ. At 0 the kernel
   is a point, so the input is `source` itself, times the kernel's weight
 - `speed`: the parameter that is the conduction speed (leave it out, or set
@@ -110,7 +111,8 @@ field:
 - `nonnegative_kernels: true` (next to `inputs`): refuse the wizard hat, which
   changes sign, for every input of this model. Use it when the populations
   are separate and the sign of a connection belongs in its synaptic strength,
-  as the excitatory–inhibitory models in `projects/` do. Without it every
+  as the excitatory–inhibitory models in `projects/` do. A kernel of your own
+  is then refused wherever its formula is negative. Without this line every
   kernel is allowed
 
 For a spatially homogeneous state an input equals `∫w × source` (1 for the
@@ -121,6 +123,79 @@ and `level = "field"` options use the full spatial structure. The kernel of
 every input can be changed from the parameter file (`[field] kernel = ...`,
 or `kernel_PsiEI = ...` for one input) without editing the model. See
 [Field instabilities](@ref) for how delays become extra linear states.
+
+### Your own kernel
+
+Write the kernel as a formula in a `kernels` section next to `inputs`, and use
+its name like that of a built-in one:
+
+```yaml
+parameters:
+  sigma: 1.0
+  c: 5.0
+  a: 0.4
+  wide: 2.0
+field:
+  kernels:
+    hat: exp(-r/scale)/(2*scale) - a*exp(-r/wide)/(2*wide)
+  inputs:
+    psi:
+      source: 1/(1 + exp(-beta*(u - theta)))
+      kernel: hat
+      scale: sigma
+      speed: c
+```
+
+In the formula
+
+- `r` is the distance, always positive: write `exp(-r/scale)`, not
+  `exp(-abs(x)/scale)`
+- `scale` is the input's own scale, here `sigma`, so that several inputs can
+  share one kernel. Forca chooses wavenumbers, domain lengths and grids by it, so
+  give the parameter that says how wide the kernel is
+- every parameter of the model can be used, and then varied, continued or
+  sampled like any other. The functions are those of the equations
+
+**The size of the kernel.** The formula is used as it is, and its total weight
+∫w, which the point model needs, is worked out for you and follows the
+parameters. On a sheet ∫w is the integral over the plane, so the same formula has
+another weight there than on a line. To fix the weight instead, give it:
+
+```yaml
+  kernels:
+    bump:
+      formula: exp(-r^2/(2*scale^2))
+      weight: 1
+```
+
+The formula is then scaled so that ∫w is 1, on a line and on a sheet. That
+is not possible for a kernel whose excitation and inhibition cancel (∫w = 0).
+
+**What works.** A kernel of your own can be used wherever a built-in one can, with
+conduction delays, in one and two dimensions: stability, continuation and
+simulation. Forca writes it as a sum of exponentials, damped cosines and powers of `r`
+times those ([`Forca.KernelShape`](@ref)). That is exact for kernels made of these, and accurate to at least 6 digits for the other
+smooth kernels that it accepts, so a Gaussian can have conduction delays this way, which the
+built-in one cannot. There are four limits:
+
+- The kernel must be finite at `r = 0` and fall to zero at least as fast as an
+  exponential: `1/(1 + r^2)` is refused.
+- With a finite conduction speed it must be smooth for `r > 0`. A corner, as in
+  `max(0, 1 - r/scale)`, is refused; with `c: inf` it works.
+- A simulation on a sheet with a finite speed stores the past
+  (`delays = "history"`): the faster `"waves"` are for the built-in kernels, and
+  such a run cannot have diffusion as well.
+- Limit cycles with a finite speed can be followed along every parameter except
+  one that changes the shape of a kernel (here `a` or `wide`). Its scale, its
+  speed and the parameters outside the formula are fine, and with `c: inf` all are.
+
+`examples/models/own-kernel.yaml` is a complete model, with a kernel that
+oscillates:
+
+```
+forca field examples/params/own-kernel.toml
+forca sim field examples/params/own-kernel.toml theta=0.8
+```
 
 ## Delays and space
 

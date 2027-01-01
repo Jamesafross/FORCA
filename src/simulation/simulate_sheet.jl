@@ -178,6 +178,8 @@ function delay_method(m::Model, p, sc; monitored)
     method in ("auto", "waves", "history") || error(
         "simulate_field.delays must be \"auto\", \"waves\" or \"history\", got \"$method\"",
     )
+    # the waves of a simulation are those of the built-in kernels
+    own = any(inp -> !isnothing(inp.formula) && isfinite(input_speed(inp, p)), m.inputs)
     if method == "auto"
         # a start along an eigenvector sets the waves too, and a monitored run belongs to a
         # search through many sets
@@ -186,13 +188,22 @@ function delay_method(m::Model, p, sc; monitored)
             monitored ||
             !isempty(m.diffusion) ||
             get(sc, "perturb", "random") == "eigenvector"
-        method = waves ? "waves" : "history"
+        method = waves && !own ? "waves" : "history"
     end
+    own &&
+        method == "waves" &&
+        error(
+            "simulate_field.delays = \"waves\" is for the built-in kernels; with a kernel given as a formula use \"history\"",
+        )
     method == "history" &&
         delayed_sheet(m, p) &&
         !isempty(m.diffusion) &&
         error(
-            "simulate_field.delays = \"history\" does not work with diffusion; use \"waves\"",
+            if own
+                "A sheet cannot be simulated with diffusion, a finite conduction speed and a kernel given as a formula together; use c = inf or a built-in kernel"
+            else
+                "simulate_field.delays = \"history\" does not work with diffusion; use \"waves\""
+            end,
         )
     return method
 end

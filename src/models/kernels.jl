@@ -36,7 +36,7 @@
 # decaying waves instead (FITTED_WAVES), which serve all wavenumbers; the
 # dispersion relation uses the closed form (field_2d.jl).
 
-"Kernel types understood by Forca."
+"Kernel types built into Forca. A model file can add its own ([`KernelFormula`](@ref))."
 const KERNELS = (:exponential, :wizard_hat, :gaussian, :local)
 
 "Total weight ∫w dx = Ŵ(0, 0) of a kernel: 0 for the balanced wizard hat, 1 otherwise."
@@ -233,12 +233,13 @@ evaluate_transfer(tf::StateSpace, λ) = sum(tf.c .* ((λ * I - tf.A) \ complex.(
 
 """
     realize(N, D)
-    realize(tf::StateSpace)
+    realize(tf)
 
 State-space form `(A, b, c)` of the strictly proper transfer function
 N(λ)/D(λ) (controllable canonical form): ż = A z + b·input, output = c·z.
 """
 realize(tf::StateSpace) = (tf.A, tf.b, tf.c)
+realize(tf::Tuple) = realize(tf...)
 function realize(N, D)
     D = copy(D)
     while abs(D[end]) == 0
