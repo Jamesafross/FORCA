@@ -533,6 +533,35 @@ end
     end
 end
 
+@testset "no bifurcation is lost in a step with two, or at the edge of the range" begin
+    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    m = cfg["_model"]
+    for (change, bifurcations) in (
+        # a fold and a Hopf point 3e-6 apart
+        (aE=1.25,) =>
+            [:fold => 1.021253, :fold => 0.866652, :hopf => 0.866655, :hopf => 1.550403],
+        # a Hopf point in the last step
+        (c2=15.0,) =>
+            [:fold => 1.094395, :fold => 0.979877, :hopf => 0.980197, :hopf => 2.473974],
+        # a fold close to the lower edge: the last step went across to another branch
+        (Q=-1.4,) => [:fold => 1.056588, :fold => 0.029790, :hopf => 0.730787],
+    )
+        for step in (0.02, 0.1)
+            settings = Forca.ContinuationSettings(; ds=0.01, dsmax=step, max_steps=2000)
+            p = model_params(m; change...)
+            b = only(Forca.equilibrium_branches(m, p, "P", (0.0, 2.5); settings))
+            found = [s for s in b.specialpoint if s.type != :endpoint]
+            @test [s.type for s in found] == first.(bifurcations)
+            @test [s.param for s in found] ≈ last.(bifurcations) atol = 1e-5
+            # a steady state is listed with each of them
+            @test all(
+                s -> maximum(abs, rhs(s.x, m, set_param(p, "P", s.param))) < 1e-7, found
+            )
+            @test all(s -> s.idx <= length(b), found)
+        end
+    end
+end
+
 @testset "a branch that stops inside the range says so" begin
     # a corner: no step leads round it
     m = load_model(tmp_model("""
