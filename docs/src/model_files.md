@@ -201,6 +201,9 @@ forca sim space examples/params/own-kernel.toml theta=0.8
 
 - A past value `x(t - tau)` in any equation makes the model a delay
   differential equation: see [Delay differential equations](@ref).
+- `laplacian(u)`, `dx(u)` and `dy(u)` in an equation are derivatives in space, for diffusion,
+  advection (`-c*dx(u)`) and cross-diffusion: see
+  [Derivatives in the equations](@ref derivatives_in_space).
 - A top-level `diffusion` section and a `space` section make it a
   reaction–diffusion PDE on a grid: see [PDEs and spatial DDEs](@ref).
   (`diffusion` under `field` still works, for neural field models.)

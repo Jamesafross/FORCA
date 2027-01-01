@@ -213,7 +213,8 @@ end
 Growth rates μ of the perturbations e^{μt + iqξ + i ripple y} w(ξ) of a wave of a PDE,
 fastest first: all of them, for the grid of `L`. With `ripple` > 0 they also vary along the
 crests, in the second direction y in 2D, where the wave is a row of straight crests:
-each variable then loses D ripple² to diffusion along y. Sliding, μ = 0, is one of those
+each variable then loses D ripple² to diffusion along y (D is a matrix with
+cross-diffusion). Sliding, μ = 0, is one of those
 with q = ripple = 0.
 """
 function wave_eigenvalues(L::WaveLinear; q=0.0, ripple=0.0)
@@ -226,9 +227,9 @@ function wave_eigenvalues(L::WaveLinear; q=0.0, ripple=0.0)
     else
         _core_matrix!(zeros(ComplexF64, n, n), L; q)
     end
-    D = Float64.(diffusion_coefficients(L.m, L.p))[L.sp.core]
-    for i in 1:n
-        M[i, i] -= D[cld(i, N)] * ripple^2
+    D = diffusion_matrix(L.m, L.p)[L.sp.core, L.sp.core]
+    for j in axes(D, 2), i in axes(D, 1), x in 1:N
+        M[(i - 1) * N + x, (j - 1) * N + x] -= D[i, j] * ripple^2
     end
     return sort!(ComplexF64.(eigvals!(M)); by=real, rev=true)
 end
@@ -254,7 +255,7 @@ end
 # leaves behind go round the grid for ever and look unstable, however well the wave itself
 # is resolved.
 function _diffusive_harmonics(m::Model, p::Parameters, br::WaveBranch, U::AbstractMatrix)
-    D = filter(>(0), Float64.(diffusion_coefficients(m, p)))
+    D = filter(>(0), real.(eigvals(Float64.(diffusion_matrix(m, p)))))
     isempty(D) && return 0
     fastest = maximum(
         maximum(real, eigvals(Matrix{Float64}(m.local_jac_oop(u, [0.0], p)))) for
@@ -417,7 +418,7 @@ end
 
 A travelling wave of wavenumber `k` from a simulation on a ring of one wavelength, started
 from the uniform state `u` with its mode of that wavenumber added: `(U, speed)`, running to
-the right, for [`follow_wave`](@ref). An error if the end of the run is not a wave of fixed
+the right (with advection: whichever way it goes, `speed` < 0 to the left), for [`follow_wave`](@ref). An error if the end of the run is not a wave of fixed
 shape.
 """
 function simulated_wave(
@@ -457,10 +458,11 @@ function simulated_wave(
         "a simulation at the set does not settle on one wave of fixed shape (it still changes by $(round(100drift, digits = 1)) % in 40 time units); try weaker gaps or another --k",
     )
     U = profile(states[end])
-    if speed < 0
-        U = reverse(U; dims=1)
+    # a wave to the left is the mirror image of one to the right, except with advection
+    if speed < 0 && !has_advection(m)
+        U, speed = reverse(U; dims=1), -speed
     end
     # an odd number of points
     c = FFTW.rfft(U, 1)[1:(n_x ÷ 2), :]
-    return FFTW.irfft(c .* ((n_x - 1) / n_x), n_x - 1, 1), abs(speed)
+    return FFTW.irfft(c .* ((n_x - 1) / n_x), n_x - 1, 1), speed
 end

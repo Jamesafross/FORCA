@@ -161,7 +161,12 @@ A compiled model. Build it with [`load_model`](@ref). Fields:
 - `parameter_names::Vector{Symbol}`: user parameters (YAML `parameters`),
   followed by one hidden weight parameter per field input
 - `defaults::NamedTuple`: default value of every parameter
-- `inputs::Vector{FieldInput}`, `diffusion::Dict{Symbol,String}`: field structure
+- `inputs::Vector{FieldInput}`: the nonlocal inputs of a neural field
+- `diffusion::Dict{Symbol,String}`: the diffusion coefficient of each variable that has one,
+  from the `diffusion` section or from `laplacian(…)` in its own equation
+- `cross_diffusion`, `advection`: whether an equation has the laplacian of another variable,
+  and whether any has `dx(…)` and `dy(…)` (see [`diffusion_matrix`](@ref),
+  [`advection_matrices`](@ref))
 - `formulas::Dict{Symbol,KernelFormula}`: the kernels that the model file defines
 - `nonnegative_kernels::Bool`: the model file asked that no kernel changes sign
 - `quantities::Vector{Quantity}`: what else a field simulation can show
@@ -203,8 +208,13 @@ struct Model
     source_iip::Function
     # (u, p) -> ∂s/∂u
     source_jac_oop::Function
-    # p -> diffusion coefficient of each variable
+    # p -> coefficient of laplacian(u_j) in equation i, n × n
     diffusion_oop::Function
+    # p -> coefficients of dx(u_j), then of dy(u_j), n × 2n
+    advection_oop::Function
+    cross_diffusion::Bool
+    # (dx, dy)
+    advection::NTuple{2,Bool}
     # nothing for a model without delays
     delays::Union{Nothing,DelayParts}
     # from the `space` section
@@ -224,6 +234,8 @@ function Base.show(io::IO, m::Model)
         isempty(m.inputs) ? "" : ", $(length(m.inputs)) field inputs",
         isnothing(m.delays) ? "" : ", $(length(m.delays.exprs)) delays",
         isempty(m.diffusion) ? "" : ", diffusion",
+        m.cross_diffusion ? ", cross-diffusion" : "",
+        any(m.advection) ? ", advection" : "",
         isnothing(m.space) ? "" : ", $(m.space.dims)D domain",
         ")",
     )

@@ -4,17 +4,20 @@
 #
 # A model with a `space` section lives on [0, L] (or the square [0, L]²):
 #
-#   ∂u_i/∂t = f_i(u, u(t - τ₁), …) + D_i ∇²u_i
+#   ∂u_i/∂t = f_i(u, u(t - τ₁), …) + Σ_j (D_ij ∇²u_j + Cx_ij ∂u_j/∂x + Cy_ij ∂u_j/∂y)
 #
-# with the reaction terms f from `equations`, the coefficients D from
-# `diffusion`, and the boundary condition from `space.boundary`:
+# with the reaction terms f and the derivatives in space from `equations`
+# (`laplacian`, `dx`, `dy`), the D_ii also from `diffusion`, and the boundary
+# condition from `space.boundary`:
 #
-#   neumann    no flux, ∂u/∂n = 0   (grid includes the boundary points)
+#   neumann    no flux: nothing crosses the wall, neither by diffusion nor by advection
+#              (grid includes the boundary points). Without advection: ∂u/∂n = 0
 #   periodic   a ring / torus
 #   dirichlet  u = boundary value   (grid holds the interior points only)
 #
-# ∇² is the standard second-order finite-difference Laplacian, built on the
-# unit domain and scaled by 1/L² so the domain length L can be a parameter
+# ∇² is the standard second-order finite-difference Laplacian, made of a gradient
+# and a divergence like the other derivatives (operators.jl). They are built on the
+# unit domain and scaled by 1/L² or 1/L, so the domain length L can be a parameter
 # (and be continued like any other). `space.region` gives a map-shaped domain
 # instead: the square cells inside an outline (outline.jl). The grid
 # system is an ODE (or DDE) of size n × points, with an exact sparse
@@ -27,7 +30,8 @@
 
 Finite-difference grid of a PDE model: `dims` (1 or 2), domain length `L`,
 points per side `n_side`, total points `n_points`, `boundary`, coordinates
-`x` (and `y` in 2D, as vectors over all points), the Laplacian `lap`
+`x` (and `y` in 2D, as vectors over all points), the gradient and the divergence
+(`operators`, see [`Operators`](@ref)), the Laplacian `lap` made of them
 (sparse) and, for Dirichlet conditions, `lap_boundary`: the vector that adds
 the boundary value's contribution (∇²u = lap·u + value·lap_boundary).
 
@@ -44,6 +48,7 @@ struct SpaceGrid
     boundary::Symbol
     x::Vector{Float64}
     y::Vector{Float64}
+    operators::Operators
     lap::SparseMatrixCSC{Float64,Int}
     lap_boundary::Vector{Float64}
     shape::NTuple{2,Int}
@@ -51,7 +56,8 @@ struct SpaceGrid
     region::Union{Nothing,Region}
 end
 
-function SpaceGrid(dims, L, n_side, boundary, x, y, lap, lap_boundary)
+function SpaceGrid(dims, L, n_side, boundary, x, y, operators::Operators)
+    lap, lap_boundary = laplacian_matrix(operators)
     return SpaceGrid(
         dims,
         L,
@@ -60,6 +66,7 @@ function SpaceGrid(dims, L, n_side, boundary, x, y, lap, lap_boundary)
         boundary,
         x,
         y,
+        operators,
         lap,
         lap_boundary,
         (n_side, dims == 1 ? 1 : n_side),
@@ -71,30 +78,19 @@ end
 "Is the grid a map-shaped part of its rectangle?"
 is_masked(g::SpaceGrid) = g.n_points < prod(g.shape) || !isnothing(g.region)
 
-function _lap1d(L, N, bc)
-    if bc == :periodic
-        h = L / N
-        x = collect(0:(N - 1)) .* h
-        T = spdiagm(-1 => ones(N - 1), 0 => -2 * ones(N), 1 => ones(N - 1))
-        T[1, N] = 1.0
-        T[N, 1] = 1.0
-        return x, T ./ h^2, zeros(N)
-    elseif bc == :neumann
-        h = L / (N - 1)
-        x = collect(0:(N - 1)) .* h
-        T = spdiagm(-1 => ones(N - 1), 0 => -2 * ones(N), 1 => ones(N - 1))
-        T[1, 2] = 2.0
-        T[N, N - 1] = 2.0      # ghost points mirror the neighbours
-        return x, T ./ h^2, zeros(N)
-    else # dirichlet: interior points
-        h = L / (N + 1)
-        x = collect(1:N) .* h
-        T = spdiagm(-1 => ones(N - 1), 0 => -2 * ones(N), 1 => ones(N - 1))
-        b = zeros(N)
-        b[1] = 1.0
-        b[N] = 1.0
-        return x, T ./ h^2, b ./ h^2
-    end
+# Positions of N points along [0, L] and the distance between them
+function _points_1d(L, N, boundary)
+    h = L / (
+        if boundary == :periodic
+            N
+        elseif boundary == :neumann
+            N - 1
+        else
+            N + 1
+        end
+    )
+    first_point = boundary == :dirichlet ? 1 : 0        # interior points only
+    return ((0:(N - 1)) .+ first_point) .* h, h
 end
 
 """
@@ -105,16 +101,12 @@ Grid of `n_side` points per side on [0, L] (or [0, L]²).
 function SpaceGrid(L, n_side; boundary=:neumann, dims=1)
     boundary in BOUNDARIES || error("boundary must be one of $(join(BOUNDARIES, ", "))")
     n_side >= 3 || error("A grid needs at least 3 points per side")
-    x1, T, b1 = _lap1d(Float64(L), n_side, boundary)
-    if dims == 1
-        return SpaceGrid(1, L, n_side, boundary, x1, zeros(n_side), T, b1)
-    end
-    Id = sparse(1.0I, n_side, n_side)
-    lap = kron(Id, T) + kron(T, Id)                # x varies fastest
-    lb = kron(ones(n_side), b1) + kron(b1, ones(n_side))
-    xs = repeat(x1, n_side)
-    ys = repeat(x1; inner=n_side)
-    return SpaceGrid(2, L, n_side, boundary, xs, ys, lap, lb)
+    x1, h = _points_1d(Float64(L), n_side, boundary)
+    shape = (n_side, dims == 1 ? 1 : n_side)           # x varies fastest
+    operators = Operators(1:prod(shape), shape, h, boundary; dims)
+    xs = repeat(x1, shape[2])
+    ys = dims == 1 ? zeros(n_side) : repeat(x1; inner=n_side)
+    return SpaceGrid(dims, L, n_side, boundary, xs, ys, operators)
 end
 
 """
@@ -144,34 +136,17 @@ function SpaceGrid(
     )
     cells = findall(!iszero, land)
     isempty(cells) && error("No grid cell lies inside the domain: use more points")
-    number = zeros(Int, size(land))
-    number[cells] .= eachindex(cells)
-    rows, cols, vals = Int[], Int[], Float64[]
-    lap_boundary = zeros(length(cells))
-    for (a, cell) in enumerate(cells)
-        diagonal = 0.0
-        for step in (
-            CartesianIndex(1, 0),
-            CartesianIndex(-1, 0),
-            CartesianIndex(0, 1),
-            CartesianIndex(0, -1),
-        )
-            next = cell + step
-            if checkbounds(Bool, land, next) && land[next] == land[cell]
-                push!(rows, a)
-                push!(cols, number[next])
-                push!(vals, 1 / h^2)
-                diagonal -= 1 / h^2
-            elseif boundary == :dirichlet       # the boundary is half a cell away
-                diagonal -= 2 / h^2
-                lap_boundary[a] += 2 / h^2
-            end
-        end
-        push!(rows, a)
-        push!(cols, a)
-        push!(vals, diagonal)
-    end
-    lap = sparse(rows, cols, vals, length(cells), length(cells))
+    places = LinearIndices(land)[cells]
+    operators = Operators(
+        places,
+        size(land),
+        Float64(h),
+        boundary;
+        dims=2,
+        half_cells=true,
+        joined=(a, b) -> land[a] == land[b],
+    )
+    lap, lap_boundary = laplacian_matrix(operators)
     xs = [x0 + (c[1] - 0.5) * h for c in cells]
     ys = [y0 + (c[2] - 0.5) * h for c in cells]
     n_side = maximum(size(land))
@@ -183,10 +158,11 @@ function SpaceGrid(
         boundary,
         xs,
         ys,
+        operators,
         lap,
         lap_boundary,
         size(land),
-        LinearIndices(land)[cells],
+        places,
         region,
     )
 end
@@ -261,6 +237,17 @@ struct GridModel
     grid::SpaceGrid
     n::Int
     bvals::Vector{Float64}    # Dirichlet boundary value of each variable
+    # derivatives along x and y for the two directions of flow, see _derivative_on
+    slopes::Dict{Tuple{Int,Int,Bool},Tuple{SparseMatrixCSC{Float64,Int},Vector{Float64}}}
+end
+function GridModel(m::Model, g::SpaceGrid, n, bvals)
+    slopes = Dict(
+        (axis, direction, free_exit) =>
+            derivative_matrix(g.operators, axis, direction; free_exit) for
+        axis in 1:2 if m.advection[axis] for direction in (-1, 1) for
+        free_exit in (false, true)
+    )
+    return GridModel(m, g, n, bvals, slopes)
 end
 
 """
@@ -275,6 +262,9 @@ function grid_model(m::Model, g::SpaceGrid)
         "Model \"$(m.name)\" has nonlocal field inputs: grids support local reaction–diffusion " *
         "models; use the ring simulation (make sim MODE=space) and the field analysis for neural fields",
     )
+    m.advection[2] &&
+        g.dims == 1 &&
+        error("Model \"$(m.name)\" uses dy, which needs 2D: set space.dimensions to 2")
     bv = [
         get(
             m.space === nothing ? Dict{Symbol,Float64}() : m.space.boundary_values,
@@ -331,18 +321,59 @@ function grid_image(G::GridModel, v, p::Parameters)
     V
 end
 
-function _diffuse!(dU, U::AbstractVector, G::GridModel, p::Parameters)
-    g = G.grid
-    D = diffusion_coefficients(G.model, p) ./ domain_length(G.model, p)^2
-    for i in 1:G.n
-        iszero(D[i]) && continue
+# The derivatives in space on the grid, one at a time: calls f(i, j, a, M, wall) for every
+# term a (M * u_j + value of u_j at the wall * wall) of equation i
+function _spatial_terms(f, G::GridModel, p::Parameters)
+    g, L = G.grid, domain_length(G.model, p)
+    D = diffusion_matrix(G.model, p)
+    for j in 1:G.n, i in 1:G.n
+        iszero(D[i, j]) || f(i, j, D[i, j] / L^2, g.lap, g.lap_boundary)
+    end
+    has_advection(G.model) || return nothing
+    for (axis, C) in enumerate(advection_matrices(G.model, p)), j in 1:G.n, i in 1:G.n
+        a = C[i, j] / L
+        iszero(a) && continue
+        if i == j
+            # a ∂u/∂x with a < 0 carries u to the right
+            f(i, j, a, G.slopes[axis, a < 0 ? 1 : -1, iszero(D[i, i])]...)
+        else
+            # the slope of another variable has no direction of flow: the mean of both
+            f(i, j, a / 2, G.slopes[axis, 1, false]...)
+            f(i, j, a / 2, G.slopes[axis, -1, false]...)
+        end
+    end
+end
+
+function _add_spatial_terms!(dU, U::AbstractVector, G::GridModel, p::Parameters)
+    _spatial_terms(G, p) do i, j, a, M, wall
         r = _blk(G, i)
-        mul!(view(dU, r), g.lap, view(U, r), D[i], 1.0)
-        if G.bvals[i] != 0
-            @views dU[r] .+= (D[i] * G.bvals[i]) .* g.lap_boundary
+        mul!(view(dU, r), M, view(U, _blk(G, j)), a, 1.0)
+        if G.bvals[j] != 0
+            @views dU[r] .+= (a * G.bvals[j]) .* wall
         end
     end
     return dU
+end
+
+# What the grid is too coarse for: (variable, spacing, largest spacing that will do) for each
+# variable whose advection beats its diffusion over one spacing. Its thinnest layers, D/|c|
+# wide, then lie between two points.
+function coarse_advection(G::GridModel, p::Parameters)
+    has_advection(G.model) || return Tuple{Symbol,Float64,Float64}[]
+    h = G.grid.operators.h * domain_length(G.model, p)
+    D, (Cx, Cy) = diffusion_matrix(G.model, p), advection_matrices(G.model, p)
+    speeds = [hypot(Cx[i, i], Cy[i, i]) for i in 1:G.n]
+    return [
+        (v.name, h, 2D[i, i] / speeds[i]) for
+        (i, v) in enumerate(G.model.variables) if D[i, i] > 0 && speeds[i] * h > 2D[i, i]
+    ]
+end
+
+function _warn_coarse_advection(G::GridModel, p::Parameters)
+    for (name, h, enough) in coarse_advection(G, p)
+        points = ceil(Int, G.grid.n_side * h / enough)
+        @warn "The grid is coarse for the advection of $name: steep fronts and layers at a wall can be thinner than its spacing of $(sig(h, 3)), and then overshoot. To resolve them use a spacing below $(sig(enough, 3)), about $points points per side (space.points)"
+    end
 end
 
 """
@@ -378,7 +409,7 @@ function grid_rhs!(dU, U::AbstractVector, G::GridModel, p::Parameters; lagged=no
             dU[(i - 1) * P + x] = du[i]
         end
     end
-    return _diffuse!(dU, U, G, p)
+    return _add_spatial_terms!(dU, U, G, p)
 end
 
 grid_rhs(U::AbstractVector, G::GridModel, p::Parameters) = grid_rhs!(similar(U), U, G, p)
@@ -416,26 +447,34 @@ history, i.e. the sum of the instantaneous and delayed parts).
 function grid_jacobian(U::AbstractVector, G::GridModel, p::Parameters)
     m = G.model
     J = _pointwise(G, [jacobian(_point_state(G, U, x), m, p) for x in 1:G.grid.n_points])
-    return J + _diffusion_matrix(G, p)
+    return J + _spatial_matrix(G, p)
 end
 
-function _diffusion_matrix(G::GridModel, p::Parameters)
-    D = diffusion_coefficients(G.model, p) ./ domain_length(G.model, p)^2
-    return blockdiag((D[i] * G.grid.lap for i in 1:G.n)...)
+# The derivatives in space as one sparse matrix for the whole grid state
+function _spatial_matrix(G::GridModel, p::Parameters)
+    P = G.grid.n_points
+    rows, cols, vals = Int[], Int[], Float64[]
+    _spatial_terms(G, p) do i, j, a, M, _
+        r, c, v = findnz(M)
+        append!(rows, r .+ (i - 1) * P)
+        append!(cols, c .+ (j - 1) * P)
+        return append!(vals, a .* v)
+    end
+    return sparse(rows, cols, vals, G.n * P, G.n * P)
 end
 
 """
     grid_delay_system(U, G, p)
 
 Linearisation of a grid DDE about the steady state `U`: `(J₀, Js, τs)`,
-sparse, with diffusion in J₀.
+sparse, with the derivatives in space in J₀.
 """
 function grid_delay_system(U::AbstractVector, G::GridModel, p::Parameters)
     m, n = G.model, G.n
     τs = delay_values(m, p)
     P = G.grid.n_points
     states = [_point_state(G, U, x) for x in 1:P]
-    J0 = _pointwise(G, [m.delays.jac_now(u, p) for u in states]) + _diffusion_matrix(G, p)
+    J0 = _pointwise(G, [m.delays.jac_now(u, p) for u in states]) + _spatial_matrix(G, p)
     lagjs = [m.delays.jac_lag(u, p) for u in states]
     Js = [
         _pointwise(G, [L[:, ((j - 1) * n + 1):(j * n)] for L in lagjs]) for
@@ -485,7 +524,7 @@ end
 
 Steady states of the grid system that start from the homogeneous steady
 states of the point model (exact for Neumann and periodic boundaries; for
-Dirichlet boundaries Newton then bends them to the boundary values).
+Dirichlet boundaries, and for walls with advection towards them, Newton then bends them).
 """
 function grid_steady_states(G::GridModel, p::Parameters; settings=SteadyStateSettings())
     out = Vector{Vector{Float64}}()
