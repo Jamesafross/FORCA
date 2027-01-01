@@ -209,7 +209,7 @@ end
     x = Forca._bulk_state(m, p, u)
     @test bulk.rhs_oop(x, p)[2:end] ≈ zeros(length(x) - 1) atol = 1e-12
     @test bulk.rhs_oop(x, p)[1] ≈ m.rhs_oop(u, p)[1]
-    f(name, v) = bulk.rhs_oop(x, Forca.set_param(p, name, v))
+    f(name, v) = bulk.rhs_iip(similar(x, typeof(v)), x, Forca.set_param(p, name, v))
     slope(name, v; h=1e-5) = (f(name, v + h) .- f(name, v - h)) ./ 2h
     for name in (:sigma, :c)
         v = getproperty(p, name)

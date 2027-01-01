@@ -392,7 +392,8 @@ function sheet_transfer(K::OwnKernel, σ, c, k; directions=0)
     s, q, γ = _need_fit(K), σ * k, c / σ
     waves, n = kernel_waves(directions), length(s.b)
     N = 4n * length(waves.a)
-    A, b, cv = zeros(N, N), zeros(N), zeros(N)
+    T = promote_type(typeof(γ), typeof(K.amplitude))
+    A, b, cv = zeros(T, N, N), zeros(T, N), zeros(T, N)
     for (d, a) in enumerate(waves.a)
         re1 = (1:n) .+ 4n * (d - 1)
         im1, re2, im2 = re1 .+ n, re1 .+ 2n, re1 .+ 3n

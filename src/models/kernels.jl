@@ -91,10 +91,14 @@ end
 Linear system ż = A z + b·input, output = c·z: the form [`realize`](@ref)
 gives, and that of a delayed kernel on a sheet ([`sheet_transfer`](@ref)).
 """
-struct StateSpace
-    A::Matrix{Float64}
-    b::Vector{Float64}
-    c::Vector{Float64}
+struct StateSpace{T<:Real}
+    A::Matrix{T}
+    b::Vector{T}
+    c::Vector{T}
+end
+function StateSpace(A, b, c)
+    T = promote_type(eltype(A), eltype(b), eltype(c))
+    return StateSpace{T}(A, b, c)
 end
 
 "Number of linear states a transfer function needs (0 for a plain number)."
