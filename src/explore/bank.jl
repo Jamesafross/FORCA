@@ -178,7 +178,7 @@ function bank_add!(cfg; name, from="", note="", replace=false)
         other == name && continue
         _same_set(e, f, probe, "/") && error("This set is already in $f as \"$other\"")
     end
-    level = (!isempty(m.inputs) || !isempty(m.diffusion)) ? "field" : "mass"
+    level = is_spatial(m) ? "field" : "mass"
     label = regime(level_from_config(cfg, level), p).label
     entry = Dict{String,Any}(
         "model" => relpath(model_path, dirname(file)),

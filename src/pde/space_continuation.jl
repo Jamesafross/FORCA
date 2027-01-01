@@ -129,6 +129,7 @@ function explore_space(
             m, p; points=space.points, boundary=space.boundary, dimensions=space.dimensions
         ),
     )
+    _warn_coarse_advection(G, p)
     s1 = Symbol(param1)
     opts = _grid_opts(G, range1, settings, space)
     # a branch has to start inside the range
@@ -181,6 +182,7 @@ function explore_space(
         isnothing(pb) || push!(patterns, (from=sp, branch=pb))
     end
     any(t -> t.type == :nd, turing) &&
+        !has_advection(m) &&
         @info "Some Turing points are double (periodic or 2D domains have pairs of modes): their patterns are not followed. Use boundary = \"neumann\" in 1D to follow them."
     return (;
         model=m,
@@ -210,15 +212,17 @@ function summarize_space(res; io=stdout)
     )
     println(
         io,
-        "== Steady-state branches (homogeneous unless the boundary is Dirichlet): ",
+        "== Steady-state branches (homogeneous unless the boundary is Dirichlet",
+        has_advection(G.model) ? ", or a wall stops the flow): " : "): ",
         length(res.homogeneous),
     )
     for (b, br) in enumerate(res.homogeneous), sp in br.specialpoint
         sp.type in (:fold, :hopf, :bp, :nd) || continue
-        # between fixed boundary values a new branch need not be a Turing pattern
+        # a new branch need not be a Turing pattern from a state that is not uniform, and
+        # never is one with advection
         name = if sp.type in (:bp, :nd)
             (
-                if G.grid.boundary == :dirichlet
+                if G.grid.boundary == :dirichlet || has_advection(G.model)
                     "branch point"
                 else
                     "Turing (pattern) point"
@@ -231,6 +235,12 @@ function summarize_space(res; io=stdout)
         end
         println(io, "  branch $b: $name at $s1 = $(round(sp.param, sigdigits = 6))")
     end
+    has_advection(G.model) &&
+        G.grid.boundary == :periodic &&
+        println(
+            io,
+            "  Patterns move in a model with advection, so they start at Hopf points. Follow one with forca continue wave (1D).",
+        )
     println(io, "== Pattern branches: ", length(res.patterns))
     for (i, pt) in enumerate(res.patterns)
         br = pt.branch
@@ -345,27 +355,30 @@ end
 # Simulation
 
 # The homogeneous steady state chosen by `which_state`, and the grid state to
-# start from: that state, bent to the boundary values if they are fixed
+# start from: that state, bent to the boundary values if they are fixed, or to the walls that
+# stop the flow in a model with advection
 function _steady_grid_start(G::GridModel, m, p, sc, steady)
     states = find_steady_states(m, p; settings=steady)
     isempty(states) && error("No homogeneous steady state for these parameters")
     g = G.grid
-    fs = FieldSettings(grid_modes(g, domain_length(m, p)))
-    probes = [field_probe(u, m, p, fs) for u in states]
+    bent = g.boundary == :dirichlet || (has_advection(m) && g.boundary != :periodic)
+    probes = if isempty(no_wavenumbers(m, g))
+        fs = FieldSettings(grid_modes(g, domain_length(m, p)))
+        [field_probe(u, m, p, fs) for u in states]
+    else
+        println("Without space:")
+        [mass_probe(u, m, p) for u in states]
+    end
     describe_states(m, states, probes)
     i = pick_state(states, probes, get(sc, "which_state", 1))
     u = states[i]
     println("Using steady state $i")
     U0 = homogeneous_grid_state(G, u)
-    if g.boundary == :dirichlet
-        # the homogeneous state does not meet the boundary values: start from the steady
-        # profile
+    if bent
+        # the homogeneous state is not steady at the boundary: start from the steady profile
         U1, ok = grid_newton(G, p, U0)
         if ok
-            (
-                U0=U1;
-                println("Starting from the steady profile that meets the boundary values")
-            )
+            (U0=U1; println("Starting from the steady profile between the walls"))
         else
             @warn "No steady profile found near the homogeneous state; starting from the homogeneous state"
         end
@@ -401,6 +414,7 @@ function simulate_space(
             m, p; points=space.points, boundary=space.boundary, dimensions=space.dimensions
         ),
     )
+    _warn_coarse_advection(G, p)
     given = initial_setting(sc) != "steady_state"
     if given
         u = initial_state(m, p, sc)

@@ -6,7 +6,9 @@
 # that moves with it, so nothing is simulated: shape and speed are solved for
 # together with Newton's method,
 #
-#   0 = s U'(ξ) + f(U(ξ), ψ(ξ)),   ψ_j = w_j ⊗ s_j(U)   (delays included).
+#   0 = s U'(ξ) + f(U(ξ), ψ(ξ)),   ψ_j = w_j ⊗ s_j(U)   (delays included),
+#
+# in a PDE with D U'' + C U' for diffusion and advection.
 #
 # Harmonic e^{ihkξ} of the wave is e^{ihk(x - st)} in the laboratory, a
 # perturbation with growth rate λ = -ihks, so the input it gives is exactly
@@ -163,11 +165,9 @@ function _wave_local(m::Model, p, g::WaveGrid, U, P, s)
         m.local_rhs_iip(du, U[x, :], P[x, :], p)
         F[x, :] .+= du
     end
-    for (i, D) in enumerate(diffusion_coefficients(m, p))
-        if !iszero(D)
-            F[:, i] .+= D .* _wave_slope(g, _wave_slope(g, U[:, i:i]))[:, 1]
-        end
-    end
+    D = diffusion_matrix(m, p)
+    any(!iszero, D) && (F .+= _wave_slope(g, _wave_slope(g, U)) * transpose(D))
+    has_advection(m) && (F .+= _wave_slope(g, U) * transpose(advection_matrices(m, p)[1]))
     return F
 end
 
@@ -234,13 +234,21 @@ function _core_matrix!(
     hs = _wave_harmonics(g)
     rows(a) = ((a - 1) * N + 1):(a * N)
     fill!(J, 0)
-    D = Float64.(diffusion_coefficients(m, L.p))
+    D, C = diffusion_matrix(m, L.p), advection_matrices(m, L.p)[1]
     slopes = im .* (g.k .* hs .+ q)
     K = zeros(T, N, N)
     for (a, i) in enumerate(sp.core)
-        J[rows(a), rows(a)] .+= _circulant!(K, L.s .* slopes .+ D[i] .* slopes .^ 2 .- μ)
-        for (b, l) in enumerate(sp.core), x in 1:N
-            J[(a - 1) * N + x, (b - 1) * N + x] += L.Js[x][i, l]
+        J[rows(a), rows(a)] .+= _circulant!(
+            K, (L.s + C[i, i]) .* slopes .+ D[i, i] .* slopes .^ 2 .- μ
+        )
+        for (b, l) in enumerate(sp.core)
+            for x in 1:N
+                J[(a - 1) * N + x, (b - 1) * N + x] += L.Js[x][i, l]
+            end
+            (l == i || (iszero(D[i, l]) && iszero(C[i, l]))) && continue
+            J[rows(a), rows(b)] .+= _circulant!(
+                K, C[i, l] .* slopes .+ D[i, l] .* slopes .^ 2
+            )
         end
     end
     nl + ni == 0 && return J

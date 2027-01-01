@@ -567,7 +567,7 @@ function labelled_state(m::Model, p, fs::FieldSettings, label; steady=SteadyStat
     best, g = nothing, Inf
     all_modes = [spectra(field_level(m, fs), u, p, fs.ks) for u in states]
     curves = [first.(λs) for λs in all_modes]
-    labels = [linear_label(fs.ks, λs) for λs in all_modes]
+    labels = [linear_label(fs.ks, λs; one_way=has_advection(m)) for λs in all_modes]
     matches(l) =
         if label != "static"
             l == label

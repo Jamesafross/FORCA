@@ -98,6 +98,7 @@ include("continuation/diagram.jl")
 
 # PDEs on a grid
 include("simulation/progress.jl")
+include("pde/operators.jl")
 include("pde/space.jl")
 include("pde/releases.jl")
 include("pde/space_continuation.jl")

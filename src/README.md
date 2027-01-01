@@ -9,7 +9,7 @@ One folder for each kind of work. Every file starts with a comment that says wha
 | `delays/` | eigenvalues, simulation and continuation of delay equations | `delays.jl` |
 | `continuation/` | follows steady states, limit cycles, patterns and waves, and finds their bifurcations | `continuation.jl` |
 | `simulation/` | runs a model in time: at a point, on a ring, on a sheet | `simulate.jl` |
-| `pde/` | puts a reaction–diffusion model on a grid, then follows or simulates it | `space.jl` |
+| `pde/` | puts a PDE on a grid, then follows or simulates it; every derivative in space is made of the gradient and divergence in `operators.jl` | `space.jl` |
 | `explore/` | samples and sweeps parameter space, and keeps the sets worth keeping | `sample.jl` |
 | `commandline/` | the commands: what you type, and the function that each one runs | `commands.jl` |
 

@@ -72,6 +72,13 @@ function _pattern_inputs(m::Model, p, U, Ks)
     return P
 end
 
+# With advection patterns move
+function _check_standing(m::Model)
+    return has_advection(m) && error(
+        "Patterns move in a model with advection: follow them with forca continue wave"
+    )
+end
+
 "Residual of the static pattern equations; `U` is point × variable."
 function pattern_residual(m::Model, p, g::HalfWave, U)
     P = _pattern_inputs(m, p, U, _static_kernels(m, p, g))
@@ -80,11 +87,9 @@ function pattern_residual(m::Model, p, g::HalfWave, U)
         m.local_rhs_iip(du, U[x, :], P[x, :], p)
         F[x, :] .= du
     end
-    for (i, D) in enumerate(diffusion_coefficients(m, p))
-        if !iszero(D)
-            F[:, i] .-= D .* (g.C * ((g.k .* (0:g.H)) .^ 2 .* (g.T * U[:, i])))
-        end
-    end
+    _check_standing(m)
+    D = diffusion_matrix(m, p)
+    any(!iszero, D) && (F .-= (g.C * ((g.k .* (0:g.H)) .^ 2 .* (g.T * U))) * transpose(D))
     return F
 end
 
@@ -107,10 +112,11 @@ function _pattern_jacobian!(J, m::Model, p, g::HalfWave, U)
     _add_pattern_terms!(
         J, _matrices(x -> m.local_jac_oop(U[x, :], P[x, :], p), 1:M), Bs, Ss, Ks, M, n
     )
-    for (i, D) in enumerate(diffusion_coefficients(m, p))
-        iszero(D) && continue
-        r = ((i - 1) * M + 1):(i * M)
-        J[r, r] .-= D .* (g.C * ((g.k .* (0:g.H)) .^ 2 .* g.T))
+    D = diffusion_matrix(m, p)
+    rows(i) = ((i - 1) * M + 1):(i * M)
+    for j in 1:n, i in 1:n
+        iszero(D[i, j]) && continue
+        J[rows(i), rows(j)] .-= D[i, j] .* (g.C * ((g.k .* (0:g.H)) .^ 2 .* g.T))
     end
     return J
 end

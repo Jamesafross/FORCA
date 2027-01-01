@@ -12,7 +12,7 @@ automatic bifurcation exploration on top of
 - sensitivity scans, Latin-hypercube sampling labelled by regime, sweeps
 - a staged pipeline: select → events → simulate just past each bifurcation with the matching mode
 - delay differential equations: write `x(t - tau)` in an equation; exact stability from the characteristic equation, simulation with DelayDiffEq.jl, continuation of equilibria, folds and Hopf points
-- reaction–diffusion PDEs: add `diffusion` and a `space` section; Turing analysis, continuation of patterns on a grid, simulation in 1D and 2D and on maps
+- PDEs: add a `space` section and `diffusion`, or write `laplacian(u)`, `dx(u)` and `dy(u)` in the equations (diffusion, advection, cross-diffusion); Turing analysis, continuation of patterns on a grid, simulation in 1D and 2D and on maps
 - spatial DDEs: delays on a grid, and neural fields with both conduction and fixed delays
 - simulation of the point model, of the field on a ring or a 2D sheet, and of PDEs on their grid
 

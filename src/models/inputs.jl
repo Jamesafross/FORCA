@@ -84,6 +84,41 @@ end
 """
     diffusion_coefficients(m, p)
 
-Diffusion coefficient of each variable (0 for variables without diffusion).
+Diffusion coefficient of each variable (0 for variables without diffusion). An error for a
+model with cross-diffusion, which has a matrix of them ([`diffusion_matrix`](@ref)).
 """
-diffusion_coefficients(m::Model, p) = m.diffusion_oop([x for x in values(p)])
+function diffusion_coefficients(m::Model, p)
+    m.cross_diffusion && error(
+        "This does not work for a model with cross-diffusion (the laplacian of one variable in the equation of another)",
+    )
+    return diag(diffusion_matrix(m, p))
+end
+
+"""
+    diffusion_matrix(m, p)
+
+The matrix D of diffusion coefficients: equation i has Σⱼ Dᵢⱼ ∇²uⱼ.
+"""
+diffusion_matrix(m::Model, p) = m.diffusion_oop([x for x in values(p)])
+
+"""
+    advection_matrices(m, p)
+
+The matrices `(Cx, Cy)` of the coefficients of first derivatives in space: equation i has
+Σⱼ Cxᵢⱼ ∂uⱼ/∂x + Cyᵢⱼ ∂uⱼ/∂y. A variable carried to the right at speed c has Cxᵢᵢ = -c.
+"""
+function advection_matrices(m::Model, p)
+    C, n = m.advection_oop([x for x in values(p)]), length(m.variables)
+    return C[:, 1:n], C[:, (n + 1):end]
+end
+
+"Does model `m` have first derivatives in space (`dx`, `dy`)?"
+has_advection(m::Model) = any(m.advection)
+
+"Is anything in model `m` coupled in space: field inputs, or derivatives in space?"
+function is_spatial(m::Model)
+    return !isempty(m.inputs) ||
+           !isempty(m.diffusion) ||
+           m.cross_diffusion ||
+           has_advection(m)
+end

@@ -11,6 +11,10 @@
 The rightmost eigenvalues at each wavenumber of `ks`, one of each complex pair (Im λ ≥ 0),
 the one with the largest real part first. All of them without discrete delays; with
 delays, or on a sheet with conduction delays, those that grow and the next few.
+
+With advection the eigenvalues at e^{ikx} are no pairs: λ and its conjugate are then waves
+that run opposite ways. All are kept as they are, with the sign of Im λ
+([`runs_one_way`](@ref)).
 """
 function spectra(L::Level, u, p, ks)
     λs = if isnothing(L.field)
@@ -19,8 +23,12 @@ function spectra(L::Level, u, p, ks)
     else
         dispersion_spectra(u, L.model, p, FieldSettings(ks))
     end
+    runs_one_way(L) && return [sort(ComplexF64.(λ); by=real, rev=true) for λ in λs]
     return [_upper_half(λ) for λ in λs]
 end
+
+"Is a wave to the right different from one to the left, as it is with advection?"
+runs_one_way(L::Level) = !isnothing(L.field) && has_advection(L.model)
 
 function _upper_half(λs)
     # a real eigenvalue may carry a rounding error in its imaginary part
@@ -33,10 +41,14 @@ end
 
 # Which eigenvalue of `b` (at kb) continues each one of `a` (at ka); 0 where that is not
 # clear. `slopes` are the rates of change with k at ka (NaN: unknown). A real eigenvalue is
-# never continued by a complex one: where two real ones become a pair, both curves end.
-function _continue_modes(a, slopes, b, h)
+# never continued by a complex one: where two real ones become a pair, both curves end. With
+# `one_way` (runs_one_way) there are no pairs, and Im λ passes through 0 like any other value.
+function _continue_modes(a, slopes, b, h; one_way=false)
     guess = [isnan(s) ? λ : λ + h * s for (λ, s) in zip(a, slopes)]
-    distance(i, j) = _is_complex(a[i]) == _is_complex(b[j]) ? abs(guess[i] - b[j]) : Inf
+    function distance(i, j)
+        alike = one_way || _is_complex(a[i]) == _is_complex(b[j])
+        return alike ? abs(guess[i] - b[j]) : Inf
+    end
     D = [distance(i, j) for i in eachindex(a), j in eachindex(b)]
     next = zeros(Int, length(a))
     (isempty(a) || isempty(b)) && return next
@@ -57,15 +69,15 @@ function _continue_modes(a, slopes, b, h)
 end
 
 # The same with wavenumbers in between, from `at(k)`, where a growing mode is not clear
-function _link_modes(at, ka, a, slopes, kb, b; depth=5)
+function _link_modes(at, ka, a, slopes, kb, b; depth=5, one_way=false)
     h = kb - ka
-    next = _continue_modes(a, slopes, b, h)
+    next = _continue_modes(a, slopes, b, h; one_way)
     unclear = any(i -> next[i] == 0 && real(a[i]) > 0, eachindex(a))
     if unclear && depth > 0 && !isnothing(at)
         km = (ka + kb) / 2
         m = at(km)
-        first_half, s = _link_modes(at, ka, a, slopes, km, m; depth=depth - 1)
-        second_half, s = _link_modes(at, km, m, s, kb, b; depth=depth - 1)
+        first_half, s = _link_modes(at, ka, a, slopes, km, m; depth=depth - 1, one_way)
+        second_half, s = _link_modes(at, km, m, s, kb, b; depth=depth - 1, one_way)
         next = [i == 0 ? 0 : second_half[i] for i in first_half]
         return next, s
     end
@@ -79,14 +91,14 @@ function _link_modes(at, ka, a, slopes, kb, b; depth=5)
 end
 
 """
-    mode_curves(ks, λs; at = nothing)
+    mode_curves(ks, λs; at = nothing, one_way = false)
 
 The curves λ(k) of the separate modes in the [`spectra`](@ref) `λs`: vectors with a value for
 each of `ks`, NaN where the mode is not followed. A curve ends where two real eigenvalues
 become a complex pair, or where it is not clear which eigenvalue continues it, even at the
-wavenumbers in between that `at(k)` gives.
+wavenumbers in between that `at(k)` gives. `one_way`: see [`runs_one_way`](@ref).
 """
-function mode_curves(ks, λs; at=nothing)
+function mode_curves(ks, λs; at=nothing, one_way=false)
     n = length(ks)
     curves = Vector{ComplexF64}[]
     blank() = fill(ComplexF64(NaN), n)
@@ -95,7 +107,9 @@ function mode_curves(ks, λs; at=nothing)
     for i in 1:n
         own = zeros(Int, length(λs[i]))
         if i > 1
-            next, slopes = _link_modes(at, ks[i - 1], λs[i - 1], slopes, ks[i], λs[i])
+            next, slopes = _link_modes(
+                at, ks[i - 1], λs[i - 1], slopes, ks[i], λs[i]; one_way
+            )
             for (a, b) in pairs(next)
                 if b > 0
                     own[b] = owner[a]
@@ -220,7 +234,7 @@ function ranked_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only
     add_peaks!(fastest, true)
     n_modes = maximum(length, λs)
     if n_modes > 1
-        for curve in mode_curves(ks, λs; at)
+        for curve in mode_curves(ks, λs; at, one_way=runs_one_way(L))
             add_peaks!(curve, false)
         end
     end
@@ -238,16 +252,16 @@ short waves ([`is_flat`](@ref), [`is_unselective`](@ref)) gives one `:local` pro
 function unstable_modes(L::Level, u, p)
     ks = _level_ks(L)
     λs = spectra(L, u, p, ks)
-    return unstable_modes(ks, λs; at=k -> spectra(L, u, p, [k])[1])
+    return unstable_modes(ks, λs; at=k -> spectra(L, u, p, [k])[1], one_way=runs_one_way(L))
 end
 
-function unstable_modes(ks, λs::AbstractVector{<:AbstractVector}; at=nothing)
+function unstable_modes(ks, λs::AbstractVector{<:AbstractVector}; at=nothing, one_way=false)
     fastest = first.(λs)
     out = unstable_modes(ks, fastest)
     isempty(out) && return out
     is_local = out[1].type == :local
     hidden = Probe[]
-    for curve in mode_curves(ks, λs; at)
+    for curve in mode_curves(ks, λs; at, one_way)
         g = real.(curve)
         any(>(0), g) || continue
         if !any(isnan, g) && (is_flat(curve) || is_unselective(curve))

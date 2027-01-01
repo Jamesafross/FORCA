@@ -112,7 +112,7 @@ function generator_matrix(A0, As, τs, N)
     n = size(A0, 1)
     τmax = maximum(τs)
     x, D = chebyshev_differentiation(N)
-    G = zeros(n * (N + 1), n * (N + 1))
+    G = zeros(eltype(A0), n * (N + 1), n * (N + 1))
     blk(i) = ((i - 1) * n + 1):(i * n)
     # rows 2..N+1: derivative of the history, d/dθ = (2/τmax) d/dx
     for i in 2:(N + 1), j in 1:(N + 1)
@@ -179,7 +179,8 @@ function delay_eigen(
     A0, As, τs; settings=DelaySpectrumSettings(), nev=settings.n_polish, growing=false
 )
     n = size(A0, 1)
-    A0 = Matrix{Float64}(A0)
+    # complex for a mode that is carried along in space (advection)
+    A0 = A0 isa AbstractMatrix{<:Complex} ? Matrix{ComplexF64}(A0) : Matrix{Float64}(A0)
     keep = Int[]
     for (j, τ) in enumerate(τs)
         τ < 0 && error("Negative delay τ = $τ")
@@ -204,11 +205,12 @@ function delay_eigen(
         v0 = svd(characteristic_matrix(A0, As, τs, λ0)).V[:, end]
         λ, v, ok = polish_root(A0, As, τs, λ0, v0)
         ok || continue
-        # a root's conjugate is a root too; keep each once
+        # a root's conjugate is a root too if A₀ is real; keep each once
         any(x -> abs(x - λ) <= 1e-8 * (1 + abs(λ)), λs) && continue
         push!(λs, λ)
         push!(V, v)
-        if abs(imag(λ)) > 1e-10 * (1 + abs(λ)) &&
+        if eltype(A0) <: Real &&
+            abs(imag(λ)) > 1e-10 * (1 + abs(λ)) &&
             !any(x -> abs(x - conj(λ)) <= 1e-8 * (1 + abs(λ)), λs)
             push!(λs, conj(λ))
             push!(V, conj.(v))

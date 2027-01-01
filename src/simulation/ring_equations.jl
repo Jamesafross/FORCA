@@ -11,7 +11,7 @@
 #   sin k_m x}: Ŵ(k, λ) is realised as ż = A(k) z + b ŝ, ψ̂ = c(k)·z
 #   (no delays: ψ̂ = Ŵ(k) ŝ). Cos and sin parts obey the same equations
 #   because Ŵ depends on k only through k²;
-# - diffusion is applied spectrally (-D k²);
+# - diffusion and advection are applied spectrally (-D k², ik C);
 # - the local equations are the model's own, evaluated at each grid point.
 # Linearising this system about a homogeneous state gives exactly
 # field_matrix(u, m, p, k_m) for every ring mode, so growth rates measured
@@ -51,6 +51,17 @@ function RingGrid(L, N)
     return RingGrid(Float64(L), N, x, S, inv(S), kcol)
 end
 
+# The Fourier coefficients of the slope, from those of the function
+function _ring_slope!(c, g::RingGrid)
+    c[1] = 0.0
+    for j in 2:2:(g.N - 2)
+        k = g.kcol[j]
+        c[j], c[j + 1] = k * c[j + 1], -k * c[j]
+    end
+    c[g.N] = 0.0          # the slope of the shortest wave is 0 at every point
+    return c
+end
+
 "Columns of ring mode `j`: `(cos column, sin column)`; the sin column is 0 for j = 0."
 mode_columns(g::RingGrid, j) = j == 0 ? (1, 0) : (2j, 2j + 1)
 
@@ -76,7 +87,9 @@ struct FieldRHS{P}
     p::P
     g::RingGrid
     inputs::Vector{InputOnRing}
-    D::Vector{Float64}
+    # diffusion and advection coefficients, diffusion_matrix and advection_matrices
+    D::Matrix{Float64}
+    C::Matrix{Float64}
     len::Int
     # work buffers
     # N × n_inputs, sources on the grid
@@ -128,7 +141,8 @@ function field_rhs(m::Model, p, g::RingGrid; edges=nothing)
             off += nz * N
         end
     end
-    D = Float64.(diffusion_coefficients(m, p))
+    D, C = Float64.(diffusion_matrix(m, p)), Float64.(advection_matrices(m, p)[1])
+    m.advection[2] && error("Model \"$(m.name)\" uses dy, which needs 2D, not a ring")
     nb = max(ni, 1)
     τs = delay_values(m, p)
     return FieldRHS(
@@ -137,6 +151,7 @@ function field_rhs(m::Model, p, g::RingGrid; edges=nothing)
         g,
         ins,
         D,
+        C,
         off,
         zeros(N, nb),
         zeros(N, nb),
@@ -240,14 +255,25 @@ function field_eval!(du, y, lagged, F::FieldRHS)
             du[(i - 1) * N + x] = F.duloc[i]
         end
     end
-    # diffusion, spectrally
-    for i in 1:n
-        iszero(F.D[i]) && continue
-        rng = ((i - 1) * N + 1):(i * N)
-        mul!(F.tmp, g.T, view(y, rng))
+    # diffusion and advection, spectrally
+    rows(i) = ((i - 1) * N + 1):(i * N)
+    for j in 1:n
+        any(!iszero, view(F.D, :, j)) || continue
+        mul!(F.tmp, g.T, view(y, rows(j)))
         F.tmp .*= g.kcol .^ 2
         mul!(F.tmp2, g.S, F.tmp)
-        @views du[rng] .-= F.D[i] .* F.tmp2
+        for i in 1:n
+            iszero(F.D[i, j]) || (@views du[rows(i)] .-= F.D[i, j] .* F.tmp2)
+        end
+    end
+    for j in 1:n
+        any(!iszero, view(F.C, :, j)) || continue
+        mul!(F.tmp, g.T, view(y, rows(j)))
+        _ring_slope!(F.tmp, g)
+        mul!(F.tmp2, g.S, F.tmp)
+        for i in 1:n
+            iszero(F.C[i, j]) || (@views du[rows(i)] .+= F.C[i, j] .* F.tmp2)
+        end
     end
     absorb!(du, y, F.edges)
     return du

@@ -266,7 +266,7 @@ function _critical_mode(m::Model, p, u, k)
         coupling = m.input_jac_oop(u, ψ, p)[:, j] * m.source_jac_oop(u, p)[j, :]'
         A .+= _static_transfer(inp, p, k) .* coupling
     end
-    A .-= Diagonal(Float64.(diffusion_coefficients(m, p)) .* k^2)
+    A .-= k^2 .* diffusion_matrix(m, p)
     return svd(A).V[:, end]
 end
 

@@ -159,8 +159,9 @@ end
 function _local_peak(P::_Plane, type, u, q, near)
     L, k0 = P.L, near.k
     at(k) = spectra(L, u, q, [k])[1]
-    closest(λs) =
-        isempty(λs) ? nothing : λs[argmin(abs.(λs .- complex(near.growth, near.ω)))]
+    # the Probe has no sign of ω
+    unlike(λ) = abs(complex(real(λ), abs(imag(λ))) - complex(near.growth, near.ω))
+    closest(λs) = isempty(λs) ? nothing : λs[argmin(unlike.(λs))]
     if type in (:hopf, :real) || isnothing(L.field)
         λ = closest(filter(z -> (_is_complex(z) ? :hopf : :real) == type, at(0.0)))
         return isnothing(λ) ? :gone : Probe(real(λ), type, abs(imag(λ)), 0.0)
@@ -188,7 +189,15 @@ function _local_peak(P::_Plane, type, u, q, near)
         j = findfirst(==(curve[middle]), λs[middle])
         i = middle
         while 1 <= i + side <= length(ks)
-            next, slopes = _link_modes(at, ks[i], λs[i], slopes, ks[i + side], λs[i + side])
+            next, slopes = _link_modes(
+                at,
+                ks[i],
+                λs[i],
+                slopes,
+                ks[i + side],
+                λs[i + side];
+                one_way=runs_one_way(L),
+            )
             next[j] == 0 && break
             j = next[j]
             i += side

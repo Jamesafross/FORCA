@@ -194,22 +194,6 @@ end
     @test_throws ErrorException run("field.dimension=2")
 end
 
-# The same without inputs, in a PDE: z' = (μ + iω)z - (1 + iβ)|z|²z + D∇²z has the exact
-# waves r e^{i(kx - Ωt)}, r² = μ - Dk², Ω = βr² - ω
-const DIFFUSIVE_WAVES = """
-name: diffusive-waves
-parameters: {mu: 1.0, omega: -1.0, b: 3.0, D: 1.0, L: 25.0}
-variables:
-  u: [-2.0, 2.0]
-  v: [-2.0, 2.0]
-equations:
-  u: mu*u - omega*v - (u^2 + v^2)*(u - b*v)
-  v: mu*v + omega*u - (u^2 + v^2)*(v + b*u)
-diffusion: {u: D, v: D}
-space: {length: L, points: 100, boundary: periodic, dimensions: 1}
-record: [u, v]
-"""
-
 @testset "travelling waves of a PDE" begin
     dir = mktempdir()
     write(joinpath(dir, "diffusive-waves.yaml"), DIFFUSIVE_WAVES)

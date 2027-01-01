@@ -127,10 +127,9 @@ function _perturbation_matrix(m::Model, p, P, U, points, E, ks; rate=nothing)
         end
         off += N * nz[j]
     end
-    for (i, D) in enumerate(diffusion_coefficients(m, p))
-        if !iszero(D)
-            A[rows(i), rows(i)] .-= D .* (E * (ks .^ 2 .* Ei))
-        end
+    D = diffusion_matrix(m, p)
+    for l in 1:n, i in 1:n
+        iszero(D[i, l]) || (A[rows(i), rows(l)] .-= D[i, l] .* (E * (ks .^ 2 .* Ei)))
     end
     return A
 end

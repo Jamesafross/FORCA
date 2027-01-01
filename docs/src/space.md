@@ -32,7 +32,7 @@ diffusion:          # ∂u/∂t = reaction + D ∇²u
 space:
   length: L         # a parameter (so it can be continued) or a number
   points: 80        # grid points per side
-  boundary: neumann # neumann (no flux), periodic or dirichlet
+  boundary: neumann # neumann (nothing crosses), periodic or dirichlet
   dimensions: 1     # 1 or 2 (the square [0, L]²)
 ```
 
@@ -48,6 +48,69 @@ space:
 
 `points`, `boundary` and `dimensions` can be changed from the parameter file
 (`[space] points = 120`, or `SET="space.points=120"`).
+
+### [Derivatives in the equations](@id derivatives_in_space)
+
+The derivatives can also be written in the equations themselves, as on paper:
+
+| in an equation | means |
+|---|---|
+| `laplacian(u)` | ∇²u, that is ∂²u/∂x² (+ ∂²u/∂y² in 2D) |
+| `dx(u)` | ∂u/∂x |
+| `dy(u)` | ∂u/∂y, in 2D |
+
+`u: f + Du*laplacian(u)` is the same as `diffusion: u: Du`, which stays as the short
+form. What `diffusion` can't say:
+
+- **Advection**: `-c*dx(u)` carries `u` to the right at speed `c`, and
+  `-cx*dx(u) - cy*dy(u)` in any direction in 2D.
+- **Cross-diffusion**: `laplacian(v)` in the equation of `u`.
+
+Each takes the name of one variable, and can be multiplied by parameters and numbers only. So
+`u*dx(u)`, `laplacian(u^2)` and a diffusion coefficient that depends on `u` are refused.
+`laplacian`, `dx` and `dy` can't be names of variables or parameters in a PDE model. In a
+[neural field](@ref "Field instabilities") only the laplacian of an equation's own variable is allowed.
+
+An example is `vegetation-stripes`, Klausmeier's model of plants `n` and water `w` on a dry
+hillside. Water runs downhill, plants only spread their seeds:
+
+```yaml
+equations:
+  w: a - w - w*n^2 + v*dx(w)          # x points uphill, so this runs downhill
+  n: w*n^2 - m*n + laplacian(n)
+space:
+  length: L
+  points: 200
+  boundary: periodic
+```
+
+```
+forca check vegetation-stripes           # the even cover of plants is unstable to waves
+forca sim space vegetation-stripes       # it breaks up into stripes that climb the hill
+forca continue wave vegetation-stripes   # the stripes as the rain a changes, with their speed
+```
+
+![Stripes of plants that climb a hillside](assets/vegetation-stripes.png)
+
+Six stripes on this hillside start at a = 3.24 and last down to a = 0.66. The even cover needs a > 2m = 0.9,
+so in stripes the plants survive on less rain.
+
+**Advection changes what can be asked.**
+
+- *Walls.* `neumann` means that nothing crosses the wall, neither by diffusion nor by
+  advection: c u − D ∂u/∂x = 0, not just ∂u/∂x = 0. What flows against a wall piles up
+  there, so the uniform state is no longer steady, and Forca looks for the steady profile
+  instead. With `dirichlet`, a variable that is carried along but doesn't diffuse only
+  feels the value at the wall where it flows in.
+- *Growth rates.* `check`, `field`, `onset` and the other commands that work with wavenumbers need
+  `boundary: periodic` and one dimension, and say so otherwise. If everything drifts at the
+  same speed no growth rate changes: it is the same system seen from a moving frame.
+  Differences in speed are what can make a uniform state unstable.
+- *Patterns move*, so a Turing pattern becomes a Turing–Hopf wave. Follow it with
+  `forca continue wave`; a speed below 0 means that it runs to the left. On the grid,
+  `forca continue` reports where they start as Hopf points.
+- *2D.* `forca sim space` and `forca continue` work. Growth rates at each wavenumber don't yet,
+  because they depend on the direction.
 
 ### [Map-shaped domains](@id map_domains)
 
@@ -106,11 +169,20 @@ amount = 100.0                # add this much in total, or  value = 1.0  to set 
 
 ### How it is solved
 
-The PDE is discretised by the method of lines with the second-order
-finite-difference Laplacian ([`SpaceGrid`](@ref)). The Laplacian is built on
-the unit domain and scaled by 1/L², so the domain length is an ordinary
+The PDE is discretised by the method of lines. All derivatives are made of two
+operators ([`Forca.Operators`](@ref)): the gradient, from the grid points to the faces halfway
+between them, and the divergence, from the faces back to the points. The Laplacian is the
+divergence of the gradient, which is the usual second-order one. They are built on
+the unit domain and scaled by 1/L² or 1/L, so the domain length is an ordinary
 parameter. The grid system has an exact sparse Jacobian, assembled from the
 model's symbolic local Jacobian ([`grid_jacobian`](@ref)).
+
+For advection the value on a face is taken from the parabola through its two neighbours and one
+more point upstream (third-order upwind, [`Forca.derivative_matrix`](@ref)). Plain
+central differences leave a trail of false ripples behind a steep front; this doesn't, though the
+front itself can overshoot by a few percent of its height. If the grid is too coarse
+for the thinnest layers that advection makes (D/c wide), Forca warns and says how
+many points are enough.
 
 ### Commands
 
