@@ -1,23 +1,5 @@
 # Travelling waves of a field with conduction delays (forca continue wave), against the exact
-# waves of the model below
-
-# z = u + iv with z' = (μ + iω)z - |z|²z + A w ⊗ z has the exact waves z = r e^{i(kx - Ωt)}:
-#   r² = μ + A Re Ŵ,  -Ω = ω + A Im Ŵ,  Ŵ = Ŵ(k, -iΩ) with the conduction delays
-const PLANE_WAVES = """
-name: plane-waves
-parameters: {mu: 0.5, omega: -1.0, A: 1.5, sigma: 1.0, c: 2.0}
-variables:
-  u: [-2.0, 2.0]
-  v: [-2.0, 2.0]
-equations:
-  u: mu*u - omega*v - (u^2 + v^2)*u + A*Pu
-  v: mu*v + omega*u - (u^2 + v^2)*v + A*Pv
-field:
-  inputs:
-    Pu: {source: u, kernel: exponential, scale: sigma, speed: c}
-    Pv: {source: v, kernel: exponential, scale: sigma, speed: c}
-record: [u, v]
-"""
+# waves of PLANE_WAVES (helpers.jl)
 
 @testset "travelling waves with an exact solution" begin
     dir = mktempdir()
