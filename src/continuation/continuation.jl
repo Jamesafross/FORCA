@@ -267,36 +267,51 @@ end
 
 A Newton callback for `continuation` that refuses a step which lands on another branch.
 
-The equations of a step only ask for a steady state in the plane at the end of the step
-along the predicted direction. Other branches cross that plane too, and near a fold Newton
-can converge to one of them. A step along the branch is corrected by little compared with
-its length, so one that is corrected by more than its length is refused. BifurcationKit then
+The equations of a step only ask for a solution in the plane at the end of the step along
+the predicted direction. Other branches cross that plane too, and near a fold Newton can
+converge to one of them. A step along the branch is corrected by little compared with its
+length, so one that is corrected by more than its length is refused. BifurcationKit then
 tries it again, shorter. A correction below a quarter of `dsmax` is always accepted: in a
 sharp bend the direction, the line through the last two points, is off however short the
 step.
+
+Newton is also stopped as soon as it is ten times further away than that: where it runs
+away, the linear equations can become singular, and that error would end the whole branch.
+
+Not for branches of limit cycles: there it refuses good steps as well (Morris–Lecar), and
+the branch then turns back on itself.
 """
 mutable struct StaysOnBranch
-    start::Vector{Float64}        # the last point: the state, then the parameter
+    start::Vector{Float64}        # the last point: the solution, then the parameter
     predicted::Vector{Float64}    # where the direction leads
-    StaysOnBranch() = new(Float64[], Float64[])
 end
+
+StaysOnBranch() = StaysOnBranch(Float64[], Float64[])
 
 function (stays::StaysOnBranch)(s; fromNewton=false, kwargs...)
     fromNewton && return true     # at the ends of the range: the parameter is fixed
     if s.step == 0
         # the last call of a step does not have z0
         if hasproperty(s, :z0)
-            stays.start, stays.predicted = [s.z0.u; s.z0.p], [s.x; s.p]
+            stays.start = [_flat_solution(s.z0.u); s.z0.p]
+            stays.predicted = [_flat_solution(s.x); s.p]
         end
         return true
     end
-    s.residual <= s.contparams.newton_options.tol || return true
-    correction = _step_length([s.x; s.p], stays.predicted)
-    step = _step_length(stays.predicted, stays.start)
-    return correction <= max(step, s.contparams.dsmax / 4)
+    correction = _step_length([_flat_solution(s.x); s.p], stays.predicted)
+    allowed = max(_step_length(stays.predicted, stays.start), s.contparams.dsmax / 4)
+    converged = s.residual <= s.contparams.newton_options.tol
+    return correction <= (converged ? allowed : 10 * allowed)     # false for NaN
 end
 
-# Length as BifurcationKit measures a step: the mean square over the state, and the parameter
+# The numbers of a solution one after the other. On a curve of folds or Hopf points a
+# solution is a state together with the first parameter (and the frequency).
+_flat_solution(x::AbstractVector) = x
+_flat_solution(x::Number) = [x]
+_flat_solution(x::BK.BorderedArray) = [_flat_solution(x.u); _flat_solution(x.p)]
+
+# Length as BifurcationKit measures a step: the mean square over the solution, and the
+# parameter
 function _step_length(a, b)
     d = a - b
     return sqrt(sum(abs2, @view d[1:(end - 1)]) / (length(d) - 1) + d[end]^2)
@@ -343,13 +358,14 @@ end
 # A simple real eigenvalue crossing zero is reported by BifurcationKit as a branch point
 # (:bp) even when it is a fold (saddle-node), e.g. in one-variable models. Relabel a :bp as
 # :fold when the branch turns round in the parameter there, so that folds are always named
-# and continued as folds.
+# and continued as folds. The same for a :nd where one eigenvalue crosses: a fold where the
+# two real eigenvalues also become a complex pair within the same step.
 function _mark_turning_points!(br)
     ps = br.branch.param
     n = length(ps)
     drop = Int[]
     for (i, sp) in pairs(br.specialpoint)
-        sp.type == :bp || continue
+        sp.type == :bp || (sp.type == :nd && abs(sp.δ[1]) == 1) || continue
         j = sp.idx
         (2 <= j <= n - 1) || continue
         # compare a few steps either side: points located by bisection can repeat a value
@@ -433,6 +449,7 @@ function explore(
                     bothside=Val(true),
                     bdlinsolver=MatrixBLS(),
                     normC=norminf,
+                    callback_newton=StaysOnBranch(),
                     verbosity=settings.verbosity,
                 )
             end
@@ -495,6 +512,7 @@ function explore(
                     o2;
                     detect_codim2_bifurcation=2,
                     normC=norminf,
+                    callback_newton=StaysOnBranch(),
                     verbosity=settings.verbosity,
                 )
             end
