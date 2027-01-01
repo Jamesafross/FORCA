@@ -1,0 +1,62 @@
+# What AUTO-07p found with fitzhugh-nagumo.auto and fitzhugh-nagumo.f90.
+# Written by  make auto-reference NAME=fitzhugh-nagumo ; don't edit by hand.
+[[points]]
+I = 0.0
+L2-NORM = 1.3521504539
+branch = 1
+type = "EP"
+v = -1.1994
+w = -0.6243
+[[points]]
+I = 0.43620417293
+L2-NORM = 0.89783445712
+branch = 1
+type = "HB"
+v = -0.87177978879
+w = -0.21472473599
+[[points]]
+I = 1.3137958269
+L2-NORM = 2.1494518574
+branch = 1
+type = "HB"
+v = 0.87177978863
+w = 1.9647247358
+[[points]]
+I = 2.0
+L2-NORM = 2.8713603818
+branch = 1
+type = "UZ"
+v = 1.3340939878
+w = 2.5426174848
+[[points]]
+I = 0.41674735995
+L2-NORM = 1.0071159044
+"MAX v" = 0.42424308607
+"MAX w" = 0.97249563708
+branch = 2
+period = 19.689733132
+type = "LPC"
+[[points]]
+I = 0.87500000002
+L2-NORM = 1.6490435995
+"MAX v" = 1.7078284949
+"MAX w" = 1.8575759933
+branch = 2
+period = 15.128757438
+type = "UZ"
+[[points]]
+I = 1.3332526401
+L2-NORM = 1.8531757038
+"MAX v" = 1.6766460152
+"MAX w" = 2.1488910086
+branch = 2
+period = 19.689732527
+type = "LPC"
+[[points]]
+I = 1.3137958281
+L2-NORM = 2.1494518513
+"MAX v" = 0.87190316034
+"MAX w" = 1.9647923006
+branch = 2
+period = 12.761847919
+type = "LPC"

@@ -1,0 +1,17 @@
+# What AUTO does: follow the rest state in the applied current I, then the cycles from the
+# first Hopf point. (AUTO's own script language, which is Python.)
+# Follow the steady state in the applied current I, then the cycles from the first Hopf point
+names = dict(unames={1: 'v', 2: 'w'}, parnames={1: 'I', 11: 'period'})
+accuracy = dict(EPSL=1e-9, EPSU=1e-9, EPSS=1e-7, NTST=100, NCOL=4)
+
+# IPS=1: steady states; ISP=2 and ILP=1: find Hopf points and folds; stop at I = 2
+steady = run(e='fitzhugh-nagumo', NDIM=2, IPS=1, ISP=2, ILP=1, ICP=['I'],
+             DS=0.01, DSMIN=1e-4, DSMAX=0.02, NMX=2000, NPR=0, UZSTOP={'I': 2.0},
+             **names, **accuracy)
+
+# IPS=2: limit cycles; also mark I = 0.875. Stop at the third LP, where the cycles have
+# shrunk onto the second Hopf point
+cycles = run(steady('HB1'), IPS=2, ICP=['I', 'period'], DS=0.01, DSMAX=0.05, NMX=2000,
+             UZR={'I': 0.875}, UZSTOP={}, STOP=['LP3'])
+
+save(steady + cycles, 'fitzhugh-nagumo')
