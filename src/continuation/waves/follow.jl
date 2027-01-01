@@ -339,11 +339,10 @@ function _unresolved_text(name, value, H)
 end
 
 function _check_wave_model(m::Model)
-    isempty(m.inputs) &&
-        isempty(m.diffusion) &&
-        error(
-            "Travelling waves need a model in space: a neural field (field.inputs) or a PDE (diffusion)",
-        )
+    is_spatial(m) || error(
+        "Travelling waves need a model in space: a neural field (field.inputs) or a PDE (diffusion, laplacian, dx)",
+    )
+    m.advection[2] && error("Travelling waves are followed in 1D only: the model uses dy")
     field_dimension(m) == 1 ||
         error("Travelling waves are followed on a ring (1D) only: leave out --2d")
     return has_delays(m) &&
@@ -369,6 +368,8 @@ back to the uniform state or `max_steps`. As in [`follow_pattern`](@ref), a bran
 leaves `range` is followed a little further in case it comes back. The number of harmonics
 is raised along the way, up to `max_harmonics`, when the highest ones are no longer
 negligible. The waves run to the right; those that run to the left are their mirror images.
+With advection the two differ, and the one that starts at the onset is followed, with
+speed < 0 if it runs to the left.
 Stability: [`wave_stability!`](@ref). Returns a [`WaveBranch`](@ref).
 """
 function follow_wave(
@@ -393,7 +394,10 @@ function follow_wave(
     r, rec = _recorded_core(m, sp)
     λ, φ = _onset_mode(u, m, set_param(p, name, onset), k, ω)
     # Re φ e^{i(kx - ωt)}: to the right
-    if imag(λ) > 0
+    speed = ω / k
+    if has_advection(m)
+        speed = -imag(λ) / k
+    elseif imag(λ) > 0
         φ = conj.(φ)
     end
     abs(φ[r]) > 1e-10 * maximum(abs, φ) ||
@@ -408,7 +412,7 @@ function follow_wave(
         Float64(k),
         sp,
         max.(abs.(φ), 1e-6) .* base,
-        ω / k,
+        abs(speed),
         Float64(scale),
         rec,
     )
@@ -422,7 +426,7 @@ function follow_wave(
         c = zeros(N * nc + 2)
         c[((rec - 1) * N + 1):(rec * N)] .= cos.(k .* g.ξ) .* 2 ./ N
         U0 = [u[i] + a * real(φ[b] * cis(k * ξ)) for ξ in g.ξ, (b, i) in enumerate(sp.core)]
-        s = _wave_newton(m, p, name, g, sp, U0, ω / k, onset, c, a)
+        s = _wave_newton(m, p, name, g, sp, U0, speed, onset, c, a)
         isnothing(s) && error("no wave found next to the onset $name = $onset at k = $k")
         push!(pts, WavePoint(s[3], s[2], s[1]))
         ż = s[5]
@@ -506,7 +510,7 @@ function follow_wave(
         Float64(k),
         sp,
         max.(swing, 1e-6 * maximum(swing)),
-        Float64(speed),
+        abs(Float64(speed)),
         Float64(scale),
         rec,
     )
@@ -602,6 +606,10 @@ end
 # Eigenvalue nearest to iω of the uniform state at wavenumber k, and its variables
 function _onset_mode(u::AbstractVector, m::Model, p::Parameters, k::Real, ω)
     E = eigen(field_matrix(u, m, p, k))
-    i = argmin(abs.(E.values .- im * ω))
+    # with advection the mode at e^{ikx} may turn either way
+    off(λ) = abs(λ - im * ω)
+    i = argmin(
+        has_advection(m) ? min.(off.(E.values), off.(conj.(E.values))) : off.(E.values)
+    )
     return E.values[i], E.vectors[1:n_variables(m), i]
 end

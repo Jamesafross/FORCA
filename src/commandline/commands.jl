@@ -41,7 +41,14 @@ function run_check(cfg::AbstractDict)
         ": ",
     )
     describe_states(m, states, probes)
-    if !isempty(m.inputs) || !isempty(m.diffusion)
+    why = if isnothing(m.space) || !has_advection(m)
+        ""
+    else
+        no_wavenumbers(m, space_grid(cfg, p))
+    end
+    if !isempty(why)
+        println(why)
+    elseif is_spatial(m)
         fs = field_settings(cfg)
         println(
             isnothing(m.space) ? "Field" : "Spatial modes of the domain",

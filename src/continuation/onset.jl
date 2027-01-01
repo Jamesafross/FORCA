@@ -177,7 +177,9 @@ function _onset_at(
     pv = set_param(p, name, v)
     ks = _level_ks(L)
     λs = spectra(L, u, pv, ks)
-    grows = unstable_modes(ks, λs; at=x -> spectra(L, u, pv, [x])[1])
+    grows = unstable_modes(
+        ks, λs; at=x -> spectra(L, u, pv, [x])[1], one_way=runs_one_way(L)
+    )
     others = unique([md.type for md in grows if md.growth > 1e-7])
     return Onset(
         String(name), v0, v, type, ω, k, unstable_above, others, real(λs[end][1]), u
@@ -387,9 +389,7 @@ function load_set(cfg::AbstractDict, section)
     spec = string(get(sec, "set", ""))
     isempty(spec) || println("Set: ", use_set!(cfg, spec))
     m, p = cfg["_model"], model_params(cfg)
-    L = level_from_config(
-        cfg, !isempty(m.inputs) || !isempty(m.diffusion) ? "space" : "point"
-    )
+    L = level_from_config(cfg, is_spatial(m) ? "space" : "point")
     states = level_states(L, p)
     isempty(states) && error("This set has no steady state")
     probes = [level_probe(L, u, p) for u in states]

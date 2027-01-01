@@ -1,11 +1,12 @@
 # expressions.jl
 # Turn the expressions of a model file (strings) into symbolic expressions, without eval, and
-# collect the delays x(t - tau) found in them.
+# collect the delays x(t - tau) and the derivatives in space laplacian(x), dx(x), dy(x) found
+# in them.
 
 # --------------------------------------------------------------------------
 # Parsing expression strings into Symbolics without eval
 
-function _to_symbolic(ex, env::Dict{Symbol,Any}, what, lags=nothing)
+function _to_symbolic(ex, env::Dict{Symbol,Any}, what, lags=nothing, derivatives=nothing)
     if ex isa Number
         return ex
     elseif ex isa Symbol
@@ -17,33 +18,64 @@ function _to_symbolic(ex, env::Dict{Symbol,Any}, what, lags=nothing)
         if !isnothing(lags) && (haskey(lags.vars, f) || f == :delay)
             return _lagged(ex, lags, what)
         end
+        f in DERIVATIVES && return _derivative(ex, derivatives, what)
         haskey(ALLOWED_FUNCTIONS, f) || error(
             "Function '$f' is not allowed in $what. Allowed: $(join(sort(collect(keys(ALLOWED_FUNCTIONS))), ", "))",
         )
-        args = [_to_symbolic(a, env, what, lags) for a in ex.args[2:end]]
+        args = [_to_symbolic(a, env, what, lags, derivatives) for a in ex.args[2:end]]
         return ALLOWED_FUNCTIONS[f](args...)
     elseif ex isa Expr && ex.head == :block
         args = filter(a -> !(a isa LineNumberNode), ex.args)
         length(args) == 1 || error("Could not read $what")
-        return _to_symbolic(args[1], env, what, lags)
+        return _to_symbolic(args[1], env, what, lags, derivatives)
     end
     return error("Could not read $what: unsupported syntax $(repr(ex))")
 end
 
 """
-    parse_expression(str, env, what = "expression", lags = nothing)
+    parse_expression(str, env, what = "expression", lags = nothing, derivatives = nothing)
 
 Parse the expression string `str` (Julia syntax) into Symbolics using the
 names in `env`. With a lag registry `lags`, delayed values `x(t - tau)` (or
-`delay(x, tau)`) of the state variables are allowed.
+`delay(x, tau)`) of the state variables are allowed, and with a
+[`DerivativeRegistry`](@ref) their derivatives in space.
 """
-function parse_expression(str, env::Dict{Symbol,Any}, what="expression", lags=nothing)
+function parse_expression(
+    str, env::Dict{Symbol,Any}, what="expression", lags=nothing, derivatives=nothing
+)
     ex = try
         Meta.parse(string(str))
     catch err
         error("Could not parse $what \"$str\": $(sprint(showerror, err))")
     end
-    return _to_symbolic(ex, env, what, lags)
+    return _to_symbolic(ex, env, what, lags, derivatives)
+end
+
+# --------------------------------------------------------------------------
+# Derivatives in space: laplacian(x), dx(x) and dy(x) become symbols of their own, which
+# compile.jl takes out of the equations again, with their coefficients.
+
+"The derivatives in space that the equations of a model file can use."
+const DERIVATIVES = (:laplacian, :dx, :dy)
+
+"The derivatives in space found while parsing a model: a symbol per (derivative, variable)."
+struct DerivativeRegistry
+    names::Vector{Symbol}            # the variables, in order
+    syms::Dict{Tuple{Symbol,Int},Num}
+end
+DerivativeRegistry(names) = DerivativeRegistry(names, Dict{Tuple{Symbol,Int},Num}())
+
+function _derivative(ex, derivatives, what)
+    f = ex.args[1]
+    isnothing(derivatives) &&
+        error("$f(…) can only be used in the equations of a model, not in $what")
+    i = length(ex.args) == 2 ? findfirst(==(ex.args[2]), derivatives.names) : nothing
+    isnothing(i) && error(
+        "In $what: $f takes the name of one variable, as in $f($(derivatives.names[1])), got $ex",
+    )
+    return get!(derivatives.syms, (f, i)) do
+        return Symbolics.variable(Symbol(f, "_of_", derivatives.names[i]))
+    end
 end
 
 # --------------------------------------------------------------------------

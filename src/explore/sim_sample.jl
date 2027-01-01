@@ -17,15 +17,19 @@
 # its dispersion curve Re λ(k) is kept for plotting.
 
 """
-    linear_label(ks, λs)
+    linear_label(ks, λs; one_way = false)
 
 Label of a homogeneous steady state from its dispersion relation `λs` at
 wavenumbers `ks`: `"stable"`, or the types of its unstable modes joined by
 "+" (`hopf`, `turing`, `turing_hopf`, `real`, …). With the [`spectra`](@ref) instead of the
 fastest growth at each k, a mode below a faster one is found too.
 """
-function linear_label(ks::AbstractVector, λs)
-    md = unstable_modes(ks, λs)
+function linear_label(ks::AbstractVector, λs; one_way=false)
+    md = if λs isa AbstractVector{<:AbstractVector}
+        unstable_modes(ks, λs; one_way)
+    else
+        unstable_modes(ks, λs)
+    end
     return isempty(md) ? "stable" : join(sort(unique(string.(getfield.(md, :type)))), "+")
 end
 
@@ -139,7 +143,7 @@ function simulate_sets(
                 merge(
                     c,
                     (;
-                        linear=linear_label(fs.ks, λs),
+                        linear=linear_label(fs.ks, λs; one_way=has_advection(m)),
                         λ,
                         growth=real(λ[ic]),
                         k_c=fs.ks[ic],
@@ -209,11 +213,9 @@ them are simulated.
 """
 function run_sim_sample(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
-    isempty(m.inputs) &&
-        isempty(m.diffusion) &&
-        error(
-            "make explore MODE=simulate needs a field model (inputs with kernels, or diffusion)",
-        )
+    is_spatial(m) || error(
+        "make explore MODE=simulate needs a model in space (inputs with kernels, diffusion or advection)",
+    )
     ss = _section(cfg, "sim_sample")
     rsec = haskey(ss, "ranges") ? ss["ranges"] : _section(_section(cfg, "sample"), "ranges")
     isempty(rsec) &&

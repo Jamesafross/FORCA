@@ -314,7 +314,10 @@ function bulk_model(m::Model, p::Parameters)
         _no_inputs,
         _no_inputs,
         _no_inputs,
-        q -> zeros(N),
+        q -> zeros(N, N),
+        q -> zeros(N, 2N),
+        false,
+        (false, false),
         nothing,
         nothing,
     )

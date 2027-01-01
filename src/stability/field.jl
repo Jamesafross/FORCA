@@ -6,10 +6,10 @@
 # nonlocal inputs  ψ_j = w_j ⊗ s_j  (kernel w_j, source s_j(u)). Linearising
 # about a homogeneous state u* with a perturbation e^{λt + ikx}:
 #
-#   λ δu = J_loc δu + Σ_j B_j δψ_j - D k² δu,   δψ_j = Ŵ_j(k, λ) (∇s_j · δu)
+#   λ δu = J_loc δu + Σ_j B_j δψ_j - D k² δu + ik C δu,   δψ_j = Ŵ_j(k, λ) (∇s_j · δu)
 #
-# with J_loc = ∂f/∂u at fixed inputs, B_j = ∂f/∂ψ_j and D the diffusion
-# coefficients. Each Ŵ_j with delays is realised as ż_j = A_j z_j + b_j
+# with J_loc = ∂f/∂u at fixed inputs, B_j = ∂f/∂ψ_j, D the diffusion
+# coefficients and C those of ∂u/∂x (advection, in PDE models). Each Ŵ_j with delays is realised as ż_j = A_j z_j + b_j
 # (∇s_j·δu), δψ_j = c_j·z_j (kernels.jl), so the spectrum at k is the
 # eigenvalues of one finite matrix: the field matrix. At k = 0 without delays
 # it reduces to the point model's Jacobian.
@@ -46,17 +46,39 @@ function field_settings(cfg::AbstractDict)
         kw[:domain_length] = Float64(f["domain_length"])
     end
     # a PDE model: the modes its domain supports
-    if !isnothing(m.space) && !haskey(kw, :domain_length)
-        ks = grid_modes(space_grid(cfg, p), domain_length(m, p); k_max=get(kw, :k_max, Inf))
+    if !isnothing(m.space)
+        g = space_grid(cfg, p)
+        why = no_wavenumbers(m, g)
+        isempty(why) || error(why)
+        haskey(kw, :domain_length) && return field_settings(m, p; kw...)
+        ks = grid_modes(g, domain_length(m, p); k_max=get(kw, :k_max, Inf))
         return FieldSettings(ks)
     end
     return field_settings(m, p; kw...)
 end
 
+"""
+    no_wavenumbers(m, g::SpaceGrid)
+
+Why the modes of model `m` on grid `g` can't be studied one wavenumber at a time, in words;
+empty if they can. With advection that takes a line whose ends are joined: a wall stops the
+flow, so the uniform state is not a steady state there and waves are not its modes, and in
+2D a mode's growth also depends on its direction.
+"""
+function no_wavenumbers(m::Model, g)
+    has_advection(m) || return ""
+    instead = "Simulate it (forca sim space) or follow its steady states on the grid (forca continue)."
+    g.dims == 2 &&
+        return "The growth rate at each wavenumber is not worked out in 2D for a model with advection, where it depends on the direction too. $instead"
+    g.boundary == :periodic ||
+        return "With advection the growth rate at each wavenumber needs space.boundary = \"periodic\": at a wall the flow stops, so the uniform state is not steady there. $instead"
+    return ""
+end
+
 function field_settings(m::Model, p::Parameters; k_max=nothing, n_k=200, domain_length=0.0)
-    isempty(m.inputs) &&
-        isempty(m.diffusion) &&
-        error("Model \"$(m.name)\" has no field section (inputs or diffusion)")
+    is_spatial(m) || error(
+        "Model \"$(m.name)\" has nothing that couples points in space (field inputs, diffusion, laplacian or dx)",
+    )
     kmax = something(k_max, 5.0 / minimum(_scales(m, p)))
     L = domain_length
     ks = if L > 0
@@ -114,7 +136,8 @@ end
 Linearisation of the field model about the homogeneous steady state `u`
 for perturbations with wavenumber `k`, as a linear DDE
 `ẋ = M₀ x + Σⱼ Mⱼ x(t - τⱼ)`: returns `(M₀, Ms, τs)`. The first
-`n_variables(m)` components are the model's variables; then come the
+`n_variables(m)` components are the model's variables (M₀ is complex with
+advection, for perturbations e^{ikx}); then come the
 states that realise the conduction delays of each input with a finite
 speed. `Ms` and `τs` are empty for a model without discrete delays.
 """
@@ -127,11 +150,13 @@ function field_system(u::AbstractVector, m::Model, p::Parameters, k::Real; direc
     Jloc = isnothing(dl) ? m.local_jac_oop(u, ψ, p) : dl.local_jac_now(u, ψ, p)
     Jlag = nd == 0 ? zeros(n, 0) : dl.local_jac_lag(u, ψ, p)
     lagblk(j) = ((j - 1) * n + 1):(j * n)
-    D = diffusion_coefficients(m, p)
     if isempty(m.inputs)
-        M = Matrix{Float64}(Jloc)
-        for i in 1:n
-            M[i, i] -= D[i] * k^2
+        M = Matrix{Float64}(Jloc) .- k^2 .* diffusion_matrix(m, p)
+        if has_advection(m)
+            m.advection[2] && error(
+                "Model \"$(m.name)\" uses dy: the growth rate at each wavenumber is worked out in 1D only",
+            )
+            M = M .+ im * k .* advection_matrices(m, p)[1]
         end
         return M, [Matrix{Float64}(Jlag[:, lagblk(j)]) for j in 1:nd], τs
     end
@@ -147,6 +172,7 @@ function field_system(u::AbstractVector, m::Model, p::Parameters, k::Real; direc
     for j in 1:nd
         Ms[j][1:n, 1:n] .= Jlag[:, lagblk(j)]
     end
+    D = diffusion_coefficients(m, p)
     for i in 1:n
         M[i, i] -= D[i] * k^2
     end

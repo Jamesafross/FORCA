@@ -118,7 +118,7 @@ function _describe_wave(io::IO, br::WaveBranch, m::Model, v0, range)
             q.param,
             v0,
             q.speed,
-            2π / br.k / q.speed,
+            2π / br.k / abs(q.speed),
             m.record[1],
             _wave_extrema(q, r)...
         )
@@ -258,9 +258,9 @@ function ripple_growths(
     n_ripples=12,
 )
     ripples = collect(1:n_ripples) .* (2br.k / n_ripples)
-    D = unique(Float64.(diffusion_coefficients(m, set_param(p, br.name, q.param))))
+    D = Float64.(diffusion_matrix(m, set_param(p, br.name, q.param)))
     # equal diffusion of every variable takes the same D ripple² off every growth rate
-    length(D) == 1 && return ripples, max(maximum(ring), 0.0) .- D[1] .* ripples .^ 2
+    D == D[1] * I && return ripples, max(maximum(ring), 0.0) .- D[1] .* ripples .^ 2
     L = _coarse_linear(m, p, br, q.U, q.speed, q.param)
     across = [j * br.k / n_wavelengths for j in 0:(n_wavelengths ÷ 2)]
     growths = map(ripples) do ripple
