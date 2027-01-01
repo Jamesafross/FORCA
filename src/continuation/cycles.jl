@@ -203,7 +203,9 @@ function cycles_from_hopf(
         linear_algo=BK.COPBLS(),
         normC=norminf,
         verbosity=settings.verbosity,
-        callback_newton=_newton_stays_near,
+        callback_newton=NewtonContracts(;
+            rate=settings.newton_rate_po, also=_newton_stays_near
+        ),
     )
     return _cycle_branch(m, p, name, range, po; settings, folds)
 end
@@ -736,7 +738,9 @@ function cycles_from_doubling(
         linear_algo=BK.COPBLS(),
         normC=norminf,
         verbosity=settings.verbosity,
-        callback_newton=_newton_stays_near,
+        callback_newton=NewtonContracts(;
+            rate=settings.newton_rate_po, also=_newton_stays_near
+        ),
         finalise_solution=goes_on,
     )
     return _cycle_branch(m, p, name, range, po; settings, folds, level)
