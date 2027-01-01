@@ -2,6 +2,7 @@ include("helpers.jl")
 
 @testset "Forca" begin
     include("models.jl")
+    include("own_kernels.jl")
     include("stability.jl")
     include("continuation.jl")
     include("simulation.jl")

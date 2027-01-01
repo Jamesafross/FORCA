@@ -19,6 +19,7 @@ function _compile(
     eqs,
     exprs;
     space=nothing,
+    formulas=Dict{Symbol,KernelFormula}(),
     nonnegative=false,
     quantities=_YAMLDict(),
 )
@@ -109,6 +110,12 @@ function _compile(
     else
         nothing
     end
+    # a kernel given as a formula can have a weight that follows its parameters
+    if !isempty(formulas) && !isempty(inputs)
+        rhs_oop, rhs_iip, jac_oop, delays = _with_current_weights(
+            inputs, rhs_oop, rhs_iip, jac_oop, delays
+        )
+    end
     return Model(
         name,
         description,
@@ -118,6 +125,7 @@ function _compile(
         defaults,
         inputs,
         diffusion,
+        formulas,
         nonnegative,
         qs,
         record,
@@ -135,6 +143,38 @@ function _compile(
         delays,
         space,
     )
+end
+
+# The functions of the point model, which use the hidden weights, with those brought up to
+# date at every call
+function _with_current_weights(inputs, rhs_oop, rhs_iip, jac_oop, delays)
+    # the parameters of the last call, what came of them, and the kernels they are for
+    seen = Ref{Any}(nothing)
+    function current(p)
+        last = seen[]
+        if !isnothing(last) && last[1] === p
+            all(
+                x -> x[1].formula === x[2] && x[1].dimension == last[4],
+                zip(inputs, last[3]),
+            ) && return last[2]
+        end
+        q = _current_weights(inputs, p)
+        seen[] = (p, q, [inp.formula for inp in inputs], inputs[1].dimension)
+        return q
+    end
+    fresh(f) = (args...) -> f(args[1:(end - 1)]..., current(args[end]))
+    if !isnothing(delays)
+        delays = setproperties(
+            delays,
+            (;
+                rhs_oop=fresh(delays.rhs_oop),
+                rhs_iip=fresh(delays.rhs_iip),
+                jac_now=fresh(delays.jac_now),
+                jac_lag=fresh(delays.jac_lag),
+            ),
+        )
+    end
+    return fresh(rhs_oop), fresh(rhs_iip), fresh(jac_oop), delays
 end
 
 # A symbolic expression as two Julia functions: one that returns its value, one that writes

@@ -74,7 +74,10 @@ end
 # Transfer of input j for something that grows like e^{λt}
 function _wave_transfer(inp::FieldInput, p, k, λ)
     return evaluate_transfer(
-        kernel_transfer(inp.kernel, getproperty(p, inp.scale), input_speed(inp, p), k), λ
+        kernel_transfer(
+            input_kernel(inp, p), getproperty(p, inp.scale), input_speed(inp, p), k
+        ),
+        λ,
     )
 end
 

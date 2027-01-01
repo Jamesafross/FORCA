@@ -51,7 +51,7 @@ values for one run without editing the file:
 - `continuation.range1=[-20.0,0.0]`: any setting, as `section.key=value` in TOML syntax
 - `sample.ranges.b=[1.0,2.0]`: the range of one parameter in `[sample.ranges]`; the others stay
 - `model=gap-all`: another model with the same parameter file
-- `field.kernel=gaussian`, `c=inf`
+- `field.kernel=gaussian` (or the name of a kernel of your own, from the model file), `c=inf`
 
 Unknown parameter names are refused with the list of valid ones. The
 overrides are part of the results folder name, and `params_used.toml` in

@@ -194,7 +194,11 @@ function _walk_patterns!(
     function arc(q, t, h)
         z = pack(q) .+ h .* t ./ w
         cn = t .* w
-        s = _pattern_newton(m, p, name, g, reshape(z[1:N], M, n), z[N + 1], cn, dot(cn, z))
+        s = if_kernel() do
+            return _pattern_newton(
+                m, p, name, g, reshape(z[1:N], M, n), z[N + 1], cn, dot(cn, z)
+            )
+        end
         isnothing(s) && return nothing
         return PatternPoint(s[2], s[1]), s[3], normalize(w .* s[4])
     end

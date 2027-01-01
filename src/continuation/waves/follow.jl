@@ -179,18 +179,20 @@ function _wave_arc(W::WaveWalk, q::WavePoint, t, h)
     w, n = _weights(W, size(q.U, 1)), length(q.U)
     z = _pack(q) .+ h .* t ./ w
     c = t .* w
-    s = _wave_newton(
-        W.m,
-        W.p,
-        W.name,
-        _grid_of(W, q.U),
-        W.sp,
-        reshape(z[1:n], size(q.U)),
-        z[n + 1],
-        z[n + 2],
-        c,
-        dot(c, z),
-    )
+    s = if_kernel() do
+        return _wave_newton(
+            W.m,
+            W.p,
+            W.name,
+            _grid_of(W, q.U),
+            W.sp,
+            reshape(z[1:n], size(q.U)),
+            z[n + 1],
+            z[n + 2],
+            c,
+            dot(c, z),
+        )
+    end
     return if isnothing(s)
         nothing
     else

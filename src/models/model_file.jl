@@ -9,8 +9,8 @@
 #   expressions:  optional helper definitions, substituted into the equations
 #   equations:    d(variable)/dt = expression, one per variable, as strings;
 #                 x(t - tau) is the value of x a delay tau ago (a DDE)
-#   field:        optional spatial structure: nonlocal inputs (kernels with
-#                 conduction delays) and diffusion, for the field analysis
+#   field:        optional spatial structure: nonlocal inputs (kernels, built in or
+#                 given as formulas, with conduction delays) and diffusion, for the field analysis
 #   quantities:   optional quantities computed from the variables, for the plots of a field simulation
 #   record:       optional list of variables shown along branches and in plots
 #
@@ -76,10 +76,11 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
     variable_names = [v.name for v in variables]
 
     field = get(y, "field", _YAMLDict())
-    inputs = _read_inputs(field, kernels, parameter_names)
     nonnegative = get(field, "nonnegative_kernels", false)
     nonnegative isa Bool ||
         error("field.nonnegative_kernels in $path must be true or false, not $nonnegative")
+    formulas = _read_kernels(get(field, "kernels", nothing), parameter_names; nonnegative)
+    inputs = _read_inputs(field, kernels, formulas, parameter_names)
     nonnegative && check_kernel_signs(inputs; model=name)
     # diffusion: top level (reaction–diffusion models) or under field
     raw_diffusion = merge(
@@ -92,8 +93,10 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
     end
 
     # hidden weight parameter for each input (its value follows the kernel)
+    raw_names = copy(parameter_names)
     append!(parameter_names, [Symbol("weight_", inp.name) for inp in inputs])
-    append!(parameter_values, [kernel_weight(inp.kernel) for inp in inputs])
+    values_so_far = NamedTuple{Tuple(raw_names)}(Tuple(parameter_values))
+    append!(parameter_values, [input_weight(inp, values_so_far) for inp in inputs])
     defaults = NamedTuple{Tuple(parameter_names)}(Tuple(parameter_values))
 
     equations = _read_equations(get(y, "equations", nothing), variable_names, path)
@@ -121,6 +124,7 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
         equations,
         get(y, "expressions", _YAMLDict());
         space,
+        formulas,
         nonnegative,
         quantities=get(y, "quantities", _YAMLDict()),
     )
@@ -145,13 +149,12 @@ function _read_variables(raw, parameter_names, path)
 end
 
 # The `inputs` of the `field` section; `kernels` can replace the kernel of each
-function _read_inputs(field, kernels, parameter_names)
+function _read_inputs(field, kernels, formulas, parameter_names)
     inputs = FieldInput[]
     for (name, spec) in something(get(field, "inputs", nothing), _YAMLDict())
         from_file = get(spec, "kernel", "exponential")
         kernel = Symbol(get(kernels, String(name), get(kernels, "all", from_file)))
-        kernel in KERNELS ||
-            error("Unknown kernel '$kernel' for input $name. Known: $(join(KERNELS, ", "))")
+        _check_kernel_name(kernel, formulas, " for input $name")
         speed = get(spec, "speed", nothing)
         input = FieldInput(
             Symbol(name),
@@ -159,6 +162,8 @@ function _read_inputs(field, kernels, parameter_names)
             kernel,
             Symbol(get(spec, "scale", "sigma")),
             isnothing(speed) ? nothing : Symbol(speed),
+            1,
+            formula_for_input(formulas, kernel),
         )
         push!(inputs, input)
     end
