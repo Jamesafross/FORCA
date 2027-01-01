@@ -1,5 +1,6 @@
-! The Morris–Lecar neuron for AUTO-07p. Typed by hand from Rinzel & Ermentrout (1989), not
-! generated from Forca's model file: a mistake in either one then shows up as a disagreement.
+! The FitzHugh–Nagumo neuron for AUTO-07p, a model from FitzHugh (1961) and Nagumo et al.
+! (1962). The common textbook form, typed by hand, not generated from Forca's model file: a
+! mistake in either one then shows up as a disagreement.
 
 SUBROUTINE FUNC(NDIM, U, ICP, PAR, IJAC, F, DFDU, DFDP)
   IMPLICIT NONE
