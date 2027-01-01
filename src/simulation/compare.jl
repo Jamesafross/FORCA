@@ -87,7 +87,7 @@ function compare_field(
             if !followed
                 u = choose_homogeneous_state(m, q, fs, sc; steady, verbose=false)
             end
-            seconds = @elapsed res = simulate_field(m, q, fs, sc; state=u, verbose=false)
+            seconds = @elapsed res = simulate_space(m, q, fs, sc; state=u, verbose=false)
             runs[i] = (; value, res, followed)
             lock(lk) do
                 @printf(
@@ -287,7 +287,7 @@ end
 """
     run_compare(cfg)
 
-`make sim MODE=compare`: simulate one set (`simulate_field.set`, or the
+`make sim MODE=compare`: simulate one set (`simulate_space.set`, or the
 parameter file's own values) at a few values of the parameter `vary` in
 `[compare]` with [`compare_field`](@ref). The values are `values`, or the set's
 own value times each of `factors`. Saves in results/<name>/compare/:
@@ -310,10 +310,10 @@ function run_compare(cfg::AbstractDict)
     isempty(bad) || error(
         "Unknown [compare] setting(s): $(join(sort(bad), ", ")). Known: $(join(COMPARE_KEYS, ", "))",
     )
+    isempty(cfg["_model"].inputs) &&
+        error("make sim MODE=compare needs a neural field model (inputs with kernels)")
     sc, steady = field_sim_settings(cfg), steady_state_settings(cfg)
     (; m, p, fs, state, spec) = field_simulation_set!(cfg, sc, steady)
-    isempty(m.inputs) &&
-        error("make sim MODE=compare needs a neural field model (inputs with kernels)")
     names = compared_parameters(m, p, get(c, "vary", ""))
     several = length(names) > 1
     own(name) = Float64(getproperty(p, Symbol(name)))

@@ -17,7 +17,8 @@ struct ModeSpec
 end
 ModeSpec(summary, sections; set="") = ModeSpec(summary, sections, set)
 
-const FIELD_SIM = ["simulate_field", "field", "steady_states"]
+const FIELD_SIM = ["simulate_space", "field", "steady_states"]
+const SPACE_SIM = ["simulate_space", "space", "field", "steady_states"]
 
 """
 `command => (summary, default mode, mode => ModeSpec)`, the modes in the order they are
@@ -70,10 +71,10 @@ const COMMANDS = [
         "",
         ["" => ModeSpec("", ["diagram", "continuation"]; set="continuation.set")],
     ),     # the continue options too: they name the folder of its results
-    "field" => (
-        "field instabilities (Hopf / Turing / Turing–Hopf) and onset map",
+    "instabilities" => (
+        "where the uniform state loses stability, at every wavelength (Hopf / Turing / Turing–Hopf), and onset map",
         "",
-        ["" => ModeSpec("", ["field", "field_scan", "continuation", "steady_states"])],
+        ["" => ModeSpec("", ["field", "instabilities", "continuation", "steady_states"])],
     ),
     "onset" => (
         "exact bifurcations around one parameter set",
@@ -82,28 +83,26 @@ const COMMANDS = [
     ),
     "sim" => (
         "time simulation",
-        "mass",
+        "point",
         [
-            "mass" =>
-                ModeSpec("point-model time series", ["simulate", "steady_states"]),
-            "field" => ModeSpec(
-                "neural field on a ring, or in 2D with --2d (chosen for you when you give a set)",
-                FIELD_SIM;
-                set="simulate_field.set",
+            "point" => ModeSpec(
+                "the model at a single point: a time series",
+                ["simulate", "steady_states"],
+            ),
+            "space" => ModeSpec(
+                "the model in space, 1D or 2D: a PDE or a neural field, whichever the model file describes (chosen for you when you give a set)",
+                SPACE_SIM;
+                set="simulate_space.set",
             ),
             "replot" => ModeSpec(
-                "redraw a finished field simulation; `forca replot` alone redraws the last one",
+                "redraw a finished simulation in space (neural fields); `forca replot` alone redraws the last one",
                 FIELD_SIM;
-                set="simulate_field.set",
+                set="simulate_space.set",
             ),
             "compare" => ModeSpec(
                 "one set at a few values of a parameter, side by side: forca compare turing:1 --vary a --values 1,2,3 (or --vary a,b --factors 0.5,1,1.5, one at a time)",
                 ["compare", FIELD_SIM...];
-                set="simulate_field.set",
-            ),
-            "space" => ModeSpec(
-                "PDE model on its grid",
-                ["simulate", "simulate_space", "space", "steady_states"],
+                set="simulate_space.set",
             ),
         ],
     ),
@@ -121,11 +120,11 @@ const COMMANDS = [
             ),
             "static" => ModeSpec(
                 "simulate the turing sets of the last 2D search; save those that stand still as static:1, static:2, …",
-                ["sample", "simulate_field", "field", "steady_states"],
+                ["sample", "simulate_space", "field", "steady_states"],
             ),
             "simulate" => ModeSpec(
                 "simulate random sets and classify how each run ends",
-                ["sim_sample", "simulate_field", "field", "steady_states"],
+                ["sim_sample", "simulate_space", "field", "steady_states"],
             ),
             "sweep" => ModeSpec(
                 "bifurcation diagrams over a third parameter",
@@ -147,7 +146,7 @@ const COMMANDS = [
                     "pipeline",
                     "sample",
                     "continuation",
-                    "simulate_field",
+                    "simulate_space",
                     "field",
                     "simulate",
                     "steady_states",

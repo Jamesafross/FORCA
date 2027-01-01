@@ -481,7 +481,7 @@ end
 # BifurcationKit does not search the last step of a branch, which ends on the edge of the
 # range, and puts a bifurcation from that step on the edge. Find it by bisection in the
 # parameter.
-function _locate_at_ends!(br, m::Model, p, name)
+function _locate_at_ends!(br, m::Model, p::Parameters, name)
     ps = br.branch.param
     n_unstable(u, v) = count(
         >(br.contparams.tol_stability) ∘ real,

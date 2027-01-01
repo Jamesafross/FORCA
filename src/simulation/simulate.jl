@@ -72,7 +72,7 @@ end
 """
     perturb_settings(sc; default = "eigenvector")
 
-`(kind, amplitude, seed)` from a `[simulate]` / `[simulate_field]` section.
+`(kind, amplitude, seed)` from a `[simulate]` / `[simulate_space]` section.
 """
 function perturb_settings(sc::AbstractDict; default="eigenvector")
     return String(get(sc, "perturb", default)),

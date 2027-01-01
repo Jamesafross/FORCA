@@ -207,7 +207,7 @@ function save_regime_sets(path::AbstractString, groups)
     open(path, "w") do io
         println(
             io,
-            "# Parameter sets by regime label (simulate one: simulate_field.set = \"label:n\", n from 1 in file order)",
+            "# Parameter sets by regime label (simulate one: simulate_space.set = \"label:n\", n from 1 in file order)",
         )
         for l in sort(collect(keys(groups)))
             @printf(
@@ -244,7 +244,7 @@ end
 
 `make explore MODE=sample`: sample parameter space with `[sample]` (`n`,
 `method` = "lhs" or "random", `seed`, `decimals` (values are rounded to
-this many decimal places, default 3; -1 = no rounding), `level` = "field" or "mass", `keep`
+this many decimal places, default 3; -1 = no rounding), `level` = "space" or "point", `keep`
 = labels to keep, default all) and `[sample.ranges]` (`name = [lo, hi]` per
 sampled parameter). Saves samples.csv, regime_counts.txt and
 sets_by_regime.toml (the parameter sets grouped by label, see
@@ -255,12 +255,12 @@ standing still are saved as `static` ([`find_static_sets`](@ref)).
 function run_sample(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     sc = _section(cfg, "sample")
-    level = String(get(sc, "level", isempty(m.inputs) ? "mass" : "field"))
+    level = CLI.new_level(get(sc, "level", isempty(m.inputs) ? "point" : "space"))
     L = level_from_config(cfg, level)
     static = Bool(get(sc, "static", false))
     if static
         require_sheet(cfg)
-        level == "field" && keeps_label("turing", get(sc, "keep", String[])) || error(
+        level == "space" && keeps_label("turing", get(sc, "keep", String[])) || error(
             "sample.static needs sample.level = \"field\" and \"turing\" in sample.keep"
         )
     end

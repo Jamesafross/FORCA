@@ -10,7 +10,7 @@
 #   make bank                                   list the sets
 #   make bank MODE=add NAME=… [FROM=turing:1] [NOTE="…"]
 #   make bank MODE=import FILE=old-bank.toml    copy sets from another bank file
-#   make sim MODE=field SET="simulate_field.set=bank:NAME"
+#   make sim MODE=space SET="simulate_space.set=bank:NAME"
 
 const BANK_KEYS = ("file", "shared", "name", "from", "note", "replace", "import")
 
@@ -61,7 +61,7 @@ function save_bank(file, bank)
         )
         println(
             io,
-            "# Simulate one: make sim MODE=field PARAMS=<a parameter file next to this one> SET=\"simulate_field.set=bank:<name>\"",
+            "# Simulate one: make sim MODE=space PARAMS=<a parameter file next to this one> SET=\"simulate_space.set=bank:<name>\"",
         )
         return TOML.print(io, bank; sorted=true)
     end
@@ -139,7 +139,7 @@ end
 
 Save a parameter set in the bank of `cfg` ([`bank_file`](@ref)) under
 `name`: the set `from` = "label:number" of sets_by_regime.toml (as
-`simulate_field.set`), or else the parameters of `cfg`. Stores the model
+`simulate_space.set`), or else the parameters of `cfg`. Stores the model
 file, kernels, every parameter, the label from the dispersion relation now
 (and the screen's label when `from` is given) and `note`. A set already in
 the bank under another name is refused. Returns the entry.
@@ -178,7 +178,7 @@ function bank_add!(cfg::AbstractDict; name, from="", note="", replace=false)
         other == name && continue
         _same_set(e, f, probe, "/") && error("This set is already in $f as \"$other\"")
     end
-    level = (!isempty(m.inputs) || !isempty(m.diffusion)) ? "field" : "mass"
+    level = (!isempty(m.inputs) || !isempty(m.diffusion)) ? "space" : "point"
     label = regime(level_from_config(cfg, level), p).label
     entry = Dict{String,Any}(
         "model" => relpath(model_path, dirname(file)),

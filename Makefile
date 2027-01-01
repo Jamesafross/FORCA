@@ -32,7 +32,7 @@ RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
 # make install: the folder on your PATH that gets the forca command
 BIN ?= $(HOME)/.local/bin
 
-.PHONY: help setup install test test-auto auto-setup auto-reference format types hooks docs check continue diagram field onset sim explore pipeline bank models app app-setup clean
+.PHONY: help setup install test test-auto auto-setup auto-reference format types hooks docs check continue diagram instabilities field onset sim explore pipeline bank models app app-setup clean
 
 help:       ## list commands and modes
 	@$(RUN) help
@@ -81,13 +81,15 @@ continue:   ## follow steady states and what branches off them: MODE=steady-stat
 diagram:    ## redraw the XPP-style bifurcation diagram of the last `continue` (same PARAMS/SET)
 	$(RUN) diagram $(ARGS)
 
-field:      ## field instabilities (Hopf / Turing / Turing–Hopf) and onset map
-	$(RUN) field $(ARGS)
+instabilities: ## where the uniform state loses stability, at every wavelength (Hopf / Turing / Turing–Hopf), and onset map
+	$(RUN) instabilities $(ARGS)
+
+field: instabilities   # its old name
 
 onset:      ## exact bifurcations around one set: FROM=turing_hopf:3 | bank:name  VARY=a (default: every sampled parameter)
 	$(RUN) onset $(ARGS) $(if $(FROM),onset.set=$(FROM)) $(if $(VARY),onset.vary=$(VARY))
 
-sim:        ## MODE=mass (default) | field | replot | space
+sim:        ## MODE=point (default) | space | replot | compare
 	$(RUN) sim $(MODE) $(ARGS)
 
 explore:    ## MODE=sample (default) | static | regroup | simulate | sweep | sensitivity

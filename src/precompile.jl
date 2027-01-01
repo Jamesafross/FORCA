@@ -42,7 +42,7 @@ k_max = 5.0
 n_k = 20
 [simulate]
 t_end = 2.0
-[simulate_field]
+[simulate_space]
 t_end = 1.0
 n_x = 16
 [sample]
@@ -73,8 +73,8 @@ end
 
 @compile_workload run_tiny_jobs([
     ("check", ""),
-    ("sim", "mass"),
-    ("sim", "field"),
+    ("sim", "point"),
+    ("sim", "space"),
     ("explore", "sample"),
-    ("sim", "field", "field.dimension=2"),
+    ("sim", "space", "field.dimension=2"),
 ])

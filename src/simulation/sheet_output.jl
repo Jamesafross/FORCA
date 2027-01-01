@@ -8,9 +8,9 @@ Save a 2D simulation: `trace.csv` (mean, range and target mode over the
 whole run), `final_<variable>.csv` (the last frame on the grid),
 `frames_<variable>.f32` (all kept frames: Float32, x fastest, then y, then
 time; `frame_times.csv` lists the times), `summary.txt` and, with Plots
-loaded, `sheet.png` (and `sheet.gif` with `gif = true`) of the last `t_plot`
+loaded, `pattern.png` (and `pattern.gif` with `gif = true`) of the last `t_plot`
 time units. `show` lists the variables to draw (default: the first two record
-variables); sheet.png draws the first of them. Returns the summary.
+variables); pattern.png draws the first of them. Returns the summary.
 """
 function save_field_run(res::SheetRun, dir; title="", kw...)
     # the last fifth of the run: an earlier window would include the starting noise
@@ -104,13 +104,13 @@ function plot_field_run(
     kept = length(t) > 2 ? t[end] - t[2] : Inf
     w = last_window(res, min(t_plot, kept))
     vars = plotted_variables(res.model, show)
-    out = save_plot(:sheet, (; res=w, title, vars), joinpath(dir, "sheet.png"))
+    out = save_plot(:sheet, (; res=w, title, vars), joinpath(dir, "pattern.png"))
     isnothing(out) && return nothing
     if gif
         file = save_plot(
             :sheet_gif,
             (; res=w, title, vars, frames=gif_frames, fps=gif_fps),
-            joinpath(dir, "sheet.gif"),
+            joinpath(dir, "pattern.gif"),
         )
         isnothing(file) || println("Animation: ", file)
     end
@@ -121,7 +121,7 @@ end
 function read_sheet_run(cfg::AbstractDict, dir)
     m = cfg["_model"]
     isfile(joinpath(dir, "trace.csv")) || error(
-        "No saved 2D simulation in $dir: run make sim MODE=field first (same PARAMS and SET)",
+        "No saved 2D simulation in $dir: run make sim MODE=space first (same PARAMS and SET)",
     )
     summ = Dict(
         strip(a) => strip(b) for (a, b) in (

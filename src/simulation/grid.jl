@@ -1,5 +1,5 @@
 # grid.jl
-# The number of points of a field simulation when `simulate_field.n_x = "auto"`
+# The number of points of a field simulation when `simulate_space.n_x = "auto"`
 # (the default), and the line that says which grid is used.
 #
 # Kernels are applied exactly in Fourier space, so the grid only has to
@@ -104,7 +104,7 @@ end
 # What is said when much of a pattern is close to the grid scale
 function warn_unresolved(share)
     return share > 0.02 && @warn @sprintf(
-        "%.0f%% of the pattern is close to the grid scale: raise simulate_field.n_x. If it stays there, neighbouring points differ at any spacing: compare averages between grids, not the picture",
+        "%.0f%% of the pattern is close to the grid scale: raise simulate_space.n_x. If it stays there, neighbouring points differ at any spacing: compare averages between grids, not the picture",
         100share
     )
 end

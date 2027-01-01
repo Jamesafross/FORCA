@@ -57,12 +57,12 @@ Every command takes the same options:
 make check                          # steady states + stability (instant)
 make continue                       # automatic continuation (BifurcationKit)
 make diagram                        # redraw the XPP-style diagram (SET="diagram.y=y" …)
-make field                          # field instabilities along param1 + onset map
+make instabilities                  # where the uniform state loses stability, at every wavelength + onset map
 make onset FROM=turing_hopf:3 VARY=kappa  # exact bifurcations around a sampled or bank set
 make continue MODE=all FROM=turing:1 VARY=kappa   # name every bifurcation, follow the patterns and cycles from them
 make continue MODE=two-par FROM=turing:1 VARY=kappa,s   # onset curves in two parameters
 make sim                            # point-model time series
-make sim MODE=field                 # field on a ring, kicked along the critical mode
+make sim MODE=space                 # the model in space: a PDE or a neural field
 make explore                        # MODE=sample (default) | sweep | sensitivity
 make pipeline                       # all stages, or STAGE=select | events | simpast
 make models                         # list the example models
@@ -83,7 +83,7 @@ make check                                   # what steady states are there?
 make continue                                # where do they change stability?
 make sim SET="b=2.5"                         # what happens just past that Hopf?
 make explore MODE=sensitivity                # which parameters matter?
-make field PARAMS=examples/params/delayed-neural-field.toml   # spatial instabilities of a neural field
+make instabilities PARAMS=examples/params/delayed-neural-field.toml   # spatial instabilities of a neural field
 ```
 
 ## From Julia

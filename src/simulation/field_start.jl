@@ -2,7 +2,7 @@
 # The settings of a field simulation, and the state it starts from: which steady state, the
 # size of the domain, and the small perturbation or patch added to it.
 
-"Settings that `[simulate_field]` accepts."
+"Settings that `[simulate_space]` accepts for a neural field."
 const FIELD_SIM_KEYS = (
     "which_state",
     "t_end",
@@ -37,18 +37,14 @@ const FIELD_SIM_KEYS = (
 """
     field_sim_settings(cfg)
 
-`[simulate_field]` settings, with `which_state` falling back to `[simulate]`
-and `domain_length` to `[field]`. An unknown setting is an error, so a typo
-(or a setting this version does not have) is not silently ignored.
+`[simulate_space]` settings of a neural field, with `which_state` falling back to
+`[simulate]` and `domain_length` to `[field]`. An unknown setting is an error, so a typo (or
+a setting this version does not have) is not silently ignored.
 """
 function field_sim_settings(cfg::AbstractDict)
-    bad = setdiff(keys(_section(cfg, "simulate_field")), FIELD_SIM_KEYS)
-    isempty(bad) || error(
-        "Unknown [simulate_field] setting(s): $(join(sort(collect(bad)), ", ")). Known: $(join(FIELD_SIM_KEYS, ", "))",
-    )
     sc = merge(
         Dict{String,Any}("which_state" => get(_section(cfg, "simulate"), "which_state", 1)),
-        _section(cfg, "simulate_field"),
+        space_sim_section(cfg, FIELD_SIM_KEYS, PDE_SIM_KEYS, "a PDE"),
     )
     fL = Float64(get(_section(cfg, "field"), "domain_length", 0.0))
     if fL > 0 && !haskey(sc, "domain_length")
@@ -117,7 +113,7 @@ end
 
 The uniform state a field simulation starts from: the steady state `u` with
 the values of the variables named by `start` replaced. `start` is the
-`simulate_field.start` setting: `"A=0"`, `"A=0,K=2"`, or a table
+`simulate_space.start` setting: `"A=0"`, `"A=0,K=2"`, or a table
 `{A = 0, K = 2}`. Without it, `u` itself.
 """
 function starting_state(m::Model, u::AbstractVector, start)
@@ -130,18 +126,18 @@ function starting_state(m::Model, u::AbstractVector, start)
     w = collect(Float64, u)
     for pair in pairs
         length(pair) == 2 || error(
-            "simulate_field.start should look like \"A=0\" or \"A=0,K=2\" (variable=value), got \"$start\"",
+            "simulate_space.start should look like \"A=0\" or \"A=0,K=2\" (variable=value), got \"$start\"",
         )
         name, value = Symbol(strip(String(pair[1]))), pair[2]
         x = value isa Real ? Float64(value) : tryparse(Float64, value)
-        isnothing(x) && error("simulate_field.start: '$value' is not a number (for $name)")
+        isnothing(x) && error("simulate_space.start: '$value' is not a number (for $name)")
         i = findfirst(v -> v.name == name, m.variables)
         isnothing(i) && error(
-            "simulate_field.start: '$name' is not a variable of model \"$(m.name)\" ($(join((v.name for v in m.variables), ", ")))",
+            "simulate_space.start: '$name' is not a variable of model \"$(m.name)\" ($(join((v.name for v in m.variables), ", ")))",
         )
         m.variables[i].positive &&
             x <= 0 &&
-            error("simulate_field.start: $name must be above 0")
+            error("simulate_space.start: $name must be above 0")
         w[i] = x
     end
     return w
@@ -177,14 +173,14 @@ function patch_state(
     which == "" && return nothing
     width = patch_width(sc)
     0 < width < 1 || error(
-        "simulate_field.patch_width is a fraction of the domain, above 0 and below 1, got $width",
+        "simulate_space.patch_width is a fraction of the domain, above 0 and below 1, got $width",
     )
     states = find_steady_states(m, p; settings=steady)
     isempty(states) && error("No homogeneous steady state for these parameters")
     which isa Real &&
         !(1 <= which <= length(states)) &&
         error(
-            "simulate_field.patch_state = $which, but there are $(length(states)) steady states",
+            "simulate_space.patch_state = $which, but there are $(length(states)) steady states",
         )
     probes = if which in ("stable", "unstable")
         [field_probe(s, m, p, fs) for s in states]
@@ -193,7 +189,7 @@ function patch_state(
     end
     s = states[pick_state(states, probes, which)]
     isapprox(s, u; rtol=1e-6) && error(
-        "simulate_field.patch_state is the steady state that the rest of the domain starts in; choose another one, or another which_state",
+        "simulate_space.patch_state is the steady state that the rest of the domain starts in; choose another one, or another which_state",
     )
     return s
 end
@@ -224,12 +220,12 @@ function describe_patch(m::Model, sc::AbstractDict, s, shape)
 end
 
 """
-The `noise_length` of a `[simulate_field]` section: 0 (the default) gives every grid point
+The `noise_length` of a `[simulate_space]` section: 0 (the default) gives every grid point
 its own random number.
 """
 function noise_length(sc::AbstractDict)
     len = Float64(get(sc, "noise_length", 0.0))
-    len >= 0 || error("simulate_field.noise_length must be 0 or a length, got $len")
+    len >= 0 || error("simulate_space.noise_length must be 0 or a length, got $len")
     return len
 end
 
@@ -268,7 +264,7 @@ function random_shape(rng, dims, L, len)
     smooth .-= sum(smooth) / length(smooth)
     spread = sqrt(sum(abs2, smooth) / length(smooth))
     spread > 1e-6 ||
-        error("simulate_field.noise_length = $len is too long for a domain of length $L")
+        error("simulate_space.noise_length = $len is too long for a domain of length $L")
     return smooth ./ spread
 end
 

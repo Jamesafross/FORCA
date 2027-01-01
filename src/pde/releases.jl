@@ -132,13 +132,48 @@ Base.@kwdef struct SpaceRunSettings
     colors::Vector{Symbol} = Symbol[]
 end
 
-function space_run_settings(cfg::AbstractDict)
+"Settings that `[simulate_space]` accepts for a PDE model."
+const PDE_SIM_KEYS = (
+    "t_end",
+    "save_every",
+    "which_state",
+    "initial",
+    "perturb",
+    "amplitude",
+    "seed",
+    "mode",
+    String.(fieldnames(SpaceRunSettings))...,
+)
+
+# [simulate_space] for a model that reads the settings `known`; `others` are those that only
+# `other_kind` of model reads. A parameter file may hold both, for use with several models:
+# what this model does not read is left out. Typed for this run, it is an error, as is a
+# setting that no model has.
+function space_sim_section(cfg::AbstractDict, known, others, other_kind)
     s = _section(cfg, "simulate_space")
-    for k in keys(s)
-        Symbol(k) in fieldnames(SpaceRunSettings) || error(
-            "Unknown setting '$k' in [simulate_space]. Known: $(join(fieldnames(SpaceRunSettings), ", "))",
-        )
+    unknown = setdiff(keys(s), known, others)
+    isempty(unknown) || error(
+        "Unknown [simulate_space] setting(s): $(join(sort(collect(unknown)), ", ")). Known: $(join(known, ", "))",
+    )
+    name = cfg["_model"].name
+    for k in setdiff(keys(s), known)
+        any(startswith("simulate_space.$k="), cfg["_overrides"]) &&
+            error("$k is a setting for $other_kind, which model \"$name\" is not")
     end
+    return filter(((k, _),) -> k in known, s)
+end
+
+# The settings of a PDE simulation that are not in SpaceRunSettings: those of [simulate],
+# replaced by the ones in [simulate_space]
+function pde_sim_settings(cfg::AbstractDict)
+    return merge(
+        _section(cfg, "simulate"),
+        space_sim_section(cfg, PDE_SIM_KEYS, FIELD_SIM_KEYS, "a neural field"),
+    )
+end
+
+function space_run_settings(cfg::AbstractDict)
+    s = space_sim_section(cfg, PDE_SIM_KEYS, FIELD_SIM_KEYS, "a neural field")
     symbols(x) = Symbol[Symbol(v) for v in (x isa AbstractVector ? x : [x])]
     d = SpaceRunSettings()
     return SpaceRunSettings(;

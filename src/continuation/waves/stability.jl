@@ -437,7 +437,7 @@ function simulated_wave(
         "save_from" => t_end - 40,
     )
     println("Simulating one wavelength for $t_end time units to find the wave")
-    res = simulate_field(m, p, FieldSettings([k]), sc; state=u)
+    res = simulate_space(m, p, FieldSettings([k]), sc; state=u)
     states = Vector{Float64}[y for y in res.sol.u]
     profile(y::AbstractVector) = reshape(y[1:(n_x * n_variables(m))], n_x, :)
     phase(y::AbstractVector) = angle(FFTW.rfft(profile(y)[:, r])[2])

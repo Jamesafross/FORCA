@@ -277,17 +277,17 @@ with right:
             options += ["--vary", ",".join(vary_onset)]
 
     elif command == "sim":
-        modes = ["mass"] + (["field"] if info.field else []) + (["space"] if info.space else [])
-        names = {"mass": "point model", "field": "field (1D or 2D)", "space": "on the grid (PDE)"}
+        modes = ["point"] + (["space"] if info.field or info.space else [])
+        names = {"point": "point model", "space": "in space"}
         mode = st.radio("Simulate", modes, horizontal=True, format_func=names.get, key=key + "smode",
                         index=len(modes) - 1 if info.space else 0)
         args.append(mode)
         t_end = st.text_input("Length of the run (t_end)", placeholder="the parameter file's", key=key + "tend")
         if t_end.strip():
             options += ["--t-end", t_end.strip()]
-        if mode == "field" and st.checkbox("In 2D", key=key + "s2d"):
+        if mode == "space" and info.field and st.checkbox("In 2D", key=key + "s2d"):
             options.append("--2d")
-        if mode in ("field", "space") and st.checkbox("Animation (GIF)", key=key + "gif"):
+        if mode == "space" and st.checkbox("Animation (GIF)", key=key + "gif"):
             options.append("--gif")
 
     elif command == "other":
@@ -297,7 +297,7 @@ with right:
 
     extra = st.text_input("More options", placeholder="--max-steps 500", key=key + "extra",
                           help=f"Any option of the command, as on the command line (`forca {command} --help` lists them).")
-    takes_set = command in ("continue", "onset") or (command == "sim" and mode == "field")
+    takes_set = command in ("continue", "onset") or (command == "sim" and mode == "space" and info.field)
     if set_name and takes_set:
         args.append(set_name)
     elif set_name and args:     # the set's model and values, as parameters (changed ones follow and win)

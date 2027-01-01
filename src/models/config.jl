@@ -5,8 +5,8 @@
 #
 #   model = "../models/fold.yaml"      # model file, relative to this file
 #   [parameters]                       # values that replace the model's defaults
-#   [continuation] [simulate] [field] [simulate_field] [sample] [sweep]
-#   [sensitivity] [field_scan] [pipeline]
+#   [continuation] [simulate] [field] [simulate_space] [sample] [sweep]
+#   [sensitivity] [instabilities] [pipeline]
 
 """
     load_config(path; overrides = String[], results_root = joinpath(pwd(), "results"))
@@ -23,7 +23,7 @@ function load_config(
     path::AbstractString; overrides=String[], results_root=joinpath(pwd(), "results")
 )
     isfile(path) || error("Parameter file not found: $path")
-    cfg = TOML.parsefile(path)
+    cfg = CLI.rename_sections!(TOML.parsefile(path))
     cfg["_source"] = abspath(path)
     cfg["_overrides"] = String[]
     cfg["_results_root"] = results_root
@@ -47,6 +47,7 @@ function config_for_model(
     cfg = Dict{String,Any}(
         String(k) => Dict{String,Any}(String(a) => b for (a, b) in v) for (k, v) in sections
     )
+    CLI.rename_sections!(cfg)
     if !haskey(cfg, "parameters")
         cfg["parameters"] = Dict{String,Any}()
     end
@@ -91,12 +92,31 @@ function _load_model!(cfg::AbstractDict)
         end
     end
     cfg["_model"] = load_model(path; kernels)
-    haskey(f, "dimension") && set_field_dimension!(cfg["_model"], f["dimension"])
+    if is_pde(cfg["_model"])
+        _use_space_options!(cfg)
+    end
+    if haskey(f, "dimension")
+        set_field_dimension!(cfg["_model"], f["dimension"])
+    end
     for k in keys(cfg["parameters"])
         Symbol(k) in user_parameters(cfg["_model"]) || error(
             "Parameter '$k' in [parameters] is not a parameter of model \"$(cfg["_model"].name)\". " *
             "Known: $(join(user_parameters(cfg["_model"]), ", "))",
         )
+    end
+    return cfg
+end
+
+# Options of `forca` that mean the same for every model in space, but that a PDE model
+# keeps in its [space] section: --2d or --1d, and --boundary
+function _use_space_options!(cfg::AbstractDict)
+    for (option, name) in
+        ("field.dimension" => "dimensions", "simulate_space.boundary" => "boundary")
+        section, key = split(option, '.')
+        given = any(startswith(option * "="), cfg["_overrides"])
+        given && haskey(get(cfg, section, Dict()), key) || continue
+        space = get!(cfg, "space", Dict{String,Any}())
+        space[name] = pop!(cfg[section], key)
     end
     return cfg
 end
@@ -109,7 +129,8 @@ config (see [`load_config`](@ref)) and record them in `cfg["_overrides"]` (unles
 false`). Changing `model` or a kernel reloads the model.
 """
 function apply_overrides!(cfg::AbstractDict, overrides; reload=true, record=true)
-    record && append!(cfg["_overrides"], String.(overrides))
+    overrides = CLI.new_override.(overrides)
+    record && append!(cfg["_overrides"], overrides)
     needs_reload = false
     for ov in overrides
         occursin('=', ov) || error("Override '$ov' should look like key=value")
@@ -222,19 +243,22 @@ root (default: `results/` in the working directory). Writes
 result when passed back in as PARAMS.
 """
 function results_dir(cfg::AbstractDict, kind)
+    dir = _results_path(cfg, kind)
+    mkpath(dir)
+    write_param_file(cfg, joinpath(dir, "params_used.toml"))
+    return dir
+end
+
+# The folder of results_dir, for the overrides as they are or as `rename` writes them
+function _results_path(cfg::AbstractDict, kind; rename=identity)
     base = splitext(basename(cfg["_source"]))[1]
     # plot options only change how results are drawn, not which results they are
     plot_only(o) =
-        startswith(o, "diagram.") ||
-        any(
-            k -> startswith(o, "simulate_field.$k="),
-            ("t_plot", "gif", "gif_frames", "gif_fps", "show"),
-        ) ||
-        any(
+        startswith(o, "diagram.") || any(
             k -> startswith(o, "simulate_space.$k="),
-            ("gif", "gif_frames", "gif_fps", "show", "colors"),
+            ("t_plot", "gif", "gif_frames", "gif_fps", "show", "colors"),
         )
-    ovs = filter(!plot_only, cfg["_overrides"])
+    ovs = rename.(filter(!plot_only, cfg["_overrides"]))
     tag = if isempty(ovs)
         base
     else
@@ -244,10 +268,7 @@ function results_dir(cfg::AbstractDict, kind)
     if sizeof(tag) > 200
         tag = first(tag, 180) * "_" * string(hash(tag); base=16)
     end
-    dir = joinpath(cfg["_results_root"], tag, kind)
-    mkpath(dir)
-    write_param_file(cfg, joinpath(dir, "params_used.toml"))
-    return dir
+    return joinpath(cfg["_results_root"], tag, kind)
 end
 
 """
