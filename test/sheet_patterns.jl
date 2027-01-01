@@ -23,7 +23,7 @@
     @test t.label == "turing_hopf" && isapprox(t.omega, 0.5; rtol=0.03)
     # a wave as long as the sheet, when a shorter one was predicted
     @test occursin(
-        "as large as the sheet", cl((x, y, t) -> 0.1 * cos(k0 * x - 0.5t)).detail
+        "as large as the domain", cl((x, y, t) -> 0.1 * cos(k0 * x - 0.5t)).detail
     )
     unstable = complex(0.02)
     # groups of eight pulses, then quiet: in step, or passing over the sheet as a wave
