@@ -1,32 +1,4 @@
-# Sampling parameter space and the bank of parameter sets (src/explore)
-
-@testset "regimes and sampling" begin
-    m = model("gap-ii")
-    p = model_params(m)
-    r = regime(mass_level(m), p)
-    @test r.n_states >= 1
-    names, X, res = sample_regimes(mass_level(m), p, Dict("etaI" => (-20.0, 0.0)); n=8)
-    @test names == ["etaI"] && size(X) == (8, 1) && length(res) == 8
-    @test all(x -> -20 <= x <= 0, X)
-    groups = group_by_regime(names, X, res)
-    @test sum(length, values(groups)) == 8 &&
-        all(d -> haskey(d, "etaI"), groups[res[1].label])
-    kept = group_by_regime(names, X, res; keep=[res[1].label])
-    @test collect(keys(kept)) == [res[1].label]
-    path = save_regime_sets(joinpath(mktempdir(), "sets.toml"), groups)
-    @test load_regime_sets(path) == groups
-    # simulate_space.set: pick a set by label and number from the newest file
-    root = mktempdir()
-    cfgs = load_config(GAP_II; results_root=root)
-    save_regime_sets(
-        joinpath(root, "neural-field__sample.n=8", "sample", "sets_by_regime.toml"), groups
-    )
-    lab = res[1].label
-    vals, l, k, f = pick_regime_set(cfgs, "$lab:1")
-    @test l == lab && k == 1 && vals == groups[lab][1] && isfile(f)
-    @test_throws ErrorException pick_regime_set(cfgs, "nolabel:1")
-    @test_throws ErrorException pick_regime_set(cfgs, "$lab:999")
-end
+# The bank of parameter sets (src/explore/bank.jl)
 
 @testset "rounded sampling and the set bank" begin
     names, X = draw_sets(Dict("a" => (0.02, 1.0), "b" => (-3.0, 5.0)); n=50, decimals=2)

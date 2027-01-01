@@ -63,30 +63,3 @@
         joinpath(ROOT, "examples", "params", "morris-lecar.toml")
     )
 end
-
-@testset "parameter files of Forca 0.1" begin
-    file = joinpath(mktempdir(), "old.toml")
-    write(
-        file,
-        """
-        model = "gap-ii"
-        [simulate_field]
-        t_end = 1.0
-        n_x = 32
-        [simulate_space]
-        t_end = 3.0
-        [field_scan]
-        n1 = 7
-        """,
-    )
-    cfg = load_config(file; overrides=["simulate_field.k=1.5"])
-    @test cfg["simulate_space"] == Dict("t_end" => 3.0, "n_x" => 32, "k" => 1.5)
-    @test cfg["instabilities"] == Dict("n1" => 7)
-    @test !haskey(cfg, "simulate_field") && !haskey(cfg, "field_scan")
-    for (old, new) in ("mass" => "point", "field" => "space")
-        @test Forca.level_from_config(cfg, old).name ==
-            Forca.level_from_config(cfg, new).name
-    end
-    @test_throws "point" Forca.level_from_config(cfg, "line")
-    @test simulate_field === simulate_space && run_field === run_instabilities
-end

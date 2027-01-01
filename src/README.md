@@ -19,7 +19,7 @@ One folder for each kind of work. Every file starts with a comment that says wha
 `precompile.jl` runs a few small jobs at install, so that commands start quickly.
 
 Outside `src/`: the figures are in `ext/ForcaPlotsExt/` (loaded with Plots), the browser app in `app/`, the
-tests in `test/`, and the scripts behind `forca` and `make` in `scripts/`.
+tests in `test/` (the same folders as here, with `test/exact/` and `test/auto/` for whole models against an exact solution and AUTO), and the scripts behind `forca` and `make` in `scripts/`.
 
 ## What happens in `forca continue morris-lecar`
 

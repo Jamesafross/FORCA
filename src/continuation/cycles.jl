@@ -487,6 +487,14 @@ _crossing_type(z) =
         :bp
     end
 
+# Whether a multiplier, near 1 at the first of the cycles `js`, is clearly below 1 further on,
+# before it is clearly above. `size(j)` is the logarithm of its size at cycle j.
+function _comes_from_below(size, js)
+    margin = log(MULTIPLIER_LIMIT)
+    j = findfirst(j -> !(abs(size(j)) <= margin), js)
+    return !isnothing(j) && size(js[j]) < 0
+end
+
 # Where the branch turns round, as indices. Two turns closer together in the parameter than
 # 1/1000 of what the branch spans are noise of the mesh (it is adapted from step to step).
 function _turns(values, skip)
@@ -570,6 +578,10 @@ function _cycle_events(values, period, low, high, μ, tiny=nothing)
         type = _crossing_type(abs(a) < abs(b) ? μ[i - 1][k] : μ[i][k])
         # the fold itself
         type == :bp && any(j -> i - 2 <= j <= i + 1, turns) && continue
+        # a multiplier that only leaves 1, as next to a Hopf point, does not cross it
+        type == :bp &&
+            !_comes_from_below(j -> size(j), n1 > n2 ? (i:n) : ((i - 1):-1:1)) &&
+            continue
         t = clamp(-a / (b - a), 0, 1)
         v = values[i - 1] + t * (values[i] - values[i - 1])
         four = (i - 2):(i + 1)

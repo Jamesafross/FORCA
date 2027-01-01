@@ -4,7 +4,8 @@
 #   MODEL=name|path      a model: an example name (make models) or a .yaml file
 #   SET="k=v k2=v2"      override parameters (b=2.5) or settings (continuation.range1=[1.0,3.0])
 #   MODE=...             mode of sim / explore / bank;  STAGE=... stage of pipeline
-#   NAME=                make test-auto / auto-reference: one check, a folder of test/auto
+#   DIR=                 make test-part: the folders of test/ to run
+#   NAME=                make test-exact / test-auto / auto-reference: one model of test/exact or test/auto
 #   NAME=, FROM=, NOTE=  make bank MODE=add: the set's name, the sampled set to save (label:n), a note
 #   FROM=, VARY=         make onset / continue: the set (label:n or bank:name) and the parameter(s) to move (a,b or all)
 #   THREADS=auto         Julia threads (sampling runs in parallel)
@@ -14,6 +15,7 @@ MODEL ?=
 SET ?=
 MODE ?=
 STAGE ?=
+DIR ?=
 NAME ?=
 FROM ?=
 NOTE ?=
@@ -32,7 +34,7 @@ RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
 # make install: the folder on your PATH that gets the forca command
 BIN ?= $(HOME)/.local/bin
 
-.PHONY: help setup install test test-auto auto-setup auto-reference format types hooks docs check continue diagram instabilities field onset sim explore pipeline bank models app app-setup clean
+.PHONY: help setup install test test-part test-exact test-auto auto-setup auto-reference format types hooks docs check continue diagram instabilities field onset sim explore pipeline bank models app app-setup clean
 
 help:       ## list commands and modes
 	@$(RUN) help
@@ -49,6 +51,12 @@ install:    ## put the forca command on your PATH (a link in ~/.local/bin; BIN=f
 
 test:       ## run the test suite
 	$(JULIA) --project=. -e 'using Pkg; Pkg.test()'
+
+test-part:  ## only some folders of test/: DIR="pde delays"
+	$(JULIA) --project=cli test/runtests.jl $(DIR)
+
+test-exact: ## only the comparisons with exact solutions (test/exact): NAME=cusp for one
+	$(JULIA) --project=cli test/exact/run.jl $(NAME)
 
 test-auto:  ## only the comparisons with AUTO-07p (part of make test), see test/auto/README.md: NAME=morris-lecar for one
 	$(JULIA) --project=cli test/auto/run.jl $(NAME)

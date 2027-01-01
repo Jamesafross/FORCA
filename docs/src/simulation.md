@@ -266,7 +266,7 @@ number, such as `directions = 16`, uses plane waves in that many directions
 instead. These are exact in the limit of many directions, but a few of them are
 wrong by several percent for narrow patterns and sharp edges.
 
-`test/sheet_kernels.jl` compares both with a separate, simple calculation that keeps
+`test/simulation/sheet_solver.jl` compares both with a separate, simple calculation that keeps
 the history with a small fixed step.
 
 A 2D run uses every thread Julia has (`forca` takes all cores; `--threads 8` for
