@@ -87,7 +87,7 @@ edge_width = "auto"    # absorbing: length of the hidden strip outside each edge
 #                         # starting from the steady state that gave it the label
 # sets_file = ""          # default: the newest results/<this file>*/sample/sets_by_regime.toml
 t_plot = inf         # plot only the last t_plot time units (redraw a finished run: make sim MODE=replot)
-gif = false          # also write spacetime.gif: the activity along the ring over time
+gif = false          # also write an animation: spacetime.gif (a neural field in 1D) or pattern.gif
 gif_frames = 150
 gif_fps = 15
 # show = ["x"]         # variables to draw, the first one also as the space-time map (default: the first two the model records)

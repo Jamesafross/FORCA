@@ -102,14 +102,17 @@ using Forca: CLI
             "last_field_simulation" => Dict(
                 "params" => default,
                 "results" => "r",
-                "overrides" => ["simulate_field.gif=true", "simulate_field.set=turing:1"],
+                "overrides" =>
+                    ["simulate_field.gif=true", "simulate_field.set=turing:1"],
             ),
         )
-        same(old, new) = CLI.main_args(parse(old...; state)) == CLI.main_args(parse(new...; state))
+        same(old, new) =
+            CLI.main_args(parse(old...; state)) == CLI.main_args(parse(new...; state))
         @test same(["sim", "field", "--gif"], ["sim", "space", "--gif"])
         @test same(["sim", "mass"], ["sim", "point"])
         @test same(["field", "--n1", "9"], ["instabilities", "--n1", "9"])
         @test same(["sim", "--simulate_field.k", "1"], ["sim", "--simulate_space.k", "1"])
+        @test same(["sim", "space", "epidemic-sheet"], ["sim", "space", "epidemic-2d"])
         @test parse("field", "field_scan.n2=0").overrides == ["instabilities.n2=0"]
         @test parse("replot"; state).overrides == ["simulate_space.set=turing:1"]
         @test sprint(io -> CLI.print_help("field"; io)) ==

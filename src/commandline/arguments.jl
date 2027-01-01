@@ -275,9 +275,7 @@ function parse_args(args; state=load_state())
             debug,
             replayed=true,
             overrides=normalise(
-                vcat(
-                    filter(!is_plot_only, new_override.(last_sim["overrides"])), overrides
-                ),
+                vcat(filter(!is_plot_only, new_override.(last_sim["overrides"])), overrides)
             ),
         )
     end

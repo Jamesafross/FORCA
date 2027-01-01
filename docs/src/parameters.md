@@ -23,8 +23,9 @@ commented example for a small model, the Brusselator; the sections are:
 
 ## Names of Forca 0.1
 
-Some names said "field" or "mass" though they serve every model. The old ones keep working, in
-parameter files, on the command line and in Julia:
+Some names said "field" or "mass" though they serve every model. The old ones keep working in
+parameter files, on the command line and in Julia. New results go to the new folders and files;
+`forca replot` still finds old ones.
 
 | old | now |
 |---|---|
@@ -35,6 +36,8 @@ parameter files, on the command line and in Julia:
 | `[field_scan]` | `[instabilities]` |
 | `level = "mass"`, `level = "field"` | `level = "point"`, `level = "space"` |
 | `simulate_field(…)`, `run_field(…)` | `simulate_space(…)`, `run_instabilities(…)` |
+| the parameter file `epidemic-sheet` | `epidemic-2d` |
+| pictures of a 2D neural field: `sheet.png`, `sheet.gif` | `pattern.png`, `pattern.gif`, as for a PDE |
 | `results/…/simulate_field/`, `results/…/field/` | `results/…/simulate_space/`, `results/…/instabilities/` |
 
 In Julia, a loaded parameter file has the new names: `cfg["simulate_space"]`.

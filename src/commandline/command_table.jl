@@ -86,7 +86,8 @@ const COMMANDS = [
         "point",
         [
             "point" => ModeSpec(
-                "the model at a single point: a time series", ["simulate", "steady_states"]
+                "the model at a single point: a time series",
+                ["simulate", "steady_states"],
             ),
             "space" => ModeSpec(
                 "the model in space, 1D or 2D: a PDE or a neural field, whichever the model file describes (chosen for you when you give a set)",

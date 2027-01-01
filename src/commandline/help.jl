@@ -27,14 +27,14 @@ function print_help(io=stdout)
     println(
         io,
         "  ",
-        rpad("use [FILE]", 13),
+        rpad("use [FILE]", 15),
         "choose the parameter file for the next commands; alone: show it",
     )
     for (cmd, (summary, _, modes)) in COMMANDS
         println(
             io,
             "  ",
-            rpad(cmd, 13),
+            rpad(cmd, 15),
             summary,
             length(modes) > 1 ? ": " * join(first.(modes), " | ") : "",
         )
@@ -95,7 +95,7 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
         seen = Set{String}()
         "field" in s.sections &&
             md != "replot" &&
-            println(io, "  --2d, --1d              the field in 2D, or in 1D")
+            println(io, "  --2d, --1d              two space dimensions, or one")
         # the mode's own section in full; the names of the rest
         own, others = first(s.sections), s.sections[2:end]
         for x in get(settings, own, Setting[])

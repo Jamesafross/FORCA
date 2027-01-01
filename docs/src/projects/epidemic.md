@@ -121,10 +121,10 @@ A front has a second way to be unstable on a square: it could buckle. Let the
 infection in at three places, so that the front starts with bumps:
 
 ```
-$ forca sim space epidemic-sheet --gif
+$ forca sim space epidemic-2d --gif
 ```
 
-![A front with bumps evens out](../assets/projects/epidemic_sheet.png)
+![A front with bumps evens out](../assets/projects/epidemic_2d.png)
 
 The bumps even out. A part that lags behind has infected neighbours on more sides
 and catches up. That is no accident of these numbers. A ripple of wavenumber
@@ -133,7 +133,7 @@ the variables diffuse equally fast. **With equal diffusion, a straight front or
 wave that is stable on a line is stable on a square as well.** Buckling needs
 variables that spread at different speeds.
 
-`epidemic-sheet.toml` uses the same model file. `[space] dimensions = 2` makes the
+`epidemic-2d.toml` uses the same model file. `[space] dimensions = 2` makes the
 line a square.
 
 ## Step 2: an epidemic that comes back

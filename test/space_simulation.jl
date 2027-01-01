@@ -59,7 +59,9 @@
         @test Forca._field_run_folder(cfg) == before
     end
 
-    @test_throws "has no space" run(joinpath(ROOT, "examples", "params", "morris-lecar.toml"))
+    @test_throws "has no space" run(
+        joinpath(ROOT, "examples", "params", "morris-lecar.toml")
+    )
 end
 
 @testset "parameter files of Forca 0.1" begin
@@ -82,7 +84,8 @@ end
     @test cfg["instabilities"] == Dict("n1" => 7)
     @test !haskey(cfg, "simulate_field") && !haskey(cfg, "field_scan")
     for (old, new) in ("mass" => "point", "field" => "space")
-        @test Forca.level_from_config(cfg, old).name == Forca.level_from_config(cfg, new).name
+        @test Forca.level_from_config(cfg, old).name ==
+            Forca.level_from_config(cfg, new).name
     end
     @test_throws "point" Forca.level_from_config(cfg, "line")
     @test simulate_field === simulate_space && run_field === run_instabilities

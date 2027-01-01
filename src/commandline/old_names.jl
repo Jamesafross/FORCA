@@ -16,6 +16,9 @@ const OLD_SECTIONS = Dict(
 "Values of the setting `level` that have a new name: old => new."
 const OLD_LEVELS = Dict("mass" => "point", "field" => "space")
 
+"Parameter files that come with Forca and have a new name: old => new."
+const OLD_PARAM_FILES = Dict("epidemic-sheet" => "epidemic-2d")
+
 new_command(cmd) = get(OLD_COMMANDS, cmd, cmd)
 new_mode(cmd, mode) = get(OLD_MODES, (cmd, mode), mode)
 new_level(level) = get(OLD_LEVELS, level, level)

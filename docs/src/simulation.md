@@ -215,7 +215,7 @@ kernels (see [Field instabilities](field.md)):
 make sim MODE=space PARAMS=my.toml SET="field.dimension=2 simulate_space.set=turing_hopf:3"
 ```
 
-![Waves in 2D](assets/simulation/sheet-waves.png)
+![Waves in 2D](assets/simulation/waves-2d.png)
 
 (A Turing–Hopf set of a neural field, about 3 minutes on 2 threads.)
 
@@ -234,7 +234,7 @@ The settings are those of the ring, with these differences:
   window; `save_from` sets the start directly), because a 2D run needs much
   more space than a 1D one. Mean, minimum and maximum are kept for the whole run.
 - `t_plot`, `gif`, `show` and `MODE=replot` work as on the ring; the animation is
-  `sheet.gif`. `sheet.png` draws the first variable of `show`.
+  `pattern.gif`. `pattern.png` draws the first variable of `show`.
 - `directions`: accuracy of the conduction delays, see below.
 
 Kernels can be exponential, Gaussian or wizard hat. A
@@ -274,7 +274,7 @@ with a larger `reltol` (default 1e-6). A finite `c` costs more than `c = inf`:
 about four times as much with the fitted waves, and 10 times or more with the history. Models with diffusion use a slower
 method.
 
-Saves `sheet.png` (snapshots, a cut through y = 0 over time, the whole run),
+Saves `pattern.png` (snapshots, a cut through y = 0 over time, the whole run),
 `trace.csv`, `final_<variable>.csv`, all frames as `frames_<variable>.f32`
 (Float32; x fastest, then y, then time) with `frame_times.csv`, and
 `summary.txt`. The end state is read from the last fifth of the run and gets

@@ -252,8 +252,7 @@ function _results_path(cfg, kind; rename=identity)
     base = splitext(basename(cfg["_source"]))[1]
     # plot options only change how results are drawn, not which results they are
     plot_only(o) =
-        startswith(o, "diagram.") ||
-        any(
+        startswith(o, "diagram.") || any(
             k -> startswith(o, "simulate_space.$k="),
             ("t_plot", "gif", "gif_frames", "gif_fps", "show", "colors"),
         )
