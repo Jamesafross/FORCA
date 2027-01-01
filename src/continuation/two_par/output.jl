@@ -17,7 +17,7 @@ const END_WORDS = Dict(
 function describe_two_par(io, map::TwoParMap)
     a, b = map.names
     where_ = if map.dimension == 1
-        " on a line (1D)"
+        " in 1D"
     elseif map.dimension == 2
         " in 2D"
     else

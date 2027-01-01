@@ -81,6 +81,8 @@ function describe_grid(shape, m::Model, p, sc, L, N, k)
     σ = minimum(_scales(m, p))
     points = if shape == "sheet"
         @sprintf("%d × %d points on a square of side %.4g", N, N, L)
+    elseif shape == "line"
+        @sprintf("%d points on an open 1D domain of length %.4g", N, L)
     else
         @sprintf("%d points on a %s of length %.4g", N, shape, L)
     end
