@@ -301,10 +301,11 @@ NewtonContracts(; rate=0.25, also=nothing) = NewtonContracts(rate, also, Float64
 
 function (check::NewtonContracts)(s; fromNewton=false, kwargs...)
     isnothing(check.also) || check.also(s; fromNewton, kwargs...) || return false
-    fromNewton && return true     # at the ends of the range: the parameter is fixed
-    # the last call of a step repeats the last iterate, without z0
-    hasproperty(s, :z0) || return check.correction < Inf || s.step == 0
-    now = [_flat_solution(s.x); s.p]
+    # the last call of a step repeats the last iterate, and does not have all the fields
+    repeats = fromNewton ? !hasproperty(s, :J) : !hasproperty(s, :z0)
+    repeats && return check.correction < Inf || s.step == 0
+    # where a step would leave the range it ends on the edge: the parameter is fixed there
+    now = [_flat_solution(s.x); fromNewton ? 0.0 : s.p]
     if s.step == 0
         check.last, check.correction = now, Inf
         return true
@@ -365,7 +366,11 @@ function equilibrium_branches(
             end
             isnothing(br) && continue
             _warn_where_stuck(br, name, prange, settings)
-            push!(branches, _solve_for_folds!(_mark_turning_points!(br), m, settings))
+            _mark_turning_points!(br)
+            _add_missed_folds!(br)
+            _solve_for_folds!(br, m, settings)
+            _locate_at_ends!(br, m, ps, name)
+            push!(branches, br)
         end
     end
     return branches
@@ -415,8 +420,10 @@ end
 # Put the folds of a branch exactly where they are. BifurcationKit estimates them from the
 # points around them, so that the last digits depend on where the steps happen to land.
 function _solve_for_folds!(br, m::Model, settings)
+    not_there = Int[]
     for (i, sp) in pairs(br.specialpoint)
         sp.type == :fold || continue
+        sp.status == :missed && push!(not_there, i)
         found = try
             BK.newton(br, i; start_with_eigen=true, normN=norminf)
         catch err
@@ -428,8 +435,74 @@ function _solve_for_folds!(br, m::Model, settings)
         moved = _step_length([u; value], [sp.x; sp.param])
         BK.converged(found) && moved < settings.dsmax || continue
         br.specialpoint[i] = setproperties(
-            sp; x=u, param=value, printsol=recorder(m)(u, value)
+            sp; x=u, param=value, printsol=recorder(m)(u, value), status=:converged
         )
+        setdiff!(not_there, i)
+    end
+    deleteat!(br.specialpoint, not_there)
+    return br
+end
+
+# A step that passes a fold and also a Hopf point is reported as the Hopf point only. Where
+# the parameter turns round and no fold is listed, add one. `_solve_for_folds!` puts it in
+# its place, or takes it out again if there is none.
+function _add_missed_folds!(br)
+    ps, points = br.branch.param, br.specialpoint
+    for j in 2:(length(ps) - 1)
+        (ps[j] - ps[j - 1]) * (ps[j + 1] - ps[j]) < 0 || continue
+        any(q -> q.type in (:fold, :bp, :nd) && abs(q.idx - j) <= 2, points) && continue
+        before, at, after = (br.sol[k] for k in (j - 1):(j + 1))
+        i = something(findfirst(q -> q.type != :endpoint && q.idx >= j, points), 0)
+        i == 0 && continue       # only steps with another bifurcation lose a fold
+        event = points[i]
+        event.idx <= j + 1 || continue
+        along = after.x - before.x
+        fold = setproperties(
+            event;
+            type=:fold,
+            idx=j,
+            param=at.p,
+            x=copy(at.x),
+            τ=BK.BorderedArray(along ./ norminf(along), zero(at.p)),
+            δ=(1, 0),
+            ind_ev=argmin(abs.(br.eig[j].eigenvals)),
+            status=:missed,
+        )
+        insert!(points, i, fold)
+    end
+    return br
+end
+
+# BifurcationKit does not search the last step of a branch, which ends on the edge of the
+# range, and puts a bifurcation from that step on the edge. Find it by bisection in the
+# parameter.
+function _locate_at_ends!(br, m::Model, p, name)
+    ps = br.branch.param
+    n_unstable(u, v) = count(
+        >(br.contparams.tol_stability) ∘ real,
+        stability_eigen(u, m, set_param(p, name, v))[1],
+    )
+    for (i, sp) in pairs(br.specialpoint)
+        sp.type in (:bp, :hopf, :nd) || continue
+        edge = if sp.param == ps[1]
+            1
+        elseif sp.param == ps[end]
+            length(ps)
+        else
+            continue
+        end
+        inner = edge == 1 ? findfirst(!=(ps[1]), ps) : findlast(!=(ps[end]), ps)
+        isnothing(inner) && continue
+        u, value, w, out = br.sol[inner].x, ps[inner], br.sol[edge].x, ps[edge]
+        inside = n_unstable(u, value)
+        n_unstable(w, out) == inside && continue
+        for _ in 1:40
+            v = (value + out) / 2
+            x, converged = newton(m, set_param(p, name, v), (u .+ w) ./ 2)
+            converged || break
+            n_unstable(x, v) == inside ? ((u, value) = (x, v)) : ((w, out) = (x, v))
+        end
+        br.specialpoint[i] = setproperties(sp; x=w, param=out, printsol=recorder(m)(w, out))
     end
     return br
 end
