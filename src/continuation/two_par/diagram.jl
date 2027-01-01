@@ -1,29 +1,23 @@
 # diagram.jl
 # The whole diagram: every curve that starts inside the box, and the points on them.
 
+# With wavenumbers that vary continuously, a coarser grid of them finds the same onsets
+# (each is solved for exactly, between grid points too) in a fraction of the time, which
+# matters on a sheet
+function _fewer_wavenumbers(P::_Plane)
+    L, field = P.L, P.L.field
+    P.continuous_k && !isnothing(field) && length(field.ks) > 100 || return P
+    ks = field.ks
+    fewer = FieldSettings(unique(vcat(ks[1:cld(length(ks), 75):end], ks[end])))
+    return _Plane(
+        Level(L.name, L.model, L.settings, fewer), P.p, P.names, P.lo, P.width, true
+    )
+end
+
 # Starting points: onsets along lines of the box, with the state followed to each line
-function _seeds(P::_Plane, X0, u0; n_steps=100)
+function _seeds(box::_Plane, X0, u0::AbstractVector; n_steps=100)
     out = Tuple{Symbol,Vector{Float64},Vector{Float64},Probe}[]
-    # with wavenumbers that vary continuously, a coarser grid of them finds the same onsets
-    # (each is solved for exactly, between grid points too) in a fraction of the time, which
-    # matters on a sheet
-    L = P.L
-    if P.continuous_k && !isnothing(L.field) && length(L.field.ks) > 100
-        ks = L.field.ks
-        P = _Plane(
-            Level(
-                L.name,
-                L.model,
-                L.settings,
-                FieldSettings(unique(vcat(ks[1:cld(length(ks), 75):end], ks[end]))),
-            ),
-            P.p,
-            P.names,
-            P.lo,
-            P.width,
-            true,
-        )
-    end
+    P = _fewer_wavenumbers(box)
     # (the other lines only look for curves that the first misses, in coarser steps)
     function along(i, X, u; n_steps=n_steps ÷ 2)
         q = _params(P, X)
@@ -68,8 +62,8 @@ and direction. Returns a [`TwoParMap`](@ref).
 """
 function two_parameter_curves(
     L::Level,
-    p,
-    u,
+    p::Parameters,
+    u::AbstractVector,
     names,
     range1,
     range2;
@@ -114,7 +108,7 @@ end
 
 # Every onset curve of the uniform state, each from the first seed on it, and the
 # codimension-two points on them: `(curves, points)`
-function _follow_onsets(P::_Plane, X0, u; step, max_points)
+function _follow_onsets(P::_Plane, X0, u::AbstractVector; step, max_points)
     curves, points = OnsetCurve[], Codim2Point[]
     traced = Dict{Symbol,Vector{Vector{Float64}}}()
     counts = Dict{Symbol,Int}()
@@ -147,7 +141,7 @@ end
 
 # A curve followed both ways from X, as one: `(Xs, peaks, points, ends)`, with Xs in the
 # scaled plane and the peaks of _peak_at at each. `near`: the Probe of the mode at X.
-function _whole_onset_curve(P::_Plane, type, X, u; step, max_points, near)
+function _whole_onset_curve(P::_Plane, type, X, u::AbstractVector; step, max_points, near)
     fwd, peaks_fwd, end_fwd = _follow_onset(P, type, X, u, 1; step, max_points, near)
     bwd, peaks_bwd, end_bwd = if end_fwd == "closed"
         (Vector{Float64}[], Any[], "closed")
@@ -162,7 +156,7 @@ function _whole_onset_curve(P::_Plane, type, X, u; step, max_points, near)
 end
 
 # The same for a fold of the uniform state (which needs no `near`)
-function _whole_fold_curve(P::_Plane, _type, X, u; step, max_points, near)
+function _whole_fold_curve(P::_Plane, _type, X, u::AbstractVector; step, max_points, near)
     fwd, states_fwd, end_fwd = _follow_fold(P, X, u, 1; step, max_points)
     bwd, states_bwd, end_bwd = if end_fwd == "closed"
         (Vector{Float64}[], Vector{Float64}[], "closed")
@@ -245,7 +239,7 @@ function _add_pattern_folds!(curves, points, P::_Plane, set; step, max_points)
             _pattern_fold_curves(P, turing, set[2]; step, max_points)
         catch err
             err isa ErrorException || rethrow()
-            (Any[], nothing, NOT_STARTED * err.msg)
+            (Any[], _ -> NaN, NOT_STARTED * err.msg)
         end
         if !isempty(problem)
             push!(unresolved, turing.name)

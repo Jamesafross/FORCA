@@ -44,7 +44,9 @@ $(RING_POINTS_PER_WAVELENGTH[2]) per wavelength of the target wavenumber `k`, an
 enough for every growing wavenumber ([`unstable_points`](@ref)). If the target
 is (nearly) uniform, 2π × the longest kernel scale stands in for the wavelength.
 """
-function automatic_ring_points(m::Model, p, fs::FieldSettings, growth, k, L)
+function automatic_ring_points(
+    m::Model, p::Parameters, fs::FieldSettings, growth, k::Real, L
+)
     scales = _scales(m, p)
     wavelength = 2π / max(k, 1 / maximum(scales))
     fewest, most = RING_POINTS_PER_WAVELENGTH .* (L / wavelength)
@@ -61,7 +63,7 @@ the whole side divided by 8, if that is more), and enough for every growing
 wavenumber, between $(SHEET_POINTS[1]) and $(SHEET_POINTS[2]). The time of a 2D run
 grows with the square of this number, so it is coarser than a ring.
 """
-function automatic_sheet_points(fs::FieldSettings, growth, k, L)
+function automatic_sheet_points(fs::FieldSettings, growth, k::Real, L)
     # as many points as resolve 8 times the target wavenumber
     pattern = SHEET_POINTS_PER_WAVELENGTH * max(k * L / 2π, 1)
     wanted = max(pattern, unstable_points(fs, growth, L))
@@ -77,7 +79,7 @@ The line about the grid of a run: points, length, spacing, who chose it, and
 how many points fall on a wavelength (of the target `k`) and on the shortest
 kernel scale. `shape` is `"ring"`, `"line"` or `"sheet"`.
 """
-function describe_grid(shape, m::Model, p, sc, L, N, k)
+function describe_grid(shape, m::Model, p::Parameters, sc::AbstractDict, L, N, k::Real)
     σ = minimum(_scales(m, p))
     points = if shape == "sheet"
         @sprintf("%d × %d points on a square of side %.4g", N, N, L)

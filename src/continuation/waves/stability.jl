@@ -14,7 +14,9 @@ wavelength. `variables` names the core variables of that difference. In a PDE ne
 feel each other through diffusion, not through inputs, so there is no such rate: `(-Inf,
 [])`.
 """
-function local_growth(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s; n_steps=2048)
+function local_growth(
+    m::Model, p::Parameters, g::WaveGrid, sp::WaveSplit, Uc::AbstractMatrix, s; n_steps=2048
+)
     isempty(m.inputs) && return -Inf, Symbol[]
     U, P = _wave_fields(m, p, g, sp, Uc, s)
     # twice as many points as steps: the middles of the steps
@@ -25,8 +27,8 @@ function local_growth(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s; n_steps=20
         FFTW.irfft(d, 2n_steps, 1)
     )
     n_steps > 2g.H || return local_growth(m, p, g, sp, Uc, s; n_steps=4g.H)
-    U, P = fine(U), fine(P)
-    keep = if all(iszero, m.local_jac_oop(U[1, :], P[1, :], p)[sp.linear, sp.core])
+    Uf, Pf = fine(U), fine(P)
+    keep = if all(iszero, m.local_jac_oop(Uf[1, :], Pf[1, :], p)[sp.linear, sp.core])
         sp.core
     else
         (1:n_variables(m))
@@ -34,7 +36,7 @@ function local_growth(m::Model, p, g::WaveGrid, sp::WaveSplit, Uc, s; n_steps=20
     # a point sees the wave pass from its front to its back: ξ = -st
     J(i) = (
         x=mod(-i, 2n_steps) + 1;
-        Matrix{Float64}(m.local_jac_oop(U[x, :], P[x, :], p)[keep, keep])
+        Matrix{Float64}(m.local_jac_oop(Uf[x, :], Pf[x, :], p)[keep, keep])
     )
     T = 2π / g.k / s
     h, X = T / n_steps, Matrix{Float64}(I, length(keep), length(keep))
@@ -252,7 +254,7 @@ end
 # ripple faster than it can grow at any point. With fewer, short ripples that the true wave
 # leaves behind go round the grid for ever and look unstable, however well the wave itself
 # is resolved.
-function _diffusive_harmonics(m::Model, p, br::WaveBranch, U)
+function _diffusive_harmonics(m::Model, p::Parameters, br::WaveBranch, U::AbstractMatrix)
     D = filter(>(0), real.(eigvals(Float64.(diffusion_matrix(m, p)))))
     isempty(D) && return 0
     fastest = maximum(
@@ -265,7 +267,9 @@ end
 # The linearised equations at wave `q` of a branch on as few points as its growth rates
 # need: those that hold every harmonic above 3e-4 of the largest one. The wave is solved for
 # again on them, so that sliding stays exactly neutral.
-function _coarse_linear(m::Model, p, br::WaveBranch, U, speed, value)
+function _coarse_linear(
+    m::Model, p::Parameters, br::WaveBranch, U::AbstractMatrix, speed, value
+)
     c = abs.(FFTW.rfft(U, 1))
     H =
         maximum(
@@ -288,7 +292,9 @@ end
 
 # The stability of the wave (U, speed) at parameter value v: growth, frequency, local growth
 # and the variables of the last
-function _wave_rates(m::Model, p, br::WaveBranch, U, speed, v; q=0.0)
+function _wave_rates(
+    m::Model, p::Parameters, br::WaveBranch, U::AbstractMatrix, speed, v; q=0.0
+)
     lock, variables = local_growth(
         m, set_param(p, br.name, v), WaveGrid(br.k, size(U, 1) ÷ 2), br.split, U, speed
     )
@@ -304,7 +310,7 @@ Work out the stability of the waves on `branch`: the local growth rate
 period ([`wave_growth`](@ref)) at `n_points` spread along it, beside every fold and at the
 parameter values `at`, and the places where either changes sign (`branch.changes`).
 """
-function wave_stability!(br::WaveBranch, m::Model, p; n_points=40, at=Float64[])
+function wave_stability!(br::WaveBranch, m::Model, p::Parameters; n_points=40, at=Float64[])
     pts = br.points
     isempty(pts) && return br
     lock_of(U, speed, v) = local_growth(
@@ -371,7 +377,9 @@ end
 # (parameter value, speed) between the points a and b of a branch where `rate(U, speed,
 # value)` is zero, by false position (Illinois variant); by interpolation where Newton does
 # not find the waves in between
-function _wave_change(m::Model, p, br::WaveBranch, a::WavePoint, b::WavePoint, rate, ra, rb)
+function _wave_change(
+    m::Model, p::Parameters, br::WaveBranch, a::WavePoint, b::WavePoint, rate, ra, rb
+)
     H = max(size(a.U, 1), size(b.U, 1)) ÷ 2
     A, B = _resample(a.U, H), _resample(b.U, H)
     mix(x) = (
@@ -413,7 +421,9 @@ from the uniform state `u` with its mode of that wavenumber added: `(U, speed)`,
 the right (with advection: whichever way it goes, `speed` < 0 to the left), for [`follow_wave`](@ref). An error if the end of the run is not a wave of fixed
 shape.
 """
-function simulated_wave(m::Model, p, u, k; t_end=600.0, n_x=128, amplitude=0.3)
+function simulated_wave(
+    m::Model, p::Parameters, u::AbstractVector, k::Real; t_end=600.0, n_x=128, amplitude=0.3
+)
     _check_wave_model(m)
     r = variable_index(m, m.record[1])
     λ, v = field_mode(u, m, p, k)
@@ -429,18 +439,16 @@ function simulated_wave(m::Model, p, u, k; t_end=600.0, n_x=128, amplitude=0.3)
     )
     println("Simulating one wavelength for $t_end time units to find the wave")
     res = simulate_space(m, p, FieldSettings([k]), sc; state=u)
-    profile(y) = reshape(y[1:(n_x * n_variables(m))], n_x, :)
-    phase(y) = angle(FFTW.rfft(profile(y)[:, r])[2])
+    states = Vector{Float64}[y for y in res.sol.u]
+    profile(y::AbstractVector) = reshape(y[1:(n_x * n_variables(m))], n_x, :)
+    phase(y::AbstractVector) = angle(FFTW.rfft(profile(y)[:, r])[2])
     # e^{-ikst}: the phase of the first harmonic falls at rate ks
-    turns = [
-        rem2pi(phase(b) - phase(a), RoundNearest) for
-        (a, b) in zip(res.sol.u[1:(end - 1)], res.sol.u[2:end])
-    ]
+    turns = rem2pi.(diff(phase.(states)), RoundNearest)
     t = res.sol.t
     speed = -sum(turns) / (t[end] - t[1]) / k
     # the same shape at the start and the end of the window, moved on
-    shape(y) = (c=FFTW.rfft(profile(y)[:, r]); c .* cis.(-angle(c[2]) .* (0:(n_x ÷ 2))))
-    first_, last_ = shape(res.sol.u[1]), shape(res.sol.u[end])
+    shape(y) = (h=FFTW.rfft(profile(y)[:, r]); h .* cis.(-angle(h[2]) .* (0:(n_x ÷ 2))))
+    first_, last_ = shape(states[1]), shape(states[end])
     amp = norm(last_[2:end])
     amp > 1e-3 * abs(last_[1]) || error(
         "the wave died out in a simulation at the set: choose values where one runs, or --from a Turing–Hopf point",
@@ -449,7 +457,7 @@ function simulated_wave(m::Model, p, u, k; t_end=600.0, n_x=128, amplitude=0.3)
     drift < 0.3 && abs(speed) > 1e-6 || error(
         "a simulation at the set does not settle on one wave of fixed shape (it still changes by $(round(100drift, digits = 1)) % in 40 time units); try weaker gaps or another --k",
     )
-    U = profile(res.sol.u[end])
+    U = profile(states[end])
     # a wave to the left is the mirror image of one to the right, except with advection
     if speed < 0 && !has_advection(m)
         U, speed = reverse(U; dims=1), -speed

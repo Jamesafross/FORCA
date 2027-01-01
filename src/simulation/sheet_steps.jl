@@ -170,7 +170,7 @@ function SheetStepper(F::SheetRHS, y; abstol=1e-8, reltol=1e-6, delays=:waves)
     N, ni, n = F.g.N, length(F.inputs), n_variables(F.model)
     texts = [inp.source for inp in F.model.inputs]
     different = unique(texts)
-    source_of = [findfirst(==(s), different) for s in texts]
+    source_of = [@something(findfirst(==(s), different)) for s in texts]
     delayed = any(inp -> inp.stages > 0, F.inputs)
     # equal |k| get equal whole numbers, whatever the last digits
     keys = round.(Int, (F.g.k .* (F.g.L / 2π)) .^ 2 .* 2^20)
@@ -245,7 +245,7 @@ end
 
 # Whether the functions of the model accept 8 points at once and agree with one at a time
 # (most functions do; some, such as tanh, have no such version)
-function simd_works(m::Model, p, y, N)
+function simd_works(m::Model, p::Parameters, y, N)
     n, ni, w = n_variables(m), length(m.inputs), length(POINTS_AT_ONCE)
     N >= w || return false
     ψ, u = [0.1 + 0.01 * (i + 3j) for i in 1:w, j in 1:ni],
@@ -596,8 +596,9 @@ end
 function _new_drives!(S::SheetStepper, h)
     F, N = S.F, S.F.g.N
     to_fourier!(S.source_new, S.source_grid, F.g.transforms)
-    S.past === nothing || try_source!(S.past, S.t + h, S.source_new)
-    if S.past === nothing && any(inp -> inp.stages > 0, F.inputs)
+    past = S.past
+    isnothing(past) || try_source!(past, S.t + h, S.source_new)
+    if isnothing(past) && any(inp -> inp.stages > 0, F.inputs)
         times = [S.t + h; S.times[1:min(end, DRIVE_HISTORY - 1)]]
         C = interpolation_coefficients(times, S.t, h)
         k = length(times)
@@ -614,24 +615,18 @@ function _new_drives!(S::SheetStepper, h)
                     ψ̂[i] = inp.W[i] * s[i]
                 end
             end
-        elseif S.past !== nothing
-            sum_over_past!(ψ̂, S.past, j, S.source_of[j])
+        elseif !isnothing(past)
+            sum_over_past!(ψ̂, past, j, S.source_of[j])
         else
-            if S.delay_h != h || isnothing(S.delay_steps[j])
-                S.delay_steps[j] = DelayStep(
+            step = S.delay_steps[j]
+            if S.delay_h != h || isnothing(step)
+                step = DelayStep(
                     inp, getproperty(F.p, F.model.inputs[j].scale), S.shells, h
                 )::DelayStep
+                S.delay_steps[j] = step
             end
             _advance_delays!(
-                ψ̂,
-                S.y_new,
-                S.y,
-                S.polynomials[S.source_of[j]],
-                inp,
-                S.delay_steps[j],
-                S.shell_of,
-                h,
-                N,
+                ψ̂, S.y_new, S.y, S.polynomials[S.source_of[j]], inp, step, S.shell_of, h, N
             )
         end
     end
@@ -661,13 +656,15 @@ function _try_step!(S::SheetStepper, h)
 end
 
 function _advance_all!(
-    S, rhs!::R, source!::Q, p, h, C, vn::Val{n}, vi::Val{ni}
+    S, rhs!::R, source!::Q, p::Parameters, h, C, vn::Val{n}, vi::Val{ni}
 ) where {R,Q,n,ni}
     return _over_points(
         (b, x) -> _advance_points!(S, b, rhs!, source!, p, h, C, x, vn, vi), S
     )
 end
-function _correct_all!(S, rhs!::R, p, weights, C, vn::Val{n}, vi::Val{ni}) where {R,n,ni}
+function _correct_all!(
+    S, rhs!::R, p::Parameters, weights, C, vn::Val{n}, vi::Val{ni}
+) where {R,n,ni}
     return _over_points((b, x) -> _correct_points!(S, b, rhs!, p, weights, C, x, vn, vi), S)
 end
 
@@ -697,7 +694,8 @@ function step_to!(S::SheetStepper, t)
         S.steps += 1
         S.t = left / h < 1.5 ? t : S.t + h
         S.y, S.y_new = S.y_new, S.y
-        S.past === nothing || remember!(S.past)
+        past = S.past
+        isnothing(past) || remember!(past)
         pushfirst!(S.times, S.t)
         if length(S.times) > DRIVE_HISTORY
             pop!(S.times)

@@ -100,18 +100,18 @@ struct TwoParMap
     curves::Vector{OnsetCurve}
     points::Vector{Codim2Point}
     # what grows where, between the curves (see _regions), or nothing
-    regions::Any
+    regions::Union{Nothing,NamedTuple}
     warnings::Vector{String}
     model::Model
     # the parameter values of the set
-    params::Any
+    params::Parameters
 end
 
 # The problem: level, parameter set, the two names and their ranges; X are the parameters
 # scaled to [0, 1]
 struct _Plane
     L::Level
-    p::Any
+    p::Parameters
     names::NTuple{2,String}
     lo::NTuple{2,Float64}
     width::NTuple{2,Float64}
@@ -129,7 +129,7 @@ _inside(X; tol=1e-9) = all(x -> -tol <= x <= 1 + tol, X)
 # peaks). `near`, the peak at a point close by, lets it look only near that wavenumber: far
 # faster than the whole dispersion curve (mode_peaks), which a sheet makes slow. Peaks of
 # the other kinds of mode are added by _with_peaks.
-function _peak_at(P::_Plane, type, X, u; near=nothing)
+function _peak_at(P::_Plane, type, X, u::AbstractVector; near=nothing)
     q = _params(P, X)
     w = _follow_state(P.L, q, u)
     isnothing(w) && return (status=:lost, g=NaN, probe=nothing, u=u, peaks=nothing)
@@ -156,7 +156,7 @@ end
 # The peak of the mode that is closest to `near` (the Probe of a point close by), also if
 # another mode grows faster: a Probe, :gone if the mode there is of another kind now, :far if
 # the peak has moved out of the window around its wavenumber or can't be followed
-function _local_peak(P::_Plane, type, u, q, near)
+function _local_peak(P::_Plane, type, u::AbstractVector, q, near)
     L, k0 = P.L, near.k
     at(k) = spectra(L, u, q, [k])[1]
     # the Probe has no sign of ω

@@ -217,11 +217,11 @@ function _sum_error(step, b, c, y)
 end
 
 # w(r) σ^d as a function of z = r/σ, at the parameters p
-function _scaled_formula(f::KernelFormula, σ, d, p)
+function _scaled_formula(f::KernelFormula, σ, d, p::Parameters)
     return z -> f.value(σ * z, σ, p) * σ^d
 end
 
-function _kernel_shape(f::KernelFormula, σ, d, p)
+function _kernel_shape(f::KernelFormula, σ, d, p::Parameters)
     reach = _shape_reach(_scaled_formula(f, σ, d, p), d, f.name)
     z, dz = _panel_rule(reach, SHAPE_PANELS)
     if d == 2
@@ -248,7 +248,7 @@ The [`OwnKernel`](@ref) that the formula `f` gives at the parameters `p`, with `
 `scale`, in 1D or 2D (`dimension`). The last one is kept, and its shape is
 used again when only the size or the scale of the kernel has changed.
 """
-function own_kernel(f::KernelFormula, σ, dimension, p)
+function own_kernel(f::KernelFormula, σ, dimension, p::Parameters)
     σ > 0 && isfinite(σ) || throw(
         KernelError(
             "Kernel '$(f.name)' needs a scale above 0, got $σ. For an input without spread use the kernel `local`",
@@ -340,7 +340,7 @@ function _integrated_transfer(K::OwnKernel, q)
     return K.amplitude * sum(weight[i] * φ[i] * wave(q * z[i]) for i in eachindex(z))
 end
 
-function kernel_transfer(K::OwnKernel, σ, c, k)
+function kernel_transfer(K::OwnKernel, σ, c, k::Real)
     s, q = K.shape, σ * k
     if isinf(c)
         s.error <= FIT_EXACT || return _integrated_transfer(K, q)
@@ -355,7 +355,7 @@ function kernel_transfer(K::OwnKernel, σ, c, k)
     )
 end
 
-function sheet_symbol(K::OwnKernel, σ, c, k, λ)
+function sheet_symbol(K::OwnKernel, σ, c, k::Real, λ)
     s, q2 = K.shape, (σ * k)^2
     if isinf(c)
         W = if s.error <= FIT_EXACT
@@ -387,7 +387,7 @@ end
 
 # The waves that stand for J₀ (`kernel_waves`), each a cascade of two copies of the linear
 # system of the shape: ż₁ = γ((A - aq) z₁ + b s), ż₂ = γ((A - aq) z₂ + z₁)
-function sheet_transfer(K::OwnKernel, σ, c, k; directions=0)
+function sheet_transfer(K::OwnKernel, σ, c, k::Real; directions=0)
     isinf(c) && return real(sheet_symbol(K, σ, c, k, 0.0)[1])
     s, q, γ = _need_fit(K), σ * k, c / σ
     waves, n = kernel_waves(directions), length(s.b)
@@ -426,13 +426,13 @@ ring_weight(K::OwnKernel, r, σ) = 2π * r / σ^2 * K.amplitude * K.shape.profil
 The kernel of a field input at the parameters `p`, for [`kernel_transfer`](@ref) and the
 like: the name of a built-in one, or an [`OwnKernel`](@ref).
 """
-function input_kernel(inp, p)
+function input_kernel(inp, p::Parameters)
     isnothing(inp.formula) && return inp.kernel
     return own_kernel(inp.formula, getproperty(p, inp.scale), inp.dimension, p)
 end
 
 "Total weight ∫w of the kernel of a field input at the parameters `p`."
-function input_weight(inp, p)
+function input_weight(inp, p::Parameters)
     f = inp.formula
     isnothing(f) && return kernel_weight(inp.kernel)
     σ, used = getproperty(p, inp.scale), [getproperty(p, n) for n in f.uses]
@@ -447,7 +447,7 @@ function input_weight(inp, p)
 end
 
 "The values that the shape of a field input's kernel depends on, besides its scale."
-function shape_parameters(inp, p)
+function shape_parameters(inp, p::Parameters)
     f = inp.formula
     return isnothing(f) ? () : Tuple(getproperty(p, n) for n in f.uses)
 end
@@ -469,7 +469,7 @@ end
 
 # `p` with the hidden weights that follow other parameters brought up to date: those of
 # formulas that are taken as they are
-function _current_weights(inputs, p)
+function _current_weights(inputs, p::Parameters)
     changing = filter(
         inp -> !isnothing(inp.formula) && isnothing(inp.formula.weight), inputs
     )

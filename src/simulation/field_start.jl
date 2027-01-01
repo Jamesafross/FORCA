@@ -41,7 +41,7 @@ const FIELD_SIM_KEYS = (
 `[simulate]` and `domain_length` to `[field]`. An unknown setting is an error, so a typo (or
 a setting this version does not have) is not silently ignored.
 """
-function field_sim_settings(cfg)
+function field_sim_settings(cfg::AbstractDict)
     sc = merge(
         Dict{String,Any}("which_state" => get(_section(cfg, "simulate"), "which_state", 1)),
         space_sim_section(cfg, FIELD_SIM_KEYS, PDE_SIM_KEYS, "a PDE"),
@@ -63,7 +63,9 @@ target wavenumber exactly (k = 0: `n_wavelengths` × 2π × the largest scale).
 `n_x = "auto"` chooses N by [`automatic_ring_points`](@ref); a number less
 than half of that gives a warning. Returns `(L, N, j)`.
 """
-function choose_ring(u, m::Model, p, fs::FieldSettings, sc)
+function choose_ring(
+    u::AbstractVector, m::Model, p::Parameters, fs::FieldSettings, sc::AbstractDict
+)
     nx = get(sc, "n_x", "auto")
     ktarget = get(sc, "k", "critical")
     nw = Float64(get(sc, "n_wavelengths", 6))
@@ -90,7 +92,12 @@ end
 
 "The homogeneous steady state a field simulation starts from: `which_state` of `sc`."
 function choose_homogeneous_state(
-    m::Model, p, fs::FieldSettings, sc; steady=SteadyStateSettings(), verbose=true
+    m::Model,
+    p::Parameters,
+    fs::FieldSettings,
+    sc::AbstractDict;
+    steady=SteadyStateSettings(),
+    verbose=true,
 )
     states = find_steady_states(m, p; settings=steady)
     isempty(states) && error("No homogeneous steady state for these parameters")
@@ -109,7 +116,7 @@ the values of the variables named by `start` replaced. `start` is the
 `simulate_space.start` setting: `"A=0"`, `"A=0,K=2"`, or a table
 `{A = 0, K = 2}`. Without it, `u` itself.
 """
-function starting_state(m::Model, u, start)
+function starting_state(m::Model, u::AbstractVector, start)
     pairs = if start isa AbstractDict
         collect(start)
     else
@@ -137,7 +144,7 @@ function starting_state(m::Model, u, start)
 end
 
 # What is printed about a start away from the steady state
-function describe_start(sc)
+function describe_start(sc::AbstractDict)
     start = get(sc, "start", "")
     isempty(start) && return nothing
     text = start isa AbstractDict ? join(("$k=$v" for (k, v) in start), ", ") : start
@@ -154,7 +161,14 @@ The steady state that the middle part of the domain starts in: the
 `"unstable"`, `"lowest"` or `"highest"`). `nothing` without the setting. It
 has to differ from `u`, the state of the rest of the domain.
 """
-function patch_state(m::Model, p, fs::FieldSettings, sc, u; steady=SteadyStateSettings())
+function patch_state(
+    m::Model,
+    p::Parameters,
+    fs::FieldSettings,
+    sc::AbstractDict,
+    u::AbstractVector;
+    steady=SteadyStateSettings(),
+)
     which = get(sc, "patch_state", "")
     which == "" && return nothing
     width = patch_width(sc)
@@ -180,7 +194,7 @@ function patch_state(m::Model, p, fs::FieldSettings, sc, u; steady=SteadyStateSe
     return s
 end
 
-patch_width(sc) = Float64(get(sc, "patch_width", 0.2))
+patch_width(sc::AbstractDict) = Float64(get(sc, "patch_width", 0.2))
 
 # Put the points of `inside` (a Bool for each grid point) in the state `s`
 function set_patch!(y, F, inside, s)
@@ -192,7 +206,7 @@ function set_patch!(y, F, inside, s)
 end
 
 # What is printed about a part of the domain that starts in another state
-function describe_patch(m::Model, sc, s, shape)
+function describe_patch(m::Model, sc::AbstractDict, s, shape)
     isnothing(s) && return nothing
     values = join(
         (@sprintf("%s = %.4g", r, s[variable_index(m, r)]) for r in recorded_variables(m)),
@@ -209,7 +223,7 @@ end
 The `noise_length` of a `[simulate_space]` section: 0 (the default) gives every grid point
 its own random number.
 """
-function noise_length(sc)
+function noise_length(sc::AbstractDict)
     len = Float64(get(sc, "noise_length", 0.0))
     len >= 0 || error("simulate_space.noise_length must be 0 or a length, got $len")
     return len
@@ -221,7 +235,7 @@ end
 The shapes of `perturb = "random"` for `n` variables ([`random_shape`](@ref)): the same for
 all of them, or with `independent_noise = true` a new one for each.
 """
-function random_shapes(sc, seed, dims, L, n)
+function random_shapes(sc::AbstractDict, seed, dims, L, n)
     rng, len = Random.MersenneTwister(seed), noise_length(sc)
     first_shape = random_shape(rng, dims, L, len)
     get(sc, "independent_noise", false) || return fill(first_shape, n)
@@ -255,7 +269,7 @@ function random_shape(rng, dims, L, len)
 end
 
 "The line about the perturbation printed before a run."
-function describe_perturbation(kind, a, sc)
+function describe_perturbation(kind, a, sc::AbstractDict)
     return "Perturbation: $kind, amplitude $a" *
            (
                if kind == "random" && get(sc, "independent_noise", false)

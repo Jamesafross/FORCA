@@ -117,7 +117,7 @@ end
 Right-hand side of the field version of model `m` on ring grid `g`, damped in
 the strips of `edges` ([`AbsorbingEdges`](@ref)) if given.
 """
-function field_rhs(m::Model, p, g::RingGrid; edges=nothing)
+function field_rhs(m::Model, p::Parameters, g::RingGrid; edges=nothing)
     N, n, ni = g.N, n_variables(m), length(m.inputs)
     off = n * N
     ins = InputOnRing[]
@@ -302,7 +302,7 @@ function equilibrate_delays!(y, F::FieldRHS)
 end
 
 "Full field state for the homogeneous steady state `u`."
-function homogeneous_field_state(F::FieldRHS, u)
+function homogeneous_field_state(F::FieldRHS, u::AbstractVector)
     N = F.g.N
     y = zeros(F.len)
     for i in eachindex(u)

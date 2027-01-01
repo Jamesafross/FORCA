@@ -16,7 +16,7 @@ With advection the eigenvalues at e^{ikx} are no pairs: λ and its conjugate are
 that run opposite ways. All are kept as they are, with the sign of Im λ
 ([`runs_one_way`](@ref)).
 """
-function spectra(L::Level, u, p, ks)
+function spectra(L::Level, u::AbstractVector, p::Parameters, ks::AbstractVector)
     λs = if isnothing(L.field)
         J = has_delays(L.model) ? nothing : jacobian(u, L.model, p)
         [isnothing(J) ? stability_eigen(u, L.model, p)[1] : eigvals(J)]
@@ -98,7 +98,7 @@ each of `ks`, NaN where the mode is not followed. A curve ends where two real ei
 become a complex pair, or where it is not clear which eigenvalue continues it, even at the
 wavenumbers in between that `at(k)` gives. `one_way`: see [`runs_one_way`](@ref).
 """
-function mode_curves(ks, λs; at=nothing, one_way=false)
+function mode_curves(ks::AbstractVector, λs; at=nothing, one_way=false)
     n = length(ks)
     curves = Vector{ComplexF64}[]
     blank() = fill(ComplexF64(NaN), n)
@@ -159,7 +159,7 @@ end
 # pair grows faster away from k = 0 and its curve ends before it has a peak, as it does where
 # the pair becomes two real eigenvalues: those have peaks of their own, so nothing else would
 # show the bulk oscillation.
-function _curve_peaks(curve, ks)
+function _curve_peaks(curve, ks::AbstractVector)
     peaks = _peak_indices(real.(curve))
     if isempty(peaks) && ks[1] == 0 && !isnan(curve[1]) && _is_complex(curve[1])
         any(isnan, curve) && return [1]
@@ -169,7 +169,7 @@ end
 
 # The eigenvalue of a mode at k = x between the points of its curve next to index i: the one
 # nearest to the parabola through them
-function _on_curve(at, ks, curve, i)
+function _on_curve(at, ks::AbstractVector, curve, i)
     a, b, c = ks[i - 1], ks[i], ks[i + 1]
     fa, fb, fc = curve[i - 1], curve[i], curve[i + 1]
     return function (x)
@@ -189,7 +189,14 @@ All peaks of the growth rates of the separate modes at the steady state `u`: a D
 mode type (see [`Probe`](@ref)) to its peaks as `Probe`s, the highest first. The keywords are
 those of [`mode_peaks`](@ref), which gives the highest of each type only.
 """
-function ranked_peaks(L::Level, u, p; continuous_k=true, only=nothing, sign_only=false)
+function ranked_peaks(
+    L::Level,
+    u::AbstractVector,
+    p::Parameters;
+    continuous_k=true,
+    only=nothing,
+    sign_only=false,
+)
     ks = _level_ks(L)
     λs = spectra(L, u, p, ks)
     at(k) = spectra(L, u, p, [k])[1]
@@ -249,13 +256,15 @@ Every mode that grows at the steady state `u`, also those below a faster one: th
 the curve of each mode ([`mode_curves`](@ref)) as [`Probe`](@ref)s. A mode that grows as fast at
 short waves ([`is_flat`](@ref), [`is_unselective`](@ref)) gives one `:local` probe.
 """
-function unstable_modes(L::Level, u, p)
+function unstable_modes(L::Level, u::AbstractVector, p::Parameters)
     ks = _level_ks(L)
     λs = spectra(L, u, p, ks)
     return unstable_modes(ks, λs; at=k -> spectra(L, u, p, [k])[1], one_way=runs_one_way(L))
 end
 
-function unstable_modes(ks, λs::AbstractVector{<:AbstractVector}; at=nothing, one_way=false)
+function unstable_modes(
+    ks::AbstractVector, λs::AbstractVector{<:AbstractVector}; at=nothing, one_way=false
+)
     fastest = first.(λs)
     out = unstable_modes(ks, fastest)
     isempty(out) && return out

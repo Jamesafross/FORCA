@@ -118,7 +118,7 @@ function plot_field_run(
 end
 
 "A 2D simulation saved by [`save_field_run`](@ref) in `dir`, read back to plot it again."
-function read_sheet_run(cfg, dir)
+function read_sheet_run(cfg::AbstractDict, dir)
     m = cfg["_model"]
     isfile(joinpath(dir, "trace.csv")) || error(
         "No saved 2D simulation in $dir: run make sim MODE=space first (same PARAMS and SET)",

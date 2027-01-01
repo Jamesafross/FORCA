@@ -29,7 +29,7 @@ is_plot_only(override) = first(split(override, '=')) in PLOT_ONLY
 
 is_set(arg) = occursin(r"^(bank:[\w.-]+|[A-Za-z_][\w+-]*:\d+)$", arg)
 flag_name(s) = replace(s, '-' => '_')
-option_name(s) = "--" * replace(s, '_' => '-')
+option_name(s::AbstractString) = "--" * replace(s, '_' => '-')
 
 const MAKE_WORDS = Dict(
     "PARAMS" => "--params FILE, or once and for all: forca use FILE",
@@ -71,7 +71,7 @@ Base.@kwdef mutable struct Words
 end
 
 # Sort the arguments of `cmd` into Words; `specs` are the modes that may be meant
-function _read_words(args, cmd, specs, settings)
+function _read_words(args, cmd, specs, settings)::Words
     W = Words()
     while !isempty(args)
         a = popfirst!(args)
@@ -255,7 +255,8 @@ function parse_args(args; state=load_state())
     overrides = _add_options!(copy(W.raw), W.options, spec, settings)
     isempty(W.set) || push!(overrides, "$(spec.set)=$(W.set)")
     _use_other_words!(overrides, W, cmd, mode)
-    common, debug = W.common, W.debug
+    common::Dict{String,String} = W.common
+    debug = W.debug
     if haskey(common, "model")
         model = expanduser(common["model"])
         push!(overrides, "model=" * (isfile(model) ? abspath(model) : model))

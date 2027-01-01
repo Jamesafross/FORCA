@@ -17,13 +17,24 @@ mutable struct WavePoint
     growth::Float64
     lock::Float64
 end
-WavePoint(param, speed, U) = WavePoint(param, speed, U, NaN, NaN)
+WavePoint(param, speed, U::AbstractMatrix) = WavePoint(param, speed, U, NaN, NaN)
 
 # Newton for z = [vec(Uc); speed; parameter] with two extra linear conditions:
 # `slide`·vec(Uc - U0) = 0 (the wave may not slide along) and c·z = d. Returns (Uc, speed,
 # value, iterations, tangent) or nothing; the tangent is scaled to c·ż = 1.
 function _wave_newton(
-    m::Model, p, name, g::WaveGrid, sp::WaveSplit, U0, s, v, c, d; max_iter=12, tol=1e-10
+    m::Model,
+    p::Parameters,
+    name,
+    g::WaveGrid,
+    sp::WaveSplit,
+    U0::AbstractMatrix,
+    s,
+    v,
+    c,
+    d;
+    max_iter=12,
+    tol=1e-10,
 )
     M = length(U0)
     slide = vec(_wave_slope(g, U0))
@@ -105,7 +116,7 @@ end
 All variables (point × variable) over one wavelength of point `q` of a branch of waves, for
 the set's parameters `p`.
 """
-function wave_profile(m::Model, p, br::WaveBranch, q::WavePoint)
+function wave_profile(m::Model, p::Parameters, br::WaveBranch, q::WavePoint)
     return _wave_fields(
         m,
         set_param(p, br.name, q.param),
@@ -117,7 +128,7 @@ function wave_profile(m::Model, p, br::WaveBranch, q::WavePoint)
 end
 
 # The same periodic functions on 2H + 1 points
-function _resample(U, H)
+function _resample(U::AbstractMatrix, H)
     N, c = size(U, 1), FFTW.rfft(U, 1)
     out = zeros(ComplexF64, H + 1, size(U, 2))
     n = min(H + 1, (N + 1) ÷ 2)
@@ -127,7 +138,7 @@ end
 
 # Size of the two highest harmonics of a wave against the largest one, for the worst
 # variable
-function _wave_tail(U)
+function _wave_tail(U::AbstractMatrix)
     c = abs.(FFTW.rfft(U, 1))
     return maximum(
         maximum(c[(end - 1):end, i]) / max(maximum(c[2:end, i]), 1e-3 * c[1, i]) for
@@ -159,11 +170,11 @@ function _weights(W::WaveWalk, N)
     n = N * length(W.size)
     return vcat(repeat(1 ./ W.size; inner=N) ./ sqrt(n), 1 / W.speed, 1 / W.scale)
 end
-_grid_of(W::WaveWalk, U) = WaveGrid(W.k, size(U, 1) ÷ 2)
+_grid_of(W::WaveWalk, U::AbstractMatrix) = WaveGrid(W.k, size(U, 1) ÷ 2)
 
 # The wave at a given parameter value from a guess, or nothing; with its unit tangent
 # towards larger values
-function _wave_at(W::WaveWalk, U, speed, value)
+function _wave_at(W::WaveWalk, U::AbstractMatrix, speed, value)
     c = [zeros(length(U) + 1); 1.0]
     s = _wave_newton(W.m, W.p, W.name, _grid_of(W, U), W.sp, U, speed, value, c, value)
     return if isnothing(s)
@@ -262,15 +273,8 @@ function _walk_waves(
         next, its, tn = s
         before, after = _harmonic(pts[end].U[:, W.rec]), _harmonic(next.U[:, W.rec])
         if t[end] * tn[end] < 0
-            f = _find_fold(
-                x -> (
-                    a=_wave_arc(W, pts[end], t, x);
-                    isnothing(a) ? nothing : (a[1], a[2], a[3])
-                ),
-                t[end],
-                h,
-                tn[end],
-            )
+            from = (pts[end], t)
+            f = _find_fold(x -> _wave_arc(W, from..., x), t[end], h, tn[end])
             if isnothing(f)
                 _warn_rough_fold(W.name, pts[end].param, next.param)
                 f = t[end] * (next.param - pts[end].param) > 0 ? next : pts[end]
@@ -370,12 +374,12 @@ Stability: [`wave_stability!`](@ref). Returns a [`WaveBranch`](@ref).
 """
 function follow_wave(
     m::Model,
-    p,
+    p::Parameters,
     name,
     onset,
-    k,
+    k::Real,
     ω,
-    u,
+    u::AbstractVector,
     range;
     unstable_above,
     scale,
@@ -481,9 +485,9 @@ at `speed`, at the parameters `p`. The branch is followed both ways from there.
 """
 function follow_wave(
     m::Model,
-    p,
+    p::Parameters,
     name,
-    k,
+    k::Real,
     U::AbstractMatrix,
     speed,
     range;
@@ -571,7 +575,7 @@ function follow_wave(
 end
 
 # Add the waves at exactly the parameter value v to a branch, wherever it passes that value
-function _add_waves_at!(br::WaveBranch, m::Model, p, v)
+function _add_waves_at!(br::WaveBranch, m::Model, p::Parameters, v)
     for i in (length(br.points) - 1):-1:1
         a, b = br.points[i], br.points[i + 1]
         (a.param - v) * (b.param - v) < 0 || continue
@@ -590,7 +594,9 @@ end
 
 # The wave of a branch at exactly the parameter value v, from a guess (U, speed) near it: as
 # _wave_newton, or nothing
-function _branch_wave_at(br::WaveBranch, m::Model, p, U, speed, v)
+function _branch_wave_at(
+    br::WaveBranch, m::Model, p::Parameters, U::AbstractMatrix, speed, v
+)
     g = WaveGrid(br.k, size(U, 1) ÷ 2)
     return _wave_newton(
         m, p, br.name, g, br.split, U, speed, v, [zeros(length(U) + 1); 1.0], v
@@ -598,7 +604,7 @@ function _branch_wave_at(br::WaveBranch, m::Model, p, U, speed, v)
 end
 
 # Eigenvalue nearest to iω of the uniform state at wavenumber k, and its variables
-function _onset_mode(u, m::Model, p, k, ω)
+function _onset_mode(u::AbstractVector, m::Model, p::Parameters, k::Real, ω)
     E = eigen(field_matrix(u, m, p, k))
     # with advection the mode at e^{ikx} may turn either way
     off(λ) = abs(λ - im * ω)

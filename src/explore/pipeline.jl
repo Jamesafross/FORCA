@@ -12,7 +12,7 @@
 #            with the matching mode (field on a ring at the field level,
 #            point model at the mass level)
 
-function _pipeline_level(cfg)
+function _pipeline_level(cfg::AbstractDict)
     pc = _section(cfg, "pipeline")
     m = cfg["_model"]
     return String(get(pc, "level", isempty(m.inputs) ? "point" : "space"))
@@ -26,7 +26,7 @@ Parameter sets selected from a `[sample]` run: for each label in
 positive growth rate (the ones nearest an onset). Returns NamedTuples
 `(name, label, values)`.
 """
-function pipeline_sets(cfg)
+function pipeline_sets(cfg::AbstractDict)
     pc = _section(cfg, "pipeline")
     p = model_params(cfg)
     L = level_from_config(cfg, _pipeline_level(cfg))
@@ -80,7 +80,7 @@ Stage `select` (`make pipeline STAGE=select`): sample parameter space and
 save each selected set as a parameter file `<name>_setNN_<label>.toml` plus
 sets.csv in results/<name>/select/. Returns the file paths.
 """
-function run_select(cfg)
+function run_select(cfg::AbstractDict)
     sets = pipeline_sets(cfg)
     dir = results_dir(cfg, "select")
     base = splitext(basename(cfg["_source"]))[1]
@@ -111,7 +111,7 @@ locate every bifurcation along `continuation.param1` within ±
 steady_states.txt and events.csv in results/<name>/events/ (and runs the
 continuation too if `pipeline.continuation = true`). Returns the events.
 """
-function run_events(cfg)
+function run_events(cfg::AbstractDict)
     pc = _section(cfg, "pipeline")
     m, p = cfg["_model"], model_params(cfg)
     L = level_from_config(cfg, _pipeline_level(cfg))
@@ -149,7 +149,7 @@ end
 
 # Steady state that has just lost stability with the event's mode type, a
 # small step past the event. Returns (value, parameters, state) or nothing.
-function _past_event(L::Level, p, name, ev, δ)
+function _past_event(L::Level, p::Parameters, name, ev, δ)
     isempty(ev.state) && return nothing
     for side in (1, -1)
         v = ev.param + side * δ
@@ -162,7 +162,7 @@ function _past_event(L::Level, p, name, ev, δ)
     return nothing
 end
 
-function _simulate_at(cfg, L::Level, pv, u, dir; title="")
+function _simulate_at(cfg::AbstractDict, L::Level, pv, u::AbstractVector, dir; title="")
     m = L.model
     if isnothing(L.field)
         sc = _section(cfg, "simulate")
@@ -211,7 +211,7 @@ the state that has just lost stability is kicked along the critical mode
 and simulated. One folder per simulation plus summary.csv in
 results/<name>/simpast/. Returns the summary rows.
 """
-function run_simpast(cfg; events=nothing)
+function run_simpast(cfg::AbstractDict; events=nothing)
     pc = _section(cfg, "pipeline")
     m, p = cfg["_model"], model_params(cfg)
     L = level_from_config(cfg, _pipeline_level(cfg))
@@ -275,7 +275,7 @@ end
 
 # The events that the stage `events` saved: `pipeline.events_file`, else those of the same
 # overrides, else those of the plain file
-function _saved_events(cfg)
+function _saved_events(cfg::AbstractDict)
     base = splitext(basename(cfg["_source"]))[1]
     given = String(get(_section(cfg, "pipeline"), "events_file", ""))
     candidates = [
@@ -294,7 +294,9 @@ end
 
 # Simulate at parameters `p` from `u` into `folder`: the row of the summary. `at` says which
 # bifurcation it belongs to and where the simulation is
-function _simulated_row(cfg, L::Level, p, u, folder, title, at)
+function _simulated_row(
+    cfg::AbstractDict, L::Level, p::Parameters, u::AbstractVector, folder, title, at
+)
     run = _simulate_at(cfg, L, p, u, folder; title)
     return (;
         at.event,
@@ -310,7 +312,7 @@ function _simulated_row(cfg, L::Level, p, u, folder, title, at)
     )
 end
 
-function _write_summary(path, s1, rows)
+function _write_summary(path::AbstractString, s1, rows)
     return write_csv(
         path,
         [
@@ -342,7 +344,7 @@ then [`run_events`](@ref) and [`run_simpast`](@ref) for every selected
 parameter file (or just this one with `source = "current"`). summary.csv
 and summary.txt over all simulations go in results/<name>/pipeline/.
 """
-function run_pipeline(cfg)
+function run_pipeline(cfg::AbstractDict)
     pc = _section(cfg, "pipeline")
     source = String(get(pc, "source", "sample"))
     source in ("sample", "current") ||

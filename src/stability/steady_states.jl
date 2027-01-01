@@ -18,7 +18,7 @@ Base.@kwdef struct SteadyStateSettings
     seed::Int = 1
 end
 
-function steady_state_settings(cfg)
+function steady_state_settings(cfg::AbstractDict)
     s = _section(cfg, "steady_states")
     return SteadyStateSettings(;
         n_starts=Int(get(s, "n_starts", 200)),
@@ -63,7 +63,7 @@ end
 Damped Newton iteration for f(u) = 0 from `u0`, with the exact Jacobian and
 a backtracking line search on |f|. Returns `(u, converged)`.
 """
-function newton(m::Model, p, u0; max_iter=60, tol=1e-10)
+function newton(m::Model, p::Parameters, u0::AbstractVector; max_iter=60, tol=1e-10)
     u = float.(copy(u0))
     f = rhs(u, m, p)
     nf = norm(f)
@@ -93,12 +93,14 @@ function newton(m::Model, p, u0; max_iter=60, tol=1e-10)
     return u, nf <= tol * (1 + norm(u, Inf))
 end
 
-function _is_admissible(m::Model, u)
+function _is_admissible(m::Model, u::AbstractVector)
     return all(isfinite, u) &&
            all(!v.positive || u[i] > 0 for (i, v) in enumerate(m.variables))
 end
 
-_same_state(u, w; rtol=1e-6) = maximum(abs, u .- w) <= rtol * (1 + maximum(abs, u))
+function _same_state(u::AbstractVector, w; rtol=1e-6)
+    return maximum(abs, u .- w) <= rtol * (1 + maximum(abs, u))
+end
 
 """
     find_steady_states(m, p; settings = SteadyStateSettings(), hints = [])
@@ -111,7 +113,7 @@ are discarded. Returns a vector of state vectors sorted by the first
 recorded variable.
 """
 function find_steady_states(
-    m::Model, p; settings=SteadyStateSettings(), hints=Vector{Float64}[]
+    m::Model, p::Parameters; settings=SteadyStateSettings(), hints=Vector{Float64}[]
 )
     starts = _starting_points(m, settings.n_starts, settings.seed)
     states = Vector{Vector{Float64}}()
@@ -138,7 +140,7 @@ Eigenvalue with the largest real part of the point model at the steady
 state `u`: of the Jacobian for an ODE, of the characteristic equation for a
 DDE (see [`stability_eigen`](@ref)).
 """
-function leading_eigenvalue(u, m::Model, p)
+function leading_eigenvalue(u::AbstractVector, m::Model, p::Parameters)
     has_delays(m) && return stability_eigen(u, m, p)[1][1]
     λ = eigvals(jacobian(u, m, p))
     return λ[argmax(real.(λ))]

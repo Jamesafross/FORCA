@@ -27,7 +27,7 @@ struct ParameterLine
 end
 
 "Value of the second parameter of a [`ParameterLine`](@ref) where the first is `v`."
-function second_value(l::ParameterLine, v)
+function second_value(l::ParameterLine, v::Real)
     return l.from[2] + (v - l.from[1]) * ((l.to[2] - l.from[2]) / (l.to[1] - l.from[1]))
 end
 
@@ -42,6 +42,9 @@ struct LinkedParameters{T<:NamedTuple}
     values::T
     line::ParameterLine
 end
+
+"The parameter values of a model, as functions take them: see [`model_params`](@ref)."
+const Parameters = Union{NamedTuple,LinkedParameters}
 
 _values(p::LinkedParameters) = getfield(p, :values)
 Base.getproperty(p::LinkedParameters, name::Symbol) = getproperty(_values(p), name)
@@ -85,7 +88,7 @@ _second_text(l::ParameterLine, v) = @sprintf("%s = %.6g", l.names[2], second_val
 The [`ParameterLine`](@ref) of `line = [a1, b1, a2, b2]` in `[continuation]`, in the plane
 of the two parameters of `vary = "a,b"`, or `nothing` without `line`.
 """
-function continuation_line(cfg)
+function continuation_line(cfg::AbstractDict)
     e = _section(cfg, "continuation")
     haskey(e, "line") || return nothing
     m = cfg["_model"]

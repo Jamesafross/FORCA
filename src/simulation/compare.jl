@@ -15,7 +15,7 @@ The steady state `u` of the model at parameters `p`, followed as parameter
 `name` moves to `value` in small steps. Returns `(u, true)`, or `(u, false)` if
 the state disappears on the way (past a fold, for example).
 """
-function follow_state(m::Model, p, u, name, value; steps=40)
+function follow_state(m::Model, p::Parameters, u::AbstractVector, name, value; steps=40)
     from = Float64(getproperty(p, Symbol(name)))
     # no steps between a finite and an infinite value (a conduction speed): straight to it
     path = if isfinite(from) && isfinite(value)
@@ -44,9 +44,9 @@ reported and left out.
 """
 function compare_field(
     m::Model,
-    p,
+    p::Parameters,
     fs::FieldSettings,
-    sc,
+    sc::AbstractDict,
     name,
     values;
     state=nothing,
@@ -152,7 +152,7 @@ end
 The parameters named by `vary`: a list, `"a,b"`, or `"all"` for every
 parameter of the model that a factor can change (not 0 or infinite in `p`).
 """
-function compared_parameters(m::Model, p, vary)
+function compared_parameters(m::Model, p::Parameters, vary)
     names = String.(strip.(
         if vary isa AbstractVector
             String.(vary)
@@ -228,7 +228,7 @@ end
 
 # Files of one parameter: compare.csv, compare.png and compare.gif in `dir`. Returns the end
 # states.
-function save_compare(dir, name, runs, own, spec, sc)
+function save_compare(dir, name, runs, own, spec, sc::AbstractDict)
     m = runs[1].res.model
     window = compare_window(runs)
     ends = [classify_dynamics(r.res; window) for r in runs]
@@ -302,7 +302,7 @@ them, and compare/ gets overview.csv (all end states) and overview.png (a row
 per parameter). The set itself is simulated once. Returns the end states:
 a vector of `(; name, value, label, detail)`.
 """
-function run_compare(cfg)
+function run_compare(cfg::AbstractDict)
     c = _section(cfg, "compare")
     bad = filter(
         k -> !(k in COMPARE_KEYS) && !startswith(k, "values_for."), collect(keys(c))
@@ -365,7 +365,9 @@ end
 # Several parameters, one at a time: a folder for each, and one table and figure of them all.
 # `simulate(name, values; base)` gives the runs; `base` is a run of the set itself, which is
 # simulated once
-function _compare_several(dir, m::Model, names, values, own, spec, sc, simulate)
+function _compare_several(
+    dir, m::Model, names, values, own, spec, sc::AbstractDict, simulate
+)
     @printf(
         "%d parameters, one at a time: %d simulations, %d at a time\n",
         length(names),

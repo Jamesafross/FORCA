@@ -19,19 +19,19 @@ const OLD_LEVELS = Dict("mass" => "point", "field" => "space")
 "Parameter files that come with Forca and have a new name: old => new."
 const OLD_PARAM_FILES = Dict("epidemic-sheet" => "epidemic-2d")
 
-new_command(cmd) = get(OLD_COMMANDS, cmd, cmd)
-new_mode(cmd, mode) = get(OLD_MODES, (cmd, mode), mode)
+new_command(cmd::AbstractString) = get(OLD_COMMANDS, cmd, cmd)
+new_mode(cmd::AbstractString, mode::AbstractString) = get(OLD_MODES, (cmd, mode), mode)
 new_level(level) = get(OLD_LEVELS, level, level)
 
 "An override `section.key=value` with the present name of its section."
-function new_override(override)
+function new_override(override::AbstractString)
     parts = split(override, '.'; limit=2)
     length(parts) == 2 && haskey(OLD_SECTIONS, parts[1]) || return String(override)
     return OLD_SECTIONS[parts[1]] * "." * parts[2]
 end
 
 "An override as it was written with the old name of its section."
-function old_override(override)
+function old_override(override::AbstractString)
     for (old, new) in OLD_SECTIONS
         startswith(override, new * ".") && return old * override[(length(new) + 1):end]
     end
@@ -44,7 +44,7 @@ end
 Give the sections of a parameter file their present names. Where a file has both the old
 and the new section, a setting in the new one wins.
 """
-function rename_sections!(cfg)
+function rename_sections!(cfg::AbstractDict)
     for (old, new) in OLD_SECTIONS
         haskey(cfg, old) || continue
         cfg[new] = merge(pop!(cfg, old), get(cfg, new, Dict{String,Any}()))

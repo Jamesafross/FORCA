@@ -23,7 +23,7 @@
 Linearisation of the DDE model `m` about the steady state `u`: `(J₀, Js,
 τs)` with J₀ = ∂f/∂u(t) and Js[j] = ∂f/∂u(t - τⱼ), all at constant history u.
 """
-function delay_system(u, m::Model, p)
+function delay_system(u::AbstractVector, m::Model, p::Parameters)
     n = n_variables(m)
     τs = delay_values(m, p)
     J0 = Matrix{Float64}(m.delays.jac_now(u, p))
@@ -38,7 +38,9 @@ Eigenvalues (sorted by decreasing real part) and eigenvectors that decide the
 stability of the steady state `u` of the point model: those of the Jacobian
 for an ODE, the rightmost roots of the characteristic equation for a DDE.
 """
-function stability_eigen(u, m::Model, p; delay_settings=DelaySpectrumSettings())
+function stability_eigen(
+    u::AbstractVector, m::Model, p::Parameters; delay_settings=DelaySpectrumSettings()
+)
     if has_delays(m)
         return delay_eigen(delay_system(u, m, p)...; settings=delay_settings)
     end
@@ -59,8 +61,8 @@ constant `u0`.
 """
 function simulate_dde(
     m::Model,
-    p,
-    u0,
+    p::Parameters,
+    u0::AbstractVector,
     tspan;
     history=nothing,
     save_every=0.05,
@@ -187,7 +189,9 @@ the critical ones.
 """
 # `next`: the growth rate, of those that are not the curve's own (0 on a fold curve, ±iω on a
 # Hopf curve), that is closest to zero
-function _curve_spectrum(m::Model, u, q; ω=0.0, settings=DelaySpectrumSettings())
+function _curve_spectrum(
+    m::Model, u::AbstractVector, q; ω=0.0, settings=DelaySpectrumSettings()
+)
     # past a negative delay the curve stops (see _delays_valid); mark the point
     any(<(0), delay_values(m, q)) &&
         return (unstable_roots=-1, unstable_real_roots=-1, next=NaN)
@@ -423,7 +427,9 @@ point.
 Returns a [`CycleBranch`](@ref); values where the run settles to a steady state are left
 out.
 """
-function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, window=100.0)
+function dde_orbit_sweep(
+    m::Model, p::Parameters, br, sp, name, prange; n=25, t_end=400.0, window=100.0
+)
     r = m.record[1]
     ir = variable_index(m, r)
     # the unstable side: compare the spectrum just to each side of the Hopf point
@@ -432,8 +438,8 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
     # (more growing roots, since others may grow on both sides)
     n_growing(s) = begin
         q = set_param(p, name, sp.param + s * δ)
-        u, ok = newton(m, q, us)
-        ok ? count(z -> real(z) > 0, stability_eigen(u, m, q)[1]) : -1
+        state, ok = newton(m, q, us)
+        ok ? count(z -> real(z) > 0, stability_eigen(state, m, q)[1]) : -1
     end
     side = n_growing(-1) > n_growing(+1) ? -1 : +1
     stop = side > 0 ? prange[2] : prange[1]

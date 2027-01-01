@@ -1,6 +1,9 @@
 # compile.jl
 # Compile the symbolic equations of a model into fast right-hand sides and exact Jacobians.
 
+# In place of the functions of the field inputs, for a model that has none
+_no_inputs(args...) = error("This model has no field inputs")
+
 # Turn the text of a model into functions: every expression is parsed into symbols
 # (Symbolics), differentiated, and built into Julia code. In here
 #   F    the equations, with the field inputs as symbols ψ
@@ -115,7 +118,7 @@ function _compile(
     local_jac_oop, _ = _build(Symbolics.jacobian(Floc, usym), usym, ψarg, psym)
     Sloc = nolag(S)
     input_jac_oop, source_oop, source_iip, source_jac_oop = if m == 0
-        nothing, nothing, nothing, nothing
+        _no_inputs, _no_inputs, _no_inputs, _no_inputs
     else
         _build(Symbolics.jacobian(Floc, ψsym), usym, ψarg, psym)[1],
         _build(Sloc, usym, psym)...,
@@ -266,7 +269,7 @@ function _compile_delays(lags, Fdelay, F, S, nolag; usym, lagvec, ψsym, ψarg, 
     local_jac_now, _ = _build(jacobian_of(F, usym), usym, ψarg, psym)
     local_jac_lag, _ = _build(jacobian_of(F, lagvec), usym, ψarg, psym)
     input_jac, source_iip, source_jac_now, source_jac_lag = if isempty(ψsym)
-        nothing, nothing, nothing, nothing
+        _no_inputs, _no_inputs, _no_inputs, _no_inputs
     else
         _build(jacobian_of(F, ψsym), usym, ψarg, psym)[1],
         _build(S, usym, lagvec, psym)[2],

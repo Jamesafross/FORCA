@@ -12,14 +12,16 @@ const _Dict = OrderedDict{String,Any}
 
 # name => values for each of `names`, with one column of `table` each
 function _by_name(names, columns)
-    return _Dict(String(n) => collect(Float64, c) for (n, c) in zip(names, columns))
+    return _Dict(string(n) => collect(Float64, c) for (n, c) in zip(names, columns))
 end
-_state(m::Model, u) = _Dict(String(n) => Float64(x) for (n, x) in zip(variable_names(m), u))
+function _state(m::Model, u::AbstractVector)
+    return _Dict(String(n) => Float64(x) for (n, x) in zip(variable_names(m), u))
+end
 function _states(m::Model, us)
     return _by_name(variable_names(m), [[u[i] for u in us] for i in 1:n_variables(m)])
 end
 
-function _header(kind, m::Model, p, parameters, ranges)
+function _header(kind, m::Model, p::Parameters, parameters, ranges)
     d = _Dict(
         "format" => RESULTS_FORMAT,
         "kind" => kind,
@@ -356,14 +358,14 @@ function _add_pattern!(d, m::Model, br::PatternBranch, v0, from)
                 "type" => "fold_of_patterns",
                 "branch" => name,
                 "param" => f,
-                "max" => _state(m, maximum(q.U; dims=1)),
-                "min" => _state(m, minimum(q.U; dims=1)),
+                "max" => _state(m, vec(maximum(q.U; dims=1))),
+                "min" => _state(m, vec(minimum(q.U; dims=1))),
             ],
         )
     end
 end
 
-function _add_wave!(d, m::Model, p, br::WaveBranch, v0, from)
+function _add_wave!(d, m::Model, p::Parameters, br::WaveBranch, v0, from)
     name, pts = "wave_$from", br.points
     rec = [
         (r, a) for r in recorded_variables(m) for
@@ -564,7 +566,7 @@ Read a bifurcation diagram saved by [`save_results`](@ref) or by `forca continue
 the JSON file, or the folder of the results. Returns the dictionary described at
 [`results_dict`](@ref).
 """
-function load_results(path)
+function load_results(path::AbstractString)
     file = isdir(path) ? joinpath(path, RESULTS_FILE) : path
     isfile(file) || error(
         "No $file. Every `forca continue` writes one; run it again if these results are from an older version",

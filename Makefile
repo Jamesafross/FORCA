@@ -32,7 +32,7 @@ RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
 # make install: the folder on your PATH that gets the forca command
 BIN ?= $(HOME)/.local/bin
 
-.PHONY: help setup install test test-auto auto-setup auto-reference format hooks docs check continue diagram instabilities field onset sim explore pipeline bank models app app-setup clean
+.PHONY: help setup install test test-auto auto-setup auto-reference format types hooks docs check continue diagram instabilities field onset sim explore pipeline bank models app app-setup clean
 
 help:       ## list commands and modes
 	@$(RUN) help
@@ -64,6 +64,10 @@ hooks:      ## check the format of the Julia files in every git commit (once per
 
 format:     ## format the Julia code (Blue style, see .JuliaFormatter.toml); CI checks it
 	$(JULIA) --project=@forca-format -e 'using Pkg; Pkg.add(name="JuliaFormatter", version="2.15.0"); using JuliaFormatter; format(".")'
+
+types:      ## check the types with JET, without running the code (5 minutes); CI checks it
+	$(JULIA) --project=@forca-types -e 'using Pkg; Pkg.develop(path="."); Pkg.add(name="JET", version="0.13")'
+	$(JULIA) --project=@forca-types test/check_types.jl
 
 docs:       ## build the documentation site in docs/build
 	$(JULIA) --project=docs docs/make.jl

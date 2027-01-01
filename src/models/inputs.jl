@@ -77,7 +77,7 @@ field_dimension(m::Model) = isempty(m.inputs) ? 1 : m.inputs[1].dimension
 `p` with the hidden weight parameter of every field input set to the total
 weight of its current kernel.
 """
-function kernel_weights(m::Model, p)
+function kernel_weights(m::Model, p::Parameters)
     isempty(m.inputs) && return p
     w = NamedTuple{Tuple(Symbol("weight_", inp.name) for inp in m.inputs)}(
         Tuple(Float64(input_weight(inp, p)) for inp in m.inputs)
@@ -91,7 +91,7 @@ end
 Diffusion coefficient of each variable (0 for variables without diffusion). An error for a
 model with cross-diffusion, which has a matrix of them ([`diffusion_matrix`](@ref)).
 """
-function diffusion_coefficients(m::Model, p)
+function diffusion_coefficients(m::Model, p::Parameters)
     m.cross_diffusion && error(
         "This does not work for a model with cross-diffusion (the laplacian of one variable in the equation of another)",
     )
@@ -103,7 +103,7 @@ end
 
 The matrix D of diffusion coefficients: equation i has Σⱼ Dᵢⱼ ∇²uⱼ.
 """
-diffusion_matrix(m::Model, p) = m.diffusion_oop([x for x in values(p)])
+diffusion_matrix(m::Model, p::Parameters) = m.diffusion_oop([x for x in values(p)])
 
 """
     advection_matrices(m, p)
@@ -111,7 +111,7 @@ diffusion_matrix(m::Model, p) = m.diffusion_oop([x for x in values(p)])
 The matrices `(Cx, Cy)` of the coefficients of first derivatives in space: equation i has
 Σⱼ Cxᵢⱼ ∂uⱼ/∂x + Cyᵢⱼ ∂uⱼ/∂y. A variable carried to the right at speed c has Cxᵢᵢ = -c.
 """
-function advection_matrices(m::Model, p)
+function advection_matrices(m::Model, p::Parameters)
     C, n = m.advection_oop([x for x in values(p)]), length(m.variables)
     return C[:, 1:n], C[:, (n + 1):end]
 end
