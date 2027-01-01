@@ -203,7 +203,9 @@ function cycles_from_hopf(
         linear_algo=BK.COPBLS(),
         normC=norminf,
         verbosity=settings.verbosity,
-        callback_newton=_newton_stays_near,
+        callback_newton=NewtonContracts(;
+            rate=settings.newton_rate_po, also=_newton_stays_near
+        ),
     )
     return _cycle_branch(m, p, name, range, po; settings, folds)
 end
@@ -220,7 +222,13 @@ function _cycle_branch(m::Model, p, name, range, po; settings, folds, level=0)
         values[good], [orbits[j].t[end] - orbits[j].t[1] for j in good]
     )]
     swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
-    last_cycle = _before_shrinking(swing.(states[good]))
+    last_cycle = _before_shrinking(
+        swing.(states[good]),
+        j -> _opposite(
+            (orbits[good[j]].t, states[good[j]]),
+            (orbits[good[j + 1]].t, states[good[j + 1]]),
+        ),
+    )
     # cycles of twice the period: up to where they join the ones they come from
     if level > 0
         gaps = [_gap(orbits[j].t, states[j]) for j in good]
@@ -373,12 +381,31 @@ end
 
 # How many cycles of a branch come before they shrink to nothing at another Hopf point, from
 # the size of each. What follows is the steady state itself, or the same cycles over again:
-# the solver can come back from the steady state along the branch.
-function _before_shrinking(swings)
-    nothing_left = <=(1e-6 * maximum(swings; init=0.0))
+# the solver can come back from the steady state along the branch. It can also step over the
+# Hopf point, from a small cycle to one of the other side, which is the same cycle half a
+# period on: `turned(j)` says if cycles j and j + 1 go opposite ways round their means.
+function _before_shrinking(swings, turned=j -> false)
+    largest = maximum(swings; init=0.0)
+    nothing_left = <=(1e-6 * largest)
     first_cycle = findfirst(!nothing_left, swings)
     isnothing(first_cycle) && return 0
-    return something(findnext(nothing_left, swings, first_cycle), length(swings) + 1) - 1
+    last_cycle =
+        something(findnext(nothing_left, swings, first_cycle), length(swings) + 1) - 1
+    over = findfirst(
+        j -> min(swings[j], swings[j + 1]) < largest / 2 && turned(j),
+        first_cycle:(last_cycle - 1),
+    )
+    return isnothing(over) ? last_cycle : first_cycle + over - 1
+end
+
+# Whether two cycles, each given by its times and states (columns), move in opposite
+# directions round their means at the same part of the period
+function _opposite((t1, x1), (t2, x2); n=100)
+    around(t, x) = begin
+        y = reduce(hcat, [_state_at(t, x, k / n) for k in 0:(n - 1)])
+        y .- sum(y; dims=2) ./ n
+    end
+    return dot(around(t1, x1), around(t2, x2)) < 0
 end
 
 """
@@ -711,7 +738,9 @@ function cycles_from_doubling(
         linear_algo=BK.COPBLS(),
         normC=norminf,
         verbosity=settings.verbosity,
-        callback_newton=_newton_stays_near,
+        callback_newton=NewtonContracts(;
+            rate=settings.newton_rate_po, also=_newton_stays_near
+        ),
         finalise_solution=goes_on,
     )
     return _cycle_branch(m, p, name, range, po; settings, folds, level)
@@ -788,18 +817,18 @@ function _at_distance(coll, m::Model, p, name, guess, value, mode; tol=1e-9, max
     return error("Newton's method found no first cycle")
 end
 
+# The state of a cycle after `part` of its period (0 to 1), between the saved times
+function _state_at(times, states, part)
+    t = times[1] + part * (times[end] - times[1])
+    i = clamp(searchsortedlast(times, t), 1, length(times) - 1)
+    s = (t - times[i]) / (times[i + 1] - times[i])
+    return (1 - s) .* states[:, i] .+ s .* states[:, i + 1]
+end
+
 # The first half of a cycle minus the second, at evenly spaced times (a column each)
 function _gap(times, states; n=100)
-    T = times[end] - times[1]
-    at(t) = begin
-        i = clamp(searchsortedlast(times, t), 1, length(times) - 1)
-        s = (t - times[i]) / (times[i + 1] - times[i])
-        (1 - s) .* states[:, i] .+ s .* states[:, i + 1]
-    end
-    return reduce(
-        hcat,
-        [at(times[1] + s * T) .- at(times[1] + (s + 0.5) * T) for s in (0:(n - 1)) ./ 2n],
-    )
+    at(part) = _state_at(times, states, part)
+    return reduce(hcat, [at(s) .- at(s + 0.5) for s in (0:(n - 1)) ./ 2n])
 end
 
 # How many of these gaps are before the two halves are the same again: there the gap goes
