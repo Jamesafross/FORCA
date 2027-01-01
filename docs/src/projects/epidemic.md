@@ -2,7 +2,7 @@
 
 An infection arrives at one side of a country. How fast does it cross, what does
 it leave behind, and can it come back as a regular wave? This example follows
-travelling waves in a PDE, on a line and on a square, and works out which of them
+travelling waves in a PDE, in 1D and in 2D, and works out which of them
 are stable.
 
 It has the same files and commands as [Rabbits and foxes](@ref project_rabbits_foxes)
@@ -130,11 +130,11 @@ The bumps even out. A part that lags behind has infected neighbours on more side
 and catches up. That is no accident of these numbers. A ripple of wavenumber
 ``\ell`` along the front only adds ``-D\ell^2`` to every growth rate, because all
 the variables diffuse equally fast. **With equal diffusion, a straight front or
-wave that is stable on a line is stable on a square as well.** Buckling needs
+wave that is stable in 1D is stable in 2D as well.** Buckling needs
 variables that spread at different speeds.
 
 `epidemic-2d.toml` uses the same model file. `[space] dimensions = 2` makes the
-line a square.
+domain a square.
 
 ## Step 2: an epidemic that comes back
 
@@ -232,7 +232,7 @@ $ forca sim space epidemic-spiral --gif
 
 ![A spiral epidemic](../assets/projects/epidemic_spiral.png)
 
-The loose end curls round into people who are losing their immunity, and the epidemic turns into a spiral. On a line this
+The loose end curls round into people who are losing their immunity, and the epidemic turns into a spiral. In 1D this
 cannot happen. But its waves are only some 500 km long, far below the 2900 km of step 3, so they should not last, and they do not: after about 15
 years the spiral falls apart. The lower panel shows the mean over the country. Its swings grow
 again after that, because more and more of the country has its epidemic at the same time.

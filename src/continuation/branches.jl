@@ -808,7 +808,7 @@ function describe_branches(io, found::BranchMap)
     elseif field_dimension(m) == 2
         " in 2D"
     else
-        " on a line (1D)"
+        " in 1D"
     end
     @printf(
         io,

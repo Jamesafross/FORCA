@@ -18,7 +18,7 @@ The times are for four processor cores.
 
 ## The model
 
-`gap-ii` is a line of neural tissue with two populations at every point,
+`gap-ii` is a neural field in 1D with two populations at every point,
 excitatory (E) and inhibitory (I), with gap junctions between the I cells
 (Byrne, Ross, Nicks & Coombes 2022). For each population A, ``R_A`` is the firing
 rate and ``V_A`` the mean voltage:
@@ -130,7 +130,7 @@ steady states, and the growth rate of a small disturbance of every wavelength.
 | `stable` | one state, and it is stable |
 | `bistable` | two or more stable states |
 | `stable+unstable` | several states, one of them stable |
-| `hopf` | unstable: the whole line starts to oscillate together |
+| `hopf` | unstable: the whole domain starts to oscillate together |
 | `turing` | unstable: a static pattern grows |
 | `hopf+turing` | both grow |
 | `turing_hopf` | unstable: waves grow |
@@ -299,7 +299,7 @@ range = [-10.0, 15.0]
 
 ```
 $ forca continue all bank:hysteresis
-Found along etaE from -10 to 15 on a line (1D), on 1 branch of steady states:
+Found along etaE from -10 to 15 in 1D, on 1 branch of steady states:
   T1       -2.2024783  Turing (static pattern)          k = 0.2202
   H1       -2.0175133  Hopf (bulk oscillation)          ω = 0.1539
   H2       0.57653444  Hopf (bulk oscillation)          ω = 0.2363

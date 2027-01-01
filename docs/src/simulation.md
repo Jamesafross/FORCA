@@ -95,8 +95,8 @@ outer one does.
 ### Absorbing edges
 
 By default the domain is periodic: a wave that leaves on the right comes back
-on the left. `boundary = "absorbing"` opens it, on a ring (which becomes a
-line) and in 2D:
+on the left. `boundary = "absorbing"` opens it, on a ring (whose ends are
+then no longer joined) and in 2D:
 
 ```
 forca sim bank:front neural-field-turing --boundary absorbing --patch-state 3 --domain-length 140 --perturb random
