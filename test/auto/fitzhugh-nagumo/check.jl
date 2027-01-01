@@ -10,11 +10,16 @@ auto_mid = only(auto_points(auto, "UZ"; branch=2))      # the cycle at I = 0.875
 # 2. Forca
 forca = run_forca("fitzhugh-nagumo", "epsilon=0.3", "continuation.param2=\"\"")
 hopf = forca_points(forca, "hopf")
-fold = forca_points(forca, "fold_of_cycles")[[1, end]]  # the lowest and highest in I
+# the cycles from the first Hopf point, as in AUTO (Forca also follows them from the second)
+fold = filter(q -> q["branch"] == "cycle_H1", forca_points(forca, "fold_of_cycles"))
+doublings = forca_points(forca, "period_doubling")      # impossible with two variables
 cycles = forca["branches"]["cycle_H1"]
 
 # 3. Compare, in order of I
 compare("number of Hopf points", length(hopf), length(auto_hopf); rtol=0)
+# 2, not all of AUTO's: its third is where the cycles shrink onto the second Hopf point
+compare("number of folds of cycles", length(fold), 2; rtol=0)
+compare("number of period doublings", length(doublings), 0; rtol=0)
 for i in 1:2
     compare("Hopf $i: I", hopf[i]["param"], auto_hopf[i]["I"]; rtol=1e-6)
     compare("Hopf $i: v", hopf[i]["state"]["v"], auto_hopf[i]["v"]; rtol=1e-5)
