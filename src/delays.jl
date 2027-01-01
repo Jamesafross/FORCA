@@ -11,9 +11,11 @@
 #   and Jⱼ = ∂f/∂u(t - τⱼ) from exact symbolic derivatives;
 # - simulation: DelayDiffEq.jl (method of steps), constant history = the
 #   initial state;
-# - continuation: DDEBifurcationKit.jl (equilibria, folds and Hopf points,
-#   their two-parameter curves, periodic orbits by collocation), with the
-#   exact Jacobians and the eigenvalue solver of delay_spectrum.jl.
+# - continuation: BifurcationKit.jl for the equilibria (the ODE's, with the
+#   eigenvalue solver of delay_spectrum.jl, DelayEig below) and for the
+#   curves of folds and Hopf points in two parameters (the equations of each
+#   point are written out here);
+# - periodic orbits: by simulation (dde_orbit_sweep), so only stable ones.
 
 """
     delay_system(u, m, p)
@@ -118,6 +120,8 @@ DelayEig(system) = DelayEig(system, DelaySpectrumSettings())
 
 function (e::DelayEig)(J, nev; iter=nothing, state=nothing, kwargs...)
     if isnothing(iter) || isnothing(state)
+        @warn "BifurcationKit asked for eigenvalues without saying at which state: these are those without the delays" maxlog =
+            1
         # no point to evaluate the delays at (e.g. normal forms): plain eigenvalues
         F = eigen(Matrix(J))
         o = sortperm(F.values; by=real, rev=true)
@@ -181,15 +185,23 @@ end
 Spectrum summary at a point of a DDE codim-2 curve: unstable roots (all and real), excluding
 the critical ones.
 """
-function _curve_spectrum(m::Model, u, q; settings=DelaySpectrumSettings())
+# `next`: the growth rate, of those that are not the curve's own (0 on a fold curve, ±iω on a
+# Hopf curve), that is closest to zero
+function _curve_spectrum(m::Model, u, q; ω=0.0, settings=DelaySpectrumSettings())
     # past a negative delay the curve stops (see _delays_valid); mark the point
-    any(<(0), delay_values(m, q)) && return (unstable_roots=-1, unstable_real_roots=-1)
+    any(<(0), delay_values(m, q)) &&
+        return (unstable_roots=-1, unstable_real_roots=-1, next=NaN)
     λ, _ = stability_eigen(u, m, q; delay_settings=settings)
     tol = 1e-6 * (1 + maximum(abs, λ[1:min(end, 4)]))
     unst = filter(x -> real(x) > tol, λ)
+    others = collect(λ)
+    for own in (ω == 0 ? (0.0,) : (im * ω, -im * ω))
+        isempty(others) || deleteat!(others, argmin(abs.(others .- own)))
+    end
     return (
         unstable_roots=length(unst),
         unstable_real_roots=count(x -> abs(imag(x)) <= tol, unst),
+        next=isempty(others) ? NaN : real(others[argmin(abs.(real.(others)))]),
     )
 end
 
@@ -248,11 +260,12 @@ function _trim_curve(c, name1; hopf)
     ends_at_bt =
         hopf &&
         any(i -> !ok[i] && c.unstable_roots[i] >= 0 && c.ω[i] <= 1e-6, eachindex(ok))
-    # keep the longest valid stretch containing the starting point
+    # the curve stops at its first invalid point on each side, so these are only the ends
     cols = (
         param=c.param[ok],
         unstable_roots=c.unstable_roots[ok],
         unstable_real_roots=c.unstable_real_roots[ok],
+        next=c.next[ok],
     )
     cols = merge(NamedTuple{(name1,)}((getproperty(c, name1)[ok],)), cols)
     if hopf
@@ -291,7 +304,12 @@ function dde_hopf_curve(
     rec =
         (X, p2; k...) -> merge(
             NamedTuple{(name1, :ω)}((X[end], X[3n + 1])),
-            _curve_spectrum(m, X[1:n], set_param(set_param(q0, name2, p2), name1, X[end])),
+            _curve_spectrum(
+                m,
+                X[1:n],
+                set_param(set_param(q0, name2, p2), name1, X[end]);
+                ω=X[3n + 1],
+            ),
         )
     prob = BifurcationProblem(
         F,
@@ -335,7 +353,9 @@ end
 Codimension-two points along a DDE fold or Hopf curve, from changes of the
 spectrum between consecutive points: `:hh` (another complex pair crosses),
 `:zh` (a real root crosses zero on a Hopf curve, or a pair crosses on a fold curve) and
-`:bt` (ω → 0 on a Hopf curve, a second real root at zero on a fold curve).
+`:bt` (ω → 0 on a Hopf curve, a second real root at zero on a fold curve). The place is
+where the growth rate that changes sign is zero, by linear interpolation between the two
+points, or their middle if it does not pass through zero there.
 """
 function dde_codim2_points(c, kind, name1)
     out = NamedTuple[]
@@ -349,13 +369,15 @@ function dde_codim2_points(c, kind, name1)
             else
                 (kind == :hopf ? :hh : :zh)
             end
+            a, b = c.next[i - 1], c.next[i]
+            s = a * b < 0 ? a / (a - b) : 0.5
             push!(
                 out,
                 (
                     type=t,
                     on=kind,
-                    p1=(p1[i] + p1[i - 1]) / 2,
-                    p2=(c.param[i] + c.param[i - 1]) / 2,
+                    p1=p1[i - 1] + s * (p1[i] - p1[i - 1]),
+                    p2=c.param[i - 1] + s * (c.param[i] - c.param[i - 1]),
                 ),
             )
         end
@@ -391,7 +413,12 @@ Stable periodic orbits born at the Hopf point `sp` of branch `br`, by
 simulation: for `n` values of parameter `name` on the unstable side of the
 Hopf point (within `prange`), start next to the steady state, integrate to
 `t_end` and record the maximum and minimum of the first record variable
-over the final `window` (for every record variable) and the period.
+over the final `window` (for every record variable) and the period. Near the Hopf point the
+cycle takes long to grow, so a run lasts 8 times the time in which small oscillations grow by a
+factor e, if that is longer than `t_end`; values that need more than 8 `t_end` are left out.
+Messages say where the oscillation still changes its size in the window (not settled, or not
+periodic), and if the smallest cycle is already large: it may then not come from this Hopf
+point.
 Returns a [`CycleBranch`](@ref); values where the run settles to a steady state are left
 out.
 """
@@ -400,16 +427,14 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
     ir = variable_index(m, r)
     # the unstable side: compare the spectrum just to each side of the Hopf point
     δ = 1e-3 * (prange[2] - prange[1])
-    side = +1
     us = sp.x
-    for s in (+1, -1)
+    # (more growing roots, since others may grow on both sides)
+    n_growing(s) = begin
         q = set_param(p, name, sp.param + s * δ)
         u, ok = newton(m, q, us)
-        if ok && real(leading_eigenvalue(u, m, q)) > 0
-            side = s
-            break
-        end
+        ok ? count(z -> real(z) > 0, stability_eigen(u, m, q)[1]) : -1
     end
+    side = n_growing(-1) > n_growing(+1) ? -1 : +1
     stop = side > 0 ? prange[2] : prange[1]
     vals = range(sp.param + side * δ, stop; length=n)
     rec = m.record
@@ -417,6 +442,7 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
     P, T = Float64[], Float64[]
     mx, mn = [Float64[] for _ in rec], [Float64[] for _ in rec]
     u = copy(us)
+    slow, unsettled = Float64[], Float64[]
     for v in vals
         q = set_param(p, name, v)
         u2, ok = newton(m, q, u)
@@ -424,9 +450,20 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
             u = u2
         end
         λ, w = leading_point_mode(u, m, q)
+        growing = real(λ)
+        longest = 8t_end
+        if 0 < growing < 8 / longest
+            push!(slow, v)
+            continue
+        end
+        run_time = growing > 0 ? max(t_end, 8 / growing) : t_end
         sol = _try("simulation at $name = $v") do
             return simulate(
-                m, q, u .+ 1e-2 .* (1 + norm(u)) .* real.(w), (0.0, t_end); save_every=0.05
+                m,
+                q,
+                u .+ 1e-2 .* (1 + norm(u)) .* real.(w),
+                (0.0, run_time);
+                save_every=0.05,
             )
         end
         isnothing(sol) && continue
@@ -435,12 +472,31 @@ function dde_orbit_sweep(m::Model, p, br, sp, name, prange; n=25, t_end=400.0, w
         w_ = findall(>=(t[end] - window), t)
         amp = maximum(x[w_]) - minimum(x[w_])
         amp < 1e-6 * (1 + abs(x[end])) && continue
+        a, b = (
+            maximum(x[h]) - minimum(x[h]) for h in (w_[1:(end ÷ 2)], w_[(end ÷ 2 + 1):end])
+        )
+        if abs(a - b) > 0.02 * max(a, b)
+            push!(unsettled, v)
+        end
         push!(P, v)
         push!(T, estimate_period(t[w_], x[w_]))
         for (k, i) in enumerate(irec)
             push!(mx[k], maximum(sol[i, w_]))
             push!(mn[k], minimum(sol[i, w_]))
         end
+    end
+    span(x) = "$(length(x)) of $n values of $name, from $(minimum(x)) to $(maximum(x))"
+    isempty(slow) ||
+        @info "Left out $(span(slow)): too close to the Hopf point for a simulation of $(8t_end) time units"
+    isempty(unsettled) ||
+        @info "At $(span(unsettled)), the oscillation has more than one size: it is not periodic, or needs a longer simulation"
+    if !isempty(P)
+        sizes = mx[1] .- mn[1]
+        near = argmin(abs.(P .- sp.param))
+        # cycles from the Hopf point grow like the square root of the distance to it
+        expected = maximum(sizes) * sqrt(abs(P[near] - sp.param) / abs(stop - sp.param))
+        sizes[near] > 5expected &&
+            @info "The cycles nearest the Hopf point at $name = $(sp.param) are already large: the cycles that start there may be unstable, and these from elsewhere"
     end
     o = sortperm(P)
     columns(v) = reduce(hcat, [x[o] for x in v])

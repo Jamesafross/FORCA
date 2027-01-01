@@ -344,7 +344,8 @@ Draw `n` parameter sets with [`draw_sets`](@ref) from `ranges`
 progress every 10 s when `progress`: sets done, time left and the count of
 each label, or only of the labels in `show`) and return
 `(names, X, results)` with `X` the n×d matrix of values. Runs on all
-threads Julia was started with.
+threads Julia was started with. A set whose calculation fails is labelled `error`, and a
+warning at the end says how many did and why.
 """
 function sample_regimes(
     L::Level,
@@ -360,6 +361,7 @@ function sample_regimes(
     names, X = draw_sets(ranges; n, method, seed, decimals)
     n = size(X, 1)
     results = Vector{Any}(undef, n)
+    errors = fill("", n)
     pr = Progress(n, "sets")
     Threads.@threads for i in 1:n
         pi_ = p
@@ -368,12 +370,29 @@ function sample_regimes(
         end
         results[i] = try
             regime(L, pi_)
-        catch
+        catch err
+            err isa InterruptException && rethrow()
+            errors[i] = _short_error(err)
             (n_states=-1, n_stable=-1, label="error", growth=NaN, ω=NaN, k=NaN)
         end
         progress && tick!(pr, results[i].label; show)
     end
+    _warn_errors(errors, "sets")
     return names, X, results
+end
+
+# The first characters of an error's message (whole characters: a byte range can cut a Greek
+# letter in two, which is an error of its own)
+_short_error(err; n=120) = first(sprint(showerror, err), n)
+
+# One warning for all that failed ("" = did not), with the most common message
+function _warn_errors(errors, what)
+    failed = filter(!isempty, errors)
+    isempty(failed) && return nothing
+    common = argmax(e -> count(==(e), failed), unique(failed))
+    @warn "$(length(failed)) of $(length(errors)) $what failed and are labelled \"error\". " *
+        "$(count(==(common), failed)) of them with: $common"
+    return nothing
 end
 
 """

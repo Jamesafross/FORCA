@@ -202,6 +202,7 @@ function _try(f, what)
     try
         return f()
     catch err
+        err isa InterruptException && rethrow()
         @warn "Skipped: $what" exception = (err, catch_backtrace())
         return nothing
     end
@@ -519,6 +520,9 @@ end
 function _hopf_eig(m::Model, br, sp)
     ps = set(getparams(br), BK.getlens(br), sp.param)
     λ = stability_eigen(sp.x, m, ps)[1]
+    # a real eigenvalue may be closer to zero than the pair
+    pairs = filter(_is_complex, λ)
+    λ = isempty(pairs) ? λ : pairs
     return λ[argmin(abs.(real.(λ)))]
 end
 
