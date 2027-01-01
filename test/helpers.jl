@@ -70,7 +70,7 @@ record: [u]
 # a model by name as a field on a sheet
 sheet_model(name) = set_field_dimension!(model(name), 2)
 
-# the [simulate_field] settings of a config, some of them changed
+# the [simulate_space] settings of a config, some of them changed
 function sim_settings(cfg; changes...)
     return merge(
         Forca.field_sim_settings(cfg),

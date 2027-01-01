@@ -415,13 +415,15 @@ end
 """
     level_from_config(cfg, name)
 
-`mass_level` or `field_level` for the config's model, by `name` ("mass" or "field").
+`mass_level` or `field_level` for the config's model, by `name`: `"point"` or `"space"`
+(or their old names, `"mass"` and `"field"`).
 """
 function level_from_config(cfg, name)
     m, ss = cfg["_model"], steady_state_settings(cfg)
-    name == "mass" && return mass_level(m; settings=ss)
-    name == "field" && return field_level(m, field_settings(cfg); settings=ss)
-    return error("level must be \"mass\" or \"field\", got \"$name\"")
+    level = CLI.new_level(name)
+    level == "point" && return mass_level(m; settings=ss)
+    level == "space" && return field_level(m, field_settings(cfg); settings=ss)
+    return error("level must be \"point\" or \"space\", got \"$name\"")
 end
 
 function level_states(L::Level, p; hints=Vector{Float64}[])

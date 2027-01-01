@@ -118,8 +118,8 @@ field:
 For a spatially homogeneous state an input equals `∫w × source` (1 for the
 exponential and gaussian kernels, 0 for the balanced wizard hat), which is
 what the point (mass) model uses: `make check`, `make continue` and
-`make sim` work on that point model, and `make field`, `make sim MODE=field`
-and `level = "field"` options use the full spatial structure. The kernel of
+`make sim` work on that point model, and `make instabilities`, `make sim MODE=space`
+and `level = "space"` options use the full spatial structure. The kernel of
 every input can be changed from the parameter file (`[field] kernel = ...`,
 or `kernel_PsiEI = ...` for one input) without editing the model. See
 [Field instabilities](@ref) for how delays become extra linear states.
@@ -193,8 +193,8 @@ built-in one cannot. There are four limits:
 oscillates:
 
 ```
-forca field examples/params/own-kernel.toml
-forca sim field examples/params/own-kernel.toml theta=0.8
+forca instabilities examples/params/own-kernel.toml
+forca sim space examples/params/own-kernel.toml theta=0.8
 ```
 
 ## Delays and space

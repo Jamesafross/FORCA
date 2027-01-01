@@ -1,6 +1,6 @@
 # Field instabilities
 
-For a model with a `field` section, `make field` finds every instability of
+For a model with a `field` section, `make instabilities` finds every instability of
 the spatially homogeneous steady states along `param1`, at every wavenumber.
 
 ## Exact spectrum with delays
@@ -89,13 +89,13 @@ A mode counts also where another one grows faster. The dispersion curve shows on
 largest growth rate at each k, so a fast local oscillation can lie above a Turing or
 Turing–Hopf mode at every k. FORCA follows each eigenvalue from one wavenumber to the next
 ([`unstable_modes`](@ref), [`find_onsets`](@ref)), and such a set is labelled `local+turing`.
-The events of `make field` are still the points where the first mode starts to grow.
+The events of `make instabilities` are still the points where the first mode starts to grow.
 
 ## Output
 
-`make field` writes `events.csv` (type, location, critical k and ω, steady
+`make instabilities` writes `events.csv` (type, location, critical k and ω, steady
 state), `dispersion.csv` (Re/Im λ(k) either side of each event) and, if
-`continuation.param2` is set and `field_scan.n2 > 0`, `onset_map.csv`: the
+`continuation.param2` is set and `instabilities.n2 > 0`, `onset_map.csv`: the
 onset of each type in the (param1, param2) plane. With Plots:
 `dispersion.png` and `onset_map.png`.
 

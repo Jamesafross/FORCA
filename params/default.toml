@@ -4,13 +4,14 @@
 #
 # It holds a small general model, the Brusselator (a chemical oscillator), and
 # explains every setting. Copy it for a model of your own, or choose another
-# file with `forca use`. The commands on neural fields (make field, make sim
-# MODE=field, compare, onset, regions) need a model with a `field` section.
+# file with `forca use`. The commands on a model in space (make
+# instabilities, make sim MODE=space) need a model with a `space` section (a PDE) or a
+# `field` section (a neural field); make sim MODE=compare needs a neural field.
 #
 # Override single values on the command line, e.g.
 #   make sim SET="b=2.5"
 #   make continue SET="continuation.range1=[1.0,3.0]"
-#   make field PARAMS=examples/params/delayed-neural-field.toml SET="field.kernel=gaussian c=inf"
+#   make instabilities PARAMS=examples/params/delayed-neural-field.toml SET="field.kernel=gaussian c=inf"
 
 model = "brusselator"  # an example model name (make models) or a path to a .yaml file
 
@@ -51,18 +52,21 @@ which_state = 1            # number (1 = lowest first record variable), "stable"
 perturb = "eigenvector"    # "eigenvector" (leading mode), "relative", "random" or "none"
 amplitude = 1e-3
 
-[field]              # field analysis (make field, level = "field" elsewhere)
+[field]              # wavelengths to test (make instabilities, level = "space" elsewhere), and the kernels of a neural field
 # kernel = "gaussian"      # set every input's kernel (exponential, gaussian, wizard_hat, local, or the name of one in the model file); one input: kernel_psi = "..."
 dimension = 1        # space dimensions of the field: 1 or 2 (a square)
 k_max = 5.0          # largest wavenumber tested
 n_k = 200            # wavenumbers in [0, k_max]
 domain_length = 0.0  # > 0: only the modes 2πn/L of a ring of length L
 
-[field_scan]         # make field
+[instabilities]      # make instabilities
 n1 = 150             # grid along param1 (events are then refined by bisection)
 n2 = 30              # values of param2 for the onset map (0 = skip)
 
-[simulate_field]     # make sim MODE=field: the field on a ring
+[simulate_space]     # make sim MODE=space: the model in space, a PDE or a neural field
+# For a PDE: t_end, save_every, which_state, perturb ("random", "cos" or "none"), amplitude, seed, gif, gif_frames,
+# gif_fps, show, and initial, mode, t_start, colors, releases (see the page Space of the documentation). Those left out
+# come from [simulate]. Its grid is set in [space] or in the model file. The other settings below are for neural fields.
 t_end = 500.0
 save_every = 0.5
 n_x = "auto"         # grid points (even; per side in 2D), or "auto": from the kernels and the wavelength
@@ -83,7 +87,7 @@ edge_width = "auto"    # absorbing: length of the hidden strip outside each edge
 #                         # starting from the steady state that gave it the label
 # sets_file = ""          # default: the newest results/<this file>*/sample/sets_by_regime.toml
 t_plot = inf         # plot only the last t_plot time units (redraw a finished run: make sim MODE=replot)
-gif = false          # also write spacetime.gif: the activity along the ring over time
+gif = false          # also write an animation: spacetime.gif (a neural field in 1D) or pattern.gif
 gif_frames = 150
 gif_fps = 15
 # show = ["x"]         # variables to draw, the first one also as the space-time map (default: the first two the model records)
@@ -93,11 +97,11 @@ gif_fps = 15
 # values = [1.5, 2.5]    # its values: one simulation each, all on the same domain and colour scale
 # factors = [0.5, 0.75, 1.0, 1.25, 1.5]   # instead of values: the set's own value times each of these (the default)
 # values_for = {b = [1.5, 2.5]}      # with several parameters: values for some of them, instead of the factors
-# show = ["x", "y"]      # variables to draw (default: show of [simulate_field], else the ones the model records)
-# the rest (t_end, n_x, domain_length, gif, …) comes from [simulate_field]
+# show = ["x", "y"]      # variables to draw (default: show of [simulate_space], else the ones the model records)
+# the rest (t_end, n_x, domain_length, gif, …) comes from [simulate_space]
 
 [sensitivity]        # make explore MODE=sensitivity
-level = "mass"       # "mass" or "field"
+level = "point"      # "point" or "space" (growth at every wavelength)
 parameters = "all"   # or a list, e.g. ["a", "b"]
 rel_step = 0.01
 n_grid = 300
@@ -107,7 +111,7 @@ n = 500
 method = "lhs"       # "lhs" (Latin hypercube) or "random"
 seed = 1
 decimals = 3         # round drawn values to this many decimal places (-1 = no rounding)
-level = "mass"       # "mass", or "field" for a model with a field section (labels include turing, turing_hopf)
+level = "point"      # "point", or "space" for a model in space (labels include turing, turing_hopf)
 # keep = ["turing", "turing_hopf"]   # labels saved in sets_by_regime.toml (default: all); a label is kept
 #                                     # if it or any of its "+" parts is listed (hopf+turing_hopf too).
 #                                     # Change it and rebuild without screening: make explore MODE=regroup
@@ -136,7 +140,7 @@ keep = ["turing", "turing_hopf"]   # screen with the dispersion relation first a
                                    # are dropped). keep = [] simulates every random set
 n_screen = 1000      # sets screened first (default 10 × n)
 # good bounds: projects/example-neural-field/params/neural-field-turing.toml (turing)
-# ring settings (n_x, domain_length, n_wavelengths, k, which_state) come from [simulate_field]
+# ring settings (n_x, domain_length, n_wavelengths, k, which_state) come from [simulate_space]
 
 [sim_sample.ranges]  # any model parameter: name = [lo, hi]  (default: [sample.ranges])
 a = [0.5, 1.5]
@@ -149,7 +153,7 @@ periodic_orbits = false
 
 [pipeline]           # make pipeline: select → events → simpast
 source = "sample"    # "sample" (pick sets from [sample]) or "current" (this file only)
-level = "mass"       # "mass" (simulate the point model) or "field" (simulate the field)
+level = "point"      # "point" (simulate the point model) or "space" (simulate it in space; neural fields)
 labels = ["hopf", "stable"]   # regimes to keep from the sample
 per_label = 2        # sets kept per label (nearest onset first)
 window = 0.25        # search param1 within ± window × width of continuation.range1

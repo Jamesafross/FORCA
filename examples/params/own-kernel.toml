@@ -1,7 +1,7 @@
 # A neural field with a kernel given as a formula in the model file.
 #   forca check examples/params/own-kernel.toml
-#   forca field examples/params/own-kernel.toml
-#   forca sim field examples/params/own-kernel.toml theta=0.8
+#   forca instabilities examples/params/own-kernel.toml
+#   forca sim space examples/params/own-kernel.toml theta=0.8
 #   forca continue all examples/params/own-kernel.toml
 model = "../models/own-kernel.yaml"
 
@@ -13,6 +13,6 @@ n_k = 120
 param1 = "theta"
 range1 = [0.2, 2.5]
 
-[simulate_field]
+[simulate_space]
 t_end = 200.0
 n_wavelengths = 6

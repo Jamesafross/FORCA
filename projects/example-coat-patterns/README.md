@@ -11,7 +11,7 @@ of itself and switches on pigment, `v` is used up and spreads faster.
 ```
 forca use coat-patterns   # work with params/coat-patterns.toml from now on
 forca check               # can a pattern grow?
-forca field               # it can while b < 1.558
+forca instabilities       # it can while b < 1.558
 forca sim space           # b = 1: spots
 forca sim space b=1.45    # stripes
 ```

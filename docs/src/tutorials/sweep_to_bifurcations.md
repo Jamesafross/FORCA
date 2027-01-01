@@ -71,7 +71,7 @@ sigmaIE = 5.0
 
 [sample]                 # forca explore
 n = 1000
-level = "field"          # test every wavenumber, not only uniform changes
+level = "space"          # test every wavenumber, not only uniform changes
 
 [sample.ranges]          # the bounds
 etaE = [-10.0, 10.0]     # background drive of E
@@ -170,7 +170,7 @@ A label says how a *small* disturbance starts to grow, not where it ends. For th
 simulate. The starting condition is set in the same parameter file:
 
 ```toml
-[simulate_field]         # forca sim: starting condition and length
+[simulate_space]         # forca sim: starting condition and length
 perturb = "random"       # the uniform state plus small random differences
 amplitude = 0.01
 n_wavelengths = 4

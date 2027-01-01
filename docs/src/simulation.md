@@ -18,7 +18,20 @@ together move apart. It is positive for chaos, zero for a limit cycle and
 negative for a steady state. It is measured over another `t_end` time units from
 the end of the run, so `t_end` should be long enough for the transient to be over.
 
-## Field on a ring: `make sim MODE=field`
+## In space: `make sim MODE=space`
+
+One command simulates every model in space, in 1D or 2D. The model file decides how:
+
+- a model with a `space` section is a PDE (reaction–diffusion), simulated on a grid: see
+  [Space](space.md) for its settings, boundaries and releases;
+- a model with a `field` section is a neural field, whose points are connected by kernels. The
+  rest of this page is about those.
+
+Both take their settings from `[simulate_space]` and save in `results/<name>/simulate_space/`.
+A setting that the model does not use, such as `n_x` for a PDE, is an error on the
+command line and is left out if it stands in the parameter file, so one file can serve several models.
+
+## Neural field on a ring
 
 Simulates the field on a periodic domain with the same kernels, delays and
 diffusion as the stability analysis (pseudo-spectral: each input is
@@ -45,7 +58,7 @@ wavenumber, and enough to resolve every growing wavenumber (up to
 `field.k_max`). On the static Turing patterns of the neural field example 96
 points per wavelength gave the final profile to about 1 %, 48 to 1–3 %. Set
 `n_x` to an even number to choose it yourself (`forca sim … --n-x 256`,
-`SET="simulate_field.n_x=256"`); less than half the automatic number gives a
+`SET="simulate_space.n_x=256"`); less than half the automatic number gives a
 warning. The run also warns if the final pattern is close to the grid scale.
 Where neighbouring points are out of step that is so at
 any spacing: compare averages between grids, not the picture. A run whose structure gets finer as `n_x`
@@ -132,13 +145,13 @@ Plots and animation:
 - `make sim MODE=replot` redraws the plots (and the GIF) of a finished run
   from its saved CSVs without simulating again. Pass the same `PARAMS` and
   `SET` as the run, plus the plot settings, e.g.
-  `SET="simulate_field.n_x=256 simulate_field.t_plot=500 simulate_field.gif=true"`;
+  `SET="simulate_space.n_x=256 simulate_space.t_plot=500 simulate_space.gif=true"`;
   the plot settings do not change the results folder.
 
 `set = "turing:1"` simulates set 1 of that label from the newest
 `sets_by_regime.toml` of this parameter file (`sets_file` names another),
 starting from the steady state that gave it the label. Unknown
-`[simulate_field]` settings are an error.
+`[simulate_space]` settings are an error.
 
 ## One set at several values: `forca compare`
 
@@ -193,16 +206,16 @@ sA = [0.2, 0.6]
 or on the command line with `'compare.values_for.sA=[0.2,0.6]'`. In 2D
 `c=inf` (no conduction delays) is about ten times faster.
 
-## Field in 2D: `make sim MODE=field SET="field.dimension=2"`
+## Neural field in 2D: `SET="field.dimension=2"`
 
 The same simulation on a square that is periodic in x and y, with the 2D
 kernels (see [Field instabilities](field.md)):
 
 ```
-make sim MODE=field PARAMS=my.toml SET="field.dimension=2 simulate_field.set=turing_hopf:3"
+make sim MODE=space PARAMS=my.toml SET="field.dimension=2 simulate_space.set=turing_hopf:3"
 ```
 
-![Waves in 2D](assets/simulation/sheet-waves.png)
+![Waves in 2D](assets/simulation/waves-2d.png)
 
 (A Turing–Hopf set of a neural field, about 3 minutes on 2 threads.)
 
@@ -221,7 +234,7 @@ The settings are those of the ring, with these differences:
   window; `save_from` sets the start directly), because a 2D run needs much
   more space than a 1D one. Mean, minimum and maximum are kept for the whole run.
 - `t_plot`, `gif`, `show` and `MODE=replot` work as on the ring; the animation is
-  `sheet.gif`. `sheet.png` draws the first variable of `show`.
+  `pattern.gif`. `pattern.png` draws the first variable of `show`.
 - `directions`: accuracy of the conduction delays, see below.
 
 Kernels can be exponential, Gaussian, wizard hat or [your own](@ref "Your own kernel"). A
@@ -262,7 +275,7 @@ with a larger `reltol` (default 1e-6). A finite `c` costs more than `c = inf`:
 about four times as much with the fitted waves, and 10 times or more with the history. Models with diffusion use a slower
 method.
 
-Saves `sheet.png` (snapshots, a cut through y = 0 over time, the whole run),
+Saves `pattern.png` (snapshots, a cut through y = 0 over time, the whole run),
 `trace.csv`, `final_<variable>.csv`, all frames as `frames_<variable>.f32`
 (Float32; x fastest, then y, then time) with `frame_times.csv`, and
 `summary.txt`. The end state is read from the last fifth of the run and gets

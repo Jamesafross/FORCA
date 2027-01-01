@@ -7,7 +7,7 @@
 # the instabilities: the conduction delay is realised exactly by extra
 # linear states, the fixed delay tau through the characteristic equation.
 # Raising kappa gives a Turing–Hopf (wave) instability.
-#   make field PARAMS=examples/params/delayed-neural-field.toml
+#   make instabilities PARAMS=examples/params/delayed-neural-field.toml
 name: delayed-neural-field
 description: "neural field with conduction and synaptic delays (spatial DDE)"
 

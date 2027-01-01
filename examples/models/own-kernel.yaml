@@ -7,7 +7,7 @@
 # The same formula serves the stability analysis, the patterns and the simulations,
 # conduction delays included. Lowering the threshold theta gives a Turing instability
 # with a wavelength near 2 pi sigma.
-#   forca field examples/params/own-kernel.toml
+#   forca instabilities examples/params/own-kernel.toml
 name: own-kernel
 description: "neural field with a kernel given as a formula (damped oscillation)"
 

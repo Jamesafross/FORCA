@@ -22,6 +22,7 @@ include("helpers.jl")
     include("sheet_solver.jl")
     include("sheet_patterns.jl")
     include("field_runs.jl")
+    include("space_simulation.jl")
     include("cli.jl")
     include("quality.jl")
 end

@@ -14,6 +14,7 @@ One folder for each kind of work. Every file starts with a comment that says wha
 | `commandline/` | the commands: what you type, and the function that each one runs | `commands.jl` |
 
 `Forca.jl` loads the files in the order they need each other and lists what the package exports.
+`old_names.jl` keeps the names of functions that were renamed (`commandline/old_names.jl`: commands and settings).
 `output.jl` has the helpers that save tables and figures, used by every command.
 `precompile.jl` runs a few small jobs at install, so that commands start quickly.
 

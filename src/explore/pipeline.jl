@@ -15,7 +15,7 @@
 function _pipeline_level(cfg)
     pc = _section(cfg, "pipeline")
     m = cfg["_model"]
-    return String(get(pc, "level", isempty(m.inputs) ? "mass" : "field"))
+    return String(get(pc, "level", isempty(m.inputs) ? "point" : "space"))
 end
 
 """
@@ -188,7 +188,7 @@ function _simulate_at(cfg, L::Level, pv, u, dir; title="")
         )
         return (; label, lambda_re=real(λ), growth_measured=NaN, k_dom=0.0)
     end
-    res = simulate_field(m, pv, L.field, field_sim_settings(cfg); state=u)
+    res = simulate_space(m, pv, L.field, field_sim_settings(cfg); state=u)
     sm = save_field_run(res, dir; title)
     return (
         label=sm.label,

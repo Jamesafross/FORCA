@@ -9,29 +9,29 @@
             "field.dimension=2",
             "field.k_max=4.0",
             "field.n_k=20",
-            "simulate_field.n_x=16",
-            "simulate_field.t_end=20.0",
-            "simulate_field.save_every=0.5",
-            "simulate_field.perturb=eigenvector",
-            "simulate_field.n_wavelengths=2",
-            "simulate_field.directions=4",
+            "simulate_space.n_x=16",
+            "simulate_space.t_end=20.0",
+            "simulate_space.save_every=0.5",
+            "simulate_space.perturb=eigenvector",
+            "simulate_space.n_wavelengths=2",
+            "simulate_space.directions=4",
         ],
     )
     res, summary = run_field_simulation(cfg)
     @test res isa SheetRun && res.g.n == 16 && res.sol.t[end] ≈ 20.0
     # kicked along the exact linear mode: grows as the dispersion relation says
     @test summary.growth_measured ≈ summary.lambda_re atol = 1e-6
-    back = read_field_run(cfg, results_dir(cfg, "simulate_field"))
+    back = read_field_run(cfg, results_dir(cfg, "simulate_space"))
     @test back.sol.t ≈ res.sol.t && back.sol.u == res.sol.u && back.trace.t ≈ res.trace.t
     @test_throws ErrorException Forca.record_slot(res, "UEE")
 end
 
 @testset "one set at several values" begin
     small = [
-        "simulate_field.t_end=20",
-        "simulate_field.save_every=1",
-        "simulate_field.n_x=16",
-        "simulate_field.domain_length=20",
+        "simulate_space.t_end=20",
+        "simulate_space.save_every=1",
+        "simulate_space.n_x=16",
+        "simulate_space.domain_length=20",
         "c=inf",
     ]
     for dimension in (1, 2)
@@ -95,10 +95,10 @@ end
             "compare.vary=etaI,etaE,c",
             "compare.factors=[1.1,1]",
             "compare.values_for.c=[5]",
-            "simulate_field.t_end=5",
-            "simulate_field.save_every=1",
-            "simulate_field.n_x=16",
-            "simulate_field.domain_length=20",
+            "simulate_space.t_end=5",
+            "simulate_space.save_every=1",
+            "simulate_space.n_x=16",
+            "simulate_space.domain_length=20",
             "c=inf",
         ],
     )
@@ -149,7 +149,7 @@ end
             start=start,
         )
         append!(m.record, [:K, :A])
-        res = simulate_field(m, p, field_settings(cfg), sc; verbose=false)
+        res = simulate_space(m, p, field_settings(cfg), sc; verbose=false)
         first_frame(name) =
             if res isa SheetRun
                 res.sol.u[1][:, findfirst(==(name), m.record)]
@@ -185,7 +185,7 @@ end
             perturb="none",
             which_state=1,
         )
-        run(settings...) = simulate_field(
+        run(settings...) = simulate_space(
             m, p, fs, merge(base, Dict{String,Any}(settings...)); verbose=false
         )
         res = run("patch_state" => 3, "patch_width" => 0.5)
@@ -216,7 +216,7 @@ end
         base = sim_settings(
             cfg; t_end=4.0, save_every=1.0, n_x=N, domain_length=L, perturb="none"
         )
-        run(settings...) = simulate_field(
+        run(settings...) = simulate_space(
             m,
             p,
             fs,
@@ -296,7 +296,7 @@ end
         )
         options = Forca.field_plot_options!(m, sc)
         append!(m.record, setdiff([:VI], m.record))
-        res = simulate_field(m, p, field_settings(cfg), sc; verbose=false)
+        res = simulate_space(m, p, field_settings(cfg), sc; verbose=false)
         values(r, name) =
             if r isa SheetRun
                 Float64.(r.sol.u[end][:, Forca.record_slot(r, name)])
@@ -399,7 +399,7 @@ end
         )
         # how far R_E and R_I start from the steady state, as a share of it
         function moved(settings...)
-            res = simulate_field(
+            res = simulate_space(
                 m, p, fs, merge(base, Dict{String,Any}(settings...)); verbose=false
             )
             return if res isa SheetRun

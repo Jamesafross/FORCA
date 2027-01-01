@@ -72,7 +72,7 @@ end
     Quantity
 
 Something computed from the variables of a model at one place and time, to
-look at in a field simulation (`simulate_field.show`), such as the synchrony
+look at in a field simulation (`simulate_space.show`), such as the synchrony
 of a population. From the model file's `quantities` section: its `name`, its
 `expression`, the `range` of its colour scale (`nothing`: that of the data)
 and whether it is `cyclic`, an angle from -π to π. [`quantity_function`](@ref)

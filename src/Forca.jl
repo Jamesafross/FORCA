@@ -9,7 +9,7 @@ automatic bifurcation exploration on top of BifurcationKit.jl.
 - [`find_steady_states`](@ref): all steady states, without a starting guess
 - [`explore`](@ref) / [`run_continuation`](@ref): 1- and 2-parameter continuation
   (folds, Hopfs, codim-2 points, periodic orbits)
-- [`field_matrix`](@ref), [`dispersion`](@ref), [`run_field`](@ref): field
+- [`field_matrix`](@ref), [`dispersion`](@ref), [`run_instabilities`](@ref): field
   instabilities (bulk Hopf, Turing, Turing–Hopf) with delays as extra linear states
 - [`locate_events`](@ref), [`run_sensitivity`](@ref), [`run_sample`](@ref),
   [`run_sweep`](@ref): fast scans of parameter space
@@ -21,7 +21,8 @@ automatic bifurcation exploration on top of BifurcationKit.jl.
 - [`run_two_par`](@ref): onset curves of the uniform state in two parameters, with
   codimension-two points
 - [`run_pipeline`](@ref): select → events → simulate just past each bifurcation
-- [`simulate`](@ref), [`simulate_field`](@ref): time simulation with the same parameters
+- [`simulate`](@ref), [`simulate_space`](@ref): time simulation at a point and in space (a
+  PDE or a neural field), with the same parameters
 - delay differential equations: write `x(t - tau)` in an equation; exact
   stability from the characteristic equation ([`delay_eigen`](@ref)),
   simulation with DelayDiffEq.jl, continuation of equilibria, folds and
@@ -153,6 +154,9 @@ include("continuation/results.jl")
 include("commandline/commands.jl")
 include("commandline/cli.jl")
 
+# functions that had another name
+include("old_names.jl")
+
 include("precompile.jl")
 
 export load_model,
@@ -228,7 +232,6 @@ export load_model,
     run_simulation,
     RingGrid,
     field_rhs,
-    simulate_field,
     SheetGrid,
     sheet_rhs,
     simulate_sheet,
@@ -257,6 +260,7 @@ export load_model,
     read_field_run,
     run_field_replot,
     field_onset_map,
+    run_instabilities,
     run_field,
     sensitivity,
     run_sensitivity,
@@ -398,6 +402,8 @@ export load_model,
     run_space_continuation,
     simulate_space,
     run_space_simulation,
+    run_pde_simulation,
+    simulate_field,
     Release,
     SpaceRunSettings,
     point_sizes
