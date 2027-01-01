@@ -112,7 +112,7 @@ end
 """
     SheetStepper(F::SheetRHS, y; abstol = 1e-8, reltol = 1e-6, delays = :waves)
 
-Integrator of a neural field on a sheet, starting from the state `y` at t = 0;
+Integrator of a neural field in 2D, starting from the state `y` at t = 0;
 [`step_to!`](@ref) moves it on. Its state `y` is laid out as for
 [`SheetRHS`](@ref). For models with field inputs and without diffusion
 ([`can_step`](@ref)).

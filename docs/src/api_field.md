@@ -1,6 +1,6 @@
 # API reference: neural fields
 
-Kernels, dispersion relations, and simulation on a ring and on a sheet.
+Kernels, dispersion relations, and simulation in 1D (on a ring) and in 2D.
 
 ```@autodocs
 Modules = [Forca]

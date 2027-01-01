@@ -13,14 +13,14 @@ they move each bifurcation (in `param1` units per +1 %). `sensitivity.csv`.
 ## Which Turing sets stay static? `forca explore --2d --static`
 
 ```
-forca explore --2d --n 2000 --static     # search on a sheet, then simulate the turing sets it finds
+forca explore --2d --n 2000 --static     # search in 2D, then simulate the turing sets it finds
 forca explore static --2d                # only the second step, on the last 2D search
 forca sim static:1 --2d --gif            # look at the first static one
 ```
 
 `turing` is a statement about small perturbations: a static pattern starts to
 grow. Once it is large it can still start to move, burst or disappear. This
-step simulates the first `--n-static` (20) `turing` sets on a sheet, from noise,
+step simulates the first `--n-static` (20) `turing` sets in 2D, from noise,
 and sorts them:
 
 - `static`: the pattern stands still
@@ -36,7 +36,7 @@ longer than 64/λ or `--static-t-max` (10000); raise that for `unfinished`
 sets. A pattern whose size still changes by more than 10 % within a window is
 never called static. Spots that slowly rearrange count as static.
 
-The sheet is 4 wavelengths wide with 12 points per wavelength, coarser than in
+The 2D domain is 4 wavelengths wide with 12 points per wavelength, coarser than in
 `forca sim`, unless `[simulate_field]` says otherwise. A set takes from a
 minute to about 15 (fast conduction, large `c`, is slowest); sets run in
 parallel on all threads. The static ones are added to `sets_by_regime.toml` as `static:1`, `static:2`, …,
@@ -85,9 +85,9 @@ with
 make sim MODE=field PARAMS=results/<name>/onset/onset_etaI.toml SET="etaI=<slightly past>"
 ```
 
-With `SET="field.dimension=2"` the onsets are those of the sheet, which in
-general differ from the ring's (`neural-field-shunting.toml`: Turing–Hopf at etaE = 0.312 on
-a ring, 0.454 on a sheet). Labels such as `turing_hopf:3` belong to the
+With `SET="field.dimension=2"` the onsets are those in 2D, which in
+general differ from those in 1D (`neural-field-shunting.toml`: Turing–Hopf at etaE = 0.312 in
+1D, 0.454 in 2D). Labels such as `turing_hopf:3` belong to the
 dimension that was screened.
 
 This is linear theory: it says where the pattern starts to grow, not
@@ -144,13 +144,13 @@ with the pattern; in this mode it is also tested, at the set and in the middle o
 on a ring of `--n-wavelengths` (6) wavelengths, where
 the number of stripes can change.
 
-On a sheet (`forca continue pattern bank:stripes neural-field-turing --2d --vary etaE --range=2.3,25`)
+In 2D (`forca continue pattern bank:stripes neural-field-turing --2d --vary etaE --range=2.3,25`)
 the pattern is straight stripes. They are also tested against perturbations along
 them, up to 1.2 times their wavenumber: bending, breaking up, turning into spots or
 holes ([`stripe_growth`](@ref)). Slow bends are nearly neutral, so their growth rates are
 corrected for the error of the grid, which the mode that slides the stripes along shows; they are reported on their own and not counted
 as unstable. Spots and holes themselves are not followed.
-Conduction delays are left out for patterns on a sheet. They do not change static patterns,
+Conduction delays are left out for patterns in 2D. They do not change static patterns,
 but they can move the point where an oscillation starts.
 
 **Limit cycles.** The cycle from a bulk Hopf point is the same at every point in space. Finite conduction
@@ -204,7 +204,7 @@ Two things are tested along the branch:
 The summary gives the folds, the stable stretch, the speed and where neighbours unlock. `wave_TH1.csv` has the branch (speed, minimum and maximum, both growth rates),
 `wave_changes_TH1.csv` the changes of stability, and `wave_profile_TH1.csv` the wave nearest the set.
 
-Not followed: standing waves, which also start at a Turing–Hopf point, curved waves on a sheet, single fronts, and waves whose shape changes as they move.
+Not followed: standing waves, which also start at a Turing–Hopf point, curved waves in 2D, single fronts, and waves whose shape changes as they move.
 
 ## Warnings: a branch that stopped too soon
 
@@ -253,8 +253,7 @@ make continue MODE=two-par PARAMS=… FROM=turing:1 VARY=etaE,sigmaIE
 
 The onsets of the uniform steady state, followed as curves in the plane of
 any two parameters, as AUTO follows fold and Hopf curves. The first parameter
-goes along, the second up; `--both` draws a panel for the line (1D) and one for
-the sheet (2D).
+goes along, the second up; `--both` draws a panel for 1D and one for 2D.
 
 ![Onset curves of the Brusselator with diffusion](assets/two-par.png)
 
@@ -307,14 +306,14 @@ The figure numbers the regions I, II, … with a key. A region has the same nume
 What it leaves out:
 
 - Patterns are followed only to their folds: whether the pattern is stable is not checked
-  (one parameter at a time, `forca continue all` does that). On a sheet the pattern is straight stripes,
+  (one parameter at a time, `forca continue all` does that). In 2D the pattern is straight stripes,
   which can break up into spots or holes a little before their fold, so there the edge of bistability is
   at or before the curve. The pattern has the wavenumber of the Turing onset at the same value of the
   second parameter, as `forca continue pattern` has. `--no-patterns` leaves these curves out.
 - Waves and cycles are not followed. A curve tells where a mode starts to grow, whatever else grows there already.
 - Only curves that cross one of the starting lines are found; a closed curve that lies wholly
   between them is missed.
-- `--2d` (or `field.dimension = 2`) gives the sheet. On a ring or a PDE domain of given
+- `--2d` (or `field.dimension = 2`) gives the curves in 2D. On a ring or a PDE domain of given
   length only the wavenumbers that fit count, so a Turing curve has corners where it
   changes from one to the next.
 - Short-wave and local onsets (at the last wavenumber of the grid) are not followed.

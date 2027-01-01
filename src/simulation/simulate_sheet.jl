@@ -59,7 +59,7 @@ end
 """
     SheetRun
 
-A finished simulation of a neural field on a sheet. `sol.t` and `sol.u` are
+A finished simulation of a neural field in 2D. `sol.t` and `sol.u` are
 the saved frames (first the start, then the end of the run): each frame is an `N` × (record
 variables) Float32 matrix. `trace` holds `t`, the spatial `mean`, `low` and `high` of the
 first record variable and `mode`, the size of the target wavenumber, for the whole run. The
@@ -80,18 +80,18 @@ struct SheetRun{S,T,R}
 end
 
 """
-Position of `variable` (default: the first) among the saved record variables of a sheet run.
+Position of `variable` (default: the first) among the saved record variables of a 2D run.
 """
 function record_slot(res::SheetRun, variable=nothing)
     isnothing(variable) && return 1
     i = findfirst(==(Symbol(variable)), res.model.record)
     isnothing(i) && error(
-        "Only the record variables $(join(res.model.record, ", ")) are kept for a sheet, not $variable",
+        "Only the record variables $(join(res.model.record, ", ")) are kept in 2D, not $variable",
     )
     return i
 end
 
-"Frames a sheet simulation keeps unless `save_from` or `t_plot` says otherwise."
+"Frames a 2D simulation keeps unless `save_from` or `t_plot` says otherwise."
 const SHEET_FRAMES = 1000
 
 """
@@ -215,7 +215,7 @@ function sheet_directions(u, m::Model, p, sc, g::SheetGrid, k)
     return Int(directions)
 end
 
-"Print what a sheet run will do: the grid, the target mode, the delays and the start."
+"Print what a 2D run will do: the grid, the target mode, the delays and the start."
 function describe_sheet_run(m::Model, p, sc, F, edges, patch, method; L, side, k, λ)
     println(describe_grid("sheet", m, p, sc, L, side, k))
     @printf("Target k = %.4g (wavelength %.4g)\n", k, k > 0 ? 2π / k : Inf)
@@ -250,7 +250,7 @@ end
 """
     sheet_start(m, sc, F, g, u, edges, patch; j, k, v)
 
-The state a sheet run starts from: the homogeneous state `u`, a disc in another state if
+The state a 2D run starts from: the homogeneous state `u`, a disc in another state if
 there is a `patch`, and the perturbation of the settings `sc` (`v` is the eigenvector of
 the target mode `j`, of wavenumber `k`).
 """
@@ -287,7 +287,7 @@ end
 """
     SheetRecorder
 
-What is kept of a sheet run while it goes: the frames (`times`, `frames`), and the `trace`
+What is kept of a 2D run while it goes: the frames (`times`, `frames`), and the `trace`
 of the first record variable at every save. [`record!`](@ref) adds to it.
 """
 struct SheetRecorder{E,R,Q}
@@ -353,12 +353,12 @@ function SheetRecorder(m::Model, sc, F, g::SheetGrid, u, edges, monitor; j, k)
     )
 end
 
-"The values of variable `i` at the points of the sheet that is returned."
+"The values of variable `i` at the points of the 2D grid that is returned."
 function _on_sheet(r::SheetRecorder, y, i)
     return view(y, domain_indices(r.edges, i, r.rhs.g.N))
 end
 
-"The values of a record variable or quantity at the points of the sheet."
+"The values of a record variable or quantity at the points of the 2D grid."
 function _recorded_values(r::SheetRecorder, y, name)
     m = r.model
     haskey(r.quantities, name) || return Float32.(_on_sheet(r, y, variable_index(m, name)))
@@ -403,7 +403,7 @@ end
 """
     integrate_sheet!(recorder, F, y, sc, method, finished; verbose)
 
-Run the sheet from the state `y` to `t_end`, recording every `save_every`, until
+Run the 2D field from the state `y` to `t_end`, recording every `save_every`, until
 `finished(step)` says that it can stop. Returns whether the solver got through.
 """
 function integrate_sheet!(recorder, F, y, sc, method, finished; verbose)

@@ -216,7 +216,7 @@ function save_regime_sets(path, groups)
                 if occursin("short_wave", l)
                     "   short waves grow too: likely grid-dependent"
                 elseif l == "static"
-                    "   turing sets that stood still when simulated on a sheet"
+                    "   turing sets that stood still when simulated in 2D"
                 elseif l == "local"
                     "   not wavelength-selected: grid-dependent"
                 else
@@ -247,7 +247,7 @@ this many decimal places, default 3; -1 = no rounding), `level` = "field" or "ma
 sampled parameter). Saves samples.csv, regime_counts.txt and
 sets_by_regime.toml (the parameter sets grouped by label, see
 [`group_by_regime`](@ref)) in results/<name>/sample/. With `static = true`
-(sheets only) the `turing` sets are then simulated and those that end up
+(2D only) the `turing` sets are then simulated and those that end up
 standing still are saved as `static` ([`find_static_sets`](@ref)).
 """
 function run_sample(cfg)

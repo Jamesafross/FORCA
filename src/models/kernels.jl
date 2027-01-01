@@ -89,7 +89,7 @@ end
     StateSpace(A, b, c)
 
 Linear system ż = A z + b·input, output = c·z: the form [`realize`](@ref)
-gives, and that of a delayed kernel on a sheet ([`sheet_transfer`](@ref)).
+gives, and that of a delayed kernel in 2D ([`sheet_transfer`](@ref)).
 """
 struct StateSpace
     A::Matrix{Float64}
@@ -130,7 +130,7 @@ const FITTED_WAVES = (
 )
 
 """
-The exponents `a` and weights `w` of the waves of a delayed sheet kernel: `directions` plane
+The exponents `a` and weights `w` of the waves of a delayed 2D kernel: `directions` plane
 waves, or `FITTED_WAVES` for 0.
 """
 function kernel_waves(directions)
@@ -153,7 +153,7 @@ end
 direction_cosines(n) = [cos(π * (d - 0.5) / 2n) for d in 1:n]
 
 """
-Stages of the cascade that realises one wave of a delayed sheet kernel: 2 or 3 powers of
+Stages of the cascade that realises one wave of a delayed 2D kernel: 2 or 3 powers of
 1/(B + aq).
 """
 sheet_stages(kind::Symbol) = kind == :wizard_hat ? 3 : 2
@@ -164,7 +164,7 @@ sheet_stage_weights(kind::Symbol) = kind == :wizard_hat ? (0.0, -2.0, 2.0) : (0.
 """
     sheet_transfer(kind, σ, c, k; directions = 0)
 
-Ŵ(k, λ) on a sheet (two space dimensions). A plain number without delays;
+Ŵ(k, λ) in two space dimensions. A plain number without delays;
 with a finite conduction speed `c`, a [`StateSpace`](@ref) with four fitted waves
 (`directions = 0`; error below 0.0002 for σk < 4 and 0.009 for any k, none for static patterns), or that averages the
 plane-wave response over `directions` angles in a quarter turn. Use [`sheet_symbol`](@ref)
@@ -201,7 +201,7 @@ end
 """
     sheet_symbol(kind, σ, c, k, λ)
 
-Exact Ŵ(k, λ) on a sheet and its derivative ∂Ŵ/∂λ, for Re λ > -c/σ (where
+Exact Ŵ(k, λ) in 2D and its derivative ∂Ŵ/∂λ, for Re λ > -c/σ (where
 the delayed integral converges).
 """
 function sheet_symbol(kind::Symbol, σ, c, k, λ)

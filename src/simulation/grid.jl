@@ -15,9 +15,9 @@
 const POINTS_PER_KERNEL = 3
 "Fewest and most points per wavelength that this aim can lead to on a ring."
 const RING_POINTS_PER_WAVELENGTH = (24, 96)
-"Points per wavelength of the automatic grid of a sheet, where points are costly."
+"Points per wavelength of the automatic grid in 2D, where points are costly."
 const SHEET_POINTS_PER_WAVELENGTH = 16
-"Fewest and most points per side of the automatic grid of a sheet."
+"Fewest and most points per side of the automatic grid in 2D."
 const SHEET_POINTS = (48, 192)
 
 """
@@ -55,10 +55,10 @@ end
 """
     automatic_sheet_points(fs, growth, k, L)
 
-Points per side of a sheet of side `L` for `n_x = "auto"`:
+Points per side of a square of side `L` for `n_x = "auto"`:
 $SHEET_POINTS_PER_WAVELENGTH per wavelength of the target wavenumber `k` (or of
 the whole side divided by 8, if that is more), and enough for every growing
-wavenumber, between $(SHEET_POINTS[1]) and $(SHEET_POINTS[2]). A sheet's time
+wavenumber, between $(SHEET_POINTS[1]) and $(SHEET_POINTS[2]). The time of a 2D run
 grows with the square of this number, so it is coarser than a ring.
 """
 function automatic_sheet_points(fs::FieldSettings, growth, k, L)
@@ -66,7 +66,7 @@ function automatic_sheet_points(fs::FieldSettings, growth, k, L)
     pattern = SHEET_POINTS_PER_WAVELENGTH * max(k * L / 2π, 1)
     wanted = max(pattern, unstable_points(fs, growth, L))
     wanted > SHEET_POINTS[2] &&
-        @warn "The sheet would need about $(ceil(Int, wanted)) points per side; using $(SHEET_POINTS[2]). Reduce n_wavelengths, or set n_x"
+        @warn "The 2D grid would need about $(ceil(Int, wanted)) points per side; using $(SHEET_POINTS[2]). Reduce n_wavelengths, or set n_x"
     return next_even(clamp(wanted, SHEET_POINTS...))
 end
 
@@ -80,7 +80,7 @@ kernel scale. `shape` is `"ring"`, `"line"` or `"sheet"`.
 function describe_grid(shape, m::Model, p, sc, L, N, k)
     σ = minimum(_scales(m, p))
     points = if shape == "sheet"
-        @sprintf("%d × %d points on a sheet of side %.4g", N, N, L)
+        @sprintf("%d × %d points on a square of side %.4g", N, N, L)
     else
         @sprintf("%d points on a %s of length %.4g", N, shape, L)
     end

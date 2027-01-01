@@ -4,7 +4,7 @@
 """
     simulate_field(m, p, fs, sc; state = nothing, steady = SteadyStateSettings())
 
-Simulate the field model on a ring (or on a sheet if `field.dimension = 2`:
+Simulate the field model on a ring (or in 2D if `field.dimension = 2`:
 [`simulate_sheet`](@ref)). Chooses the homogeneous steady state
 (`state`, else `which_state`), the ring and target mode
 ([`choose_ring`](@ref)), perturbs according to `perturb`:
@@ -31,7 +31,7 @@ function simulate_field(
 )
     field_dimension(m) == 2 &&
         return simulate_sheet(m, p, fs, sc; state, steady, verbose, monitor)
-    isnothing(monitor) || error("monitor is for sheets (field.dimension = 2) only")
+    isnothing(monitor) || error("monitor is for 2D fields (field.dimension = 2) only")
     u = isnothing(state) ? choose_homogeneous_state(m, p, fs, sc; steady, verbose) : state
     n = n_variables(m)
     L, N, j = choose_ring(u, m, p, fs, sc)

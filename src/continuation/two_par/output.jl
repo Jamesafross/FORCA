@@ -19,7 +19,7 @@ function describe_two_par(io, map::TwoParMap)
     where_ = if map.dimension == 1
         " on a line (1D)"
     elseif map.dimension == 2
-        " on a sheet (2D)"
+        " in 2D"
     else
         ""
     end
@@ -65,7 +65,7 @@ function describe_two_par(io, map::TwoParMap)
             map.dimension == 2 &&
             println(
                 io,
-                "  (on a sheet, straight stripes can break up into spots or holes a little before their fold, so bistability can end a little sooner)",
+                "  (in 2D, straight stripes can break up into spots or holes a little before their fold, so bistability can end a little sooner)",
             )
     end
     isempty(map.points) || println(io, "Codimension-two points:")
@@ -152,7 +152,7 @@ end
 `forca continue two-par`: the onset curves of the set's uniform state in two
 parameters (`continuation.vary = "a,b"`, default `param1` and `param2`), over
 `range` and `range2`, with their codimension-two points. `both = true` follows
-them on a line and on a sheet. Saves results.json ([`save_results`](@ref)), curves.csv,
+them in 1D and in 2D. Saves results.json ([`save_results`](@ref)), curves.csv,
 points.csv, summary.txt and diagram.png / .pdf in results/<name>/continue-two-par/.
 """
 function run_two_par(cfg)
@@ -181,7 +181,7 @@ function run_two_par(cfg)
             end
             cfg["field"]["dimension"] = d
             set_field_dimension!(cfg["_model"], d)
-            println(d == 1 ? "\nOn a line (1D):" : "\nOn a sheet (2D):")
+            println(d == 1 ? "\nIn 1D:" : "\nIn 2D:")
         end
         m, p, L, u = load_set(cfg, "continuation")
         for nm in vary

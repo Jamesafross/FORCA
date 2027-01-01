@@ -14,7 +14,7 @@ commented example for a small model, the Brusselator; the sections are:
 | `[field]` | `field`, field levels | `kernel`, `kernel_<input>`, `dimension` (1 or 2), `k_max`, `n_k`, `domain_length` |
 | `[field_scan]` | `field` | `n1` (grid along param1), `n2` (values of param2 for the onset map) |
 | `[onset]`, `[onset.ranges]` | `onset` | `set` (`label:n` or `bank:name`), `vary`, `range`, `n_steps`, `which_state`, `show`; `name = [lo, hi]` |
-| `[simulate_field]` | `sim MODE=field`, `pipeline` | `t_end`, `save_every`, `n_x`, `domain_length`, `n_wavelengths`, `k`, `which_state`, `perturb`, `amplitude`, `seed`, `noise_length`, `independent_noise`, `start`, `patch_state`, `patch_width`, `boundary`, `edge_width`, `set`, `sets_file`, `save_from`, `t_plot`, `gif`, `gif_frames`, `gif_fps`, `show`; on a sheet also `directions`, `reltol`, `delays` |
+| `[simulate_field]` | `sim MODE=field`, `pipeline` | `t_end`, `save_every`, `n_x`, `domain_length`, `n_wavelengths`, `k`, `which_state`, `perturb`, `amplitude`, `seed`, `noise_length`, `independent_noise`, `start`, `patch_state`, `patch_width`, `boundary`, `edge_width`, `set`, `sets_file`, `save_from`, `t_plot`, `gif`, `gif_frames`, `gif_fps`, `show`; in 2D also `directions`, `reltol`, `delays` |
 | `[sensitivity]` | `explore MODE=sensitivity` | `level`, `parameters`, `rel_step`, `n_grid` |
 | `[sample]`, `[sample.ranges]` | `explore MODE=sample`, `pipeline` | `n`, `method`, `seed`, `level`; `name = [lo, hi]` |
 | `[compare]` | `sim MODE=compare` | `vary`, `values`, `factors`, `values_for`, `show`; the rest comes from `[simulate_field]` |
