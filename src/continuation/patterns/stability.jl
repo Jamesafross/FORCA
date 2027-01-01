@@ -11,7 +11,9 @@ equations, delays included, one for each perturbation wavenumber
 q = jk/`n_wavelengths`, j = 0…`n_wavelengths`÷2 (what fits a ring holding that many
 wavelengths). The zero eigenvalue of sliding the pattern along is left out.
 """
-function pattern_growths(m::Model, p, k, U; n_wavelengths=1)
+function pattern_growths(
+    m::Model, p::Parameters, k::Real, U::AbstractMatrix; n_wavelengths=1
+)
     growths = zeros(n_wavelengths ÷ 2 + 1)
     Threads.@threads :dynamic for j in 0:(n_wavelengths ÷ 2)
         growths[j + 1] = _pattern_growth(m, p, k, U, j * k / n_wavelengths; slide=j == 0)
@@ -19,12 +21,14 @@ function pattern_growths(m::Model, p, k, U; n_wavelengths=1)
     return growths
 end
 
-function _pattern_growth(m::Model, p, k, U, q; slide)
+function _pattern_growth(m::Model, p::Parameters, k::Real, U::AbstractMatrix, q; slide)
     return _pattern_growth_and_error(m, p, k, U, q; slide).growth
 end
 
 # The growth rate and, where sliding is left out, `error` as in `_stripe_growth`
-function _pattern_growth_and_error(m::Model, p, k, U, q; slide)
+function _pattern_growth_and_error(
+    m::Model, p::Parameters, k::Real, U::AbstractMatrix, q; slide
+)
     H = size(U, 1) - 1
     P = _pattern_inputs(m, p, U, _static_kernels(m, p, HalfWave(k, H)))
     if q == 0
@@ -59,14 +63,25 @@ end
 # Spectrum of the field equations linearised about pattern U, for perturbations
 # expanded in the functions E (point × function) with wavenumbers ks, on the
 # points of the half-wave given by their numbers. P: the inputs (point × input).
-function _perturbation_spectrum(m::Model, p, P, U, points, E, ks)
+function _perturbation_spectrum(
+    m::Model, p::Parameters, P, U::AbstractMatrix, points, E, ks::AbstractVector
+)
     return eigvals!(_perturbation_matrix(m, p, P, U, points, E, ks))
 end
 
 # The matrix of that. With `rate`, a real growth rate λ, the inputs are those of
 # perturbations that grow like e^{λt}, conduction delays exactly included: λ is then an
 # eigenvalue of its own matrix.
-function _perturbation_matrix(m::Model, p, P, U, points, E, ks; rate=nothing)
+function _perturbation_matrix(
+    m::Model,
+    p::Parameters,
+    P,
+    U::AbstractMatrix,
+    points,
+    E,
+    ks::AbstractVector;
+    rate=nothing,
+)
     n, N = size(U, 2), length(points)
     Ei = inv(E)
     tfs = if rate === nothing
@@ -166,7 +181,7 @@ end
 # Stability on a sheet, without conduction delays
 
 "Parameters `p` with every conduction speed infinite. Static patterns are the same."
-function without_delays(m::Model, p)
+function without_delays(m::Model, p::Parameters)
     speeds = unique(inp.speed for inp in m.inputs if !isnothing(inp.speed))
     return merge(p, NamedTuple(s => Inf for s in speeds))
 end
@@ -181,7 +196,7 @@ every stripe or every second one. This covers bending, breaking up and turning i
 holes. `p` must be without conduction delays ([`without_delays`](@ref)): real growth rates
 change sign at the same place with them, oscillating ones may not.
 """
-function stripe_growth(m::Model, p, k, U; n_wavelengths=6)
+function stripe_growth(m::Model, p::Parameters, k::Real, U::AbstractMatrix; n_wavelengths=6)
     return _stripe_growth(m, p, k, U; n_wavelengths).growth
 end
 
@@ -193,7 +208,9 @@ end
 # cosines on the sharp-edged stripes of gap-ii: a tenth to a fifth of it is left, and much
 # less for bending). With `quick`, stops at the first perturbation that clearly breaks them,
 # with bending NaN.
-function _stripe_growth(m::Model, p, k, U; n_wavelengths=6, quick=false)
+function _stripe_growth(
+    m::Model, p::Parameters, k::Real, U::AbstractMatrix; n_wavelengths=6, quick=false
+)
     growth = _stripe_blocks(m, p, k, U)
     slide = growth(2, 0.0; slide=true)
     qs = [j * k / n_wavelengths for j in 0:floor(Int, 1.2n_wavelengths)]
@@ -216,7 +233,7 @@ end
 # slide: `slide` gives its eigenvalue, `others` the largest of the rest. With `delays`, the
 # parameters with the conduction speeds, it is the rate of the same perturbation with delays
 # (real rates only).
-function _stripe_blocks(m::Model, p, k, U)
+function _stripe_blocks(m::Model, p::Parameters, k::Real, U::AbstractMatrix)
     H = size(U, 1) - 1
     P = _pattern_inputs(m, p, U, _static_kernels(m, p, HalfWave(k, H)))
     blocks = (

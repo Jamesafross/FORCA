@@ -59,7 +59,7 @@ end
 # Smallest and largest value of core variable a over the wave, also between its points
 _wave_extrema(q::WavePoint, a) = extrema(_resample(q.U[:, a:a], max(400, size(q.U, 1))))
 
-function _describe_wave(io, br::WaveBranch, m::Model, v0, range)
+function _describe_wave(io::IO, br::WaveBranch, m::Model, v0, range)
     nm, r = br.name, findfirst(==(variable_index(m, m.record[1])), br.split.core)
     @printf(
         io,
@@ -141,7 +141,7 @@ function _stretches(st)
     return [i:j for (i, j) in zip(starts, ends)]
 end
 
-function _describe_wave_change(io, br::WaveBranch, c::WaveChange)
+function _describe_wave_change(io::IO, br::WaveBranch, c::WaveChange)
     if c.kind == :unlock
         @printf(
             io,
@@ -180,7 +180,7 @@ function _change_between(br::WaveBranch, a, b)
 end
 
 # The branch, and one wavelength of the wave nearest the set
-function _save_wave(m::Model, p, br::WaveBranch, v0, dir, point)
+function _save_wave(m::Model, p::Parameters, br::WaveBranch, v0, dir, point)
     rec = [
         (r, findfirst(==(variable_index(m, r)), br.split.core)) for
         r in recorded_variables(m)
@@ -227,7 +227,9 @@ end
 Growth rates of wave `q` of a branch on a ring that holds `n_wavelengths` of it, one for
 each perturbation wavenumber jk/`n_wavelengths`.
 """
-function ring_growths(m::Model, p, br::WaveBranch, q::WavePoint; n_wavelengths=6)
+function ring_growths(
+    m::Model, p::Parameters, br::WaveBranch, q::WavePoint; n_wavelengths=6
+)
     pq, g = set_param(p, br.name, q.param), WaveGrid(br.k, size(q.U, 1) ÷ 2)
     lock = isnan(q.lock) ? local_growth(m, pq, g, br.split, q.U, q.speed)[1] : q.lock
     L = _coarse_linear(m, p, br, q.U, q.speed, q.param)
@@ -247,7 +249,13 @@ largest growth rate of disturbances that vary along the crests with each wavenum
 `ring` is what [`ring_growths`](@ref) gives for those, without ripples.
 """
 function ripple_growths(
-    m::Model, p, br::WaveBranch, q::WavePoint, ring; n_wavelengths=6, n_ripples=12
+    m::Model,
+    p::Parameters,
+    br::WaveBranch,
+    q::WavePoint,
+    ring;
+    n_wavelengths=6,
+    n_ripples=12,
 )
     ripples = collect(1:n_ripples) .* (2br.k / n_ripples)
     D = unique(Float64.(diffusion_coefficients(m, set_param(p, br.name, q.param))))
@@ -273,7 +281,7 @@ followed both ways. `settings`: `k`, `n_wavelengths`, `n_harmonics`, `max_harmon
 set is stable on a ring of `n_wavelengths` wavelengths and, in a PDE, as straight crests on
 a sheet ([`ripple_growths`](@ref)).
 """
-function follow_waves!(found, L::Level, p, u, e; from=String[])
+function follow_waves!(found, L::Level, p::Parameters, u::AbstractVector, e; from=String[])
     m, name, (lo, hi) = found.model, found.name, found.range
     options = (;
         scale=0.15 * (hi - lo),
@@ -328,7 +336,7 @@ end
 
 # The wavenumber of the wave to start with at the set: the setting `k`, else that of the
 # fastest growing Turing–Hopf mode
-function _wavenumber_at_set(L::Level, u, p, e)
+function _wavenumber_at_set(L::Level, u::AbstractVector, p::Parameters, e)
     k = get(e, "k", nothing)
     isnothing(k) || return k
     peak = get(mode_peaks(L, u, p), :turing_hopf, nothing)
@@ -340,7 +348,9 @@ end
 
 # Lines that say whether the wave nearest the set is stable on a larger ring and, in a PDE,
 # on a sheet
-function _stability_at_set(label, wave::WaveBranch, m::Model, p, set, n_wavelengths)
+function _stability_at_set(
+    label, wave::WaveBranch, m::Model, p::Parameters, set, n_wavelengths
+)
     q = _wave_near(wave, set)
     isnothing(q) && return String[]
     ring = ring_growths(m, p, wave, q; n_wavelengths)

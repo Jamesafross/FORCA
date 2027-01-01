@@ -32,7 +32,7 @@ point with its param3 value) and codim2_points.csv (where each codim-2
 point sits as param3 changes; one appearing or vanishing between two values
 hints at a codim-3 point) in results/<name>/sweep/.
 """
-function run_sweep(cfg)
+function run_sweep(cfg::AbstractDict)
     m, p0 = cfg["_model"], model_params(cfg)
     sw = cfg["sweep"]
     name3 = sw["param3"]

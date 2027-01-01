@@ -24,7 +24,7 @@ wavenumbers `ks`: `"stable"`, or the types of its unstable modes joined by
 "+" (`hopf`, `turing`, `turing_hopf`, `real`, …). With the [`spectra`](@ref) instead of the
 fastest growth at each k, a mode below a faster one is found too.
 """
-function linear_label(ks, λs)
+function linear_label(ks::AbstractVector, λs)
     md = unstable_modes(ks, λs)
     return isempty(md) ? "stable" : join(sort(unique(string.(getfield.(md, :type)))), "+")
 end
@@ -50,10 +50,10 @@ pairs, for plotting.
 """
 function sample_dynamics(
     m::Model,
-    p,
+    p::Parameters,
     ranges,
     fs::FieldSettings,
-    sc;
+    sc::AbstractDict;
     n=100,
     method="lhs",
     seed=1,
@@ -74,11 +74,11 @@ it, and returns `(names, X, rows, examples)` likewise.
 """
 function simulate_sets(
     m::Model,
-    p,
+    p::Parameters,
     names,
     X,
     fs::FieldSettings,
-    sc;
+    sc::AbstractDict;
     seed=1,
     steady=SteadyStateSettings(),
     window=300.0,
@@ -167,7 +167,7 @@ end
 of `make explore MODE=simulate` (`perturb = "random"`, `amplitude = 0.01`,
 `t_end = 1000`, `window = 300`, `save_every = 0.25`).
 """
-function sim_sample_settings(cfg)
+function sim_sample_settings(cfg::AbstractDict)
     sc = merge(
         field_sim_settings(cfg),
         Dict{String,Any}(
@@ -207,7 +207,7 @@ relation alone ([`sample_regimes`](@ref)); the kept ones are saved by
 label in sets_by_regime.toml ([`group_by_regime`](@ref)) and up to `n` of
 them are simulated.
 """
-function run_sim_sample(cfg)
+function run_sim_sample(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     isempty(m.inputs) &&
         isempty(m.diffusion) &&
@@ -274,7 +274,9 @@ function run_sim_sample(cfg)
 end
 
 # `n` random sets, all simulated
-function _simulate_random_sets(cfg, m, p, ranges, fs, sc, n, opts)
+function _simulate_random_sets(
+    cfg::AbstractDict, m, p::Parameters, ranges, fs, sc::AbstractDict, n, opts
+)
     @printf(
         "Simulating %d random parameter sets over %s (t_end = %g, classifying the last %g) on %d thread(s) …\n",
         n,
@@ -291,7 +293,9 @@ end
 
 # Many random sets labelled by the dispersion relation, which is fast; then up to `n` of
 # those with a label in the setting `keep` are simulated
-function _simulate_kept_sets(cfg, m, p, ranges, fs, sc, n, opts)
+function _simulate_kept_sets(
+    cfg::AbstractDict, m, p::Parameters, ranges, fs, sc::AbstractDict, n, opts
+)
     keep = sc["keep"]
     n_screen = Int(get(sc, "n_screen", 10n))
     @printf(
@@ -318,8 +322,7 @@ function _simulate_kept_sets(cfg, m, p, ranges, fs, sc, n, opts)
     end
     chosen = sort(findall(r -> keeps_label(r.label, keep), screened))[1:min(end, n)]
     isempty(chosen) && error(
-        "No screened set has a label in keep = $keep; labels found: " *
-        join(sort(unique(r.label for r in screened)), ", "),
+        "No screened set has a label in keep = $keep; labels found: $(join(sort(unique(String[r.label for r in screened])), ", "))",
     )
     @printf(
         "Simulating %d of them (t_end = %g, classifying the last %g) on %d thread(s) …\n",
@@ -332,7 +335,7 @@ function _simulate_kept_sets(cfg, m, p, ranges, fs, sc, n, opts)
 end
 
 # sim_samples.csv: one row for each simulated set
-function _save_sim_samples(path, names, X, rows)
+function _save_sim_samples(path::AbstractString, names, X, rows)
     columns = "label,detail,linear_label,k_dom,omega,pattern_amp,bulk_amp,mean,growth,k_c,omega_c,L,N"
     measured(r) = [r.k_dom, r.omega, r.pattern_amp, r.bulk_amp, r.mean]
     predicted(r) = [r.growth, r.k_c, r.omega_c]
@@ -353,7 +356,7 @@ function _save_sim_samples(path, names, X, rows)
 end
 
 # A table of the simulated `labels` (rows) against the labels of the dispersion relation
-function _print_outcomes(io, rows, labels)
+function _print_outcomes(io::IO, rows, labels)
     println(
         io,
         "\nSimulated outcome (rows) against linear prediction of the starting state (columns):",
@@ -373,7 +376,7 @@ function _print_outcomes(io, rows, labels)
 end
 
 # One simulated set as an example of its label: parameter file, space-time plot, dispersion
-function _save_example(cfg, dir, label, row, values, res, fs)
+function _save_example(cfg::AbstractDict, dir, label, row, values, res, fs)
     mkpath(dir)
     write_param_file(cfg, joinpath(dir, "params.toml"); values)
     title =

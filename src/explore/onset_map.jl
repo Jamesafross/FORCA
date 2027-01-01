@@ -28,7 +28,9 @@ For `n2` values of `param2`, locate every instability along `param1` (with
 [`locate_events`](@ref)). Returns a vector of `(value of param2, event)`;
 plotted, these trace the onset curve of each instability type.
 """
-function field_onset_map(L::Level, p, param1, range1, param2, range2; n1=150, n2=30)
+function field_onset_map(
+    L::Level, p::Parameters, param1, range1, param2, range2; n1=150, n2=30
+)
     out = Tuple{Float64,Event}[]
     for v in range(range2[1], range2[2]; length=n2)
         for e in locate_events(L, set_param(p, param2, v), param1, range1; n=n1)
@@ -47,7 +49,7 @@ skips the onset map). Prints every instability along param1 and saves
 events.csv, dispersion.csv, onset_map.csv (and plots with Plots loaded) in
 results/<name>/field/.
 """
-function run_field(cfg)
+function run_field(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     L = level_from_config(cfg, "field")
     e = _section(cfg, "continuation")
@@ -76,7 +78,7 @@ function run_field(cfg)
         pv = set_param(p, s1, ev.param + side * δ)
         u, ok = newton(m, pv, ev.state)
         ok || continue
-        push!(curves, (event=ev, side, λ=dispersion(u, m, pv, L.field)))
+        push!(curves, (event=ev, side, λ=dispersion(u, m, pv, something(L.field))))
     end
     write_csv(
         joinpath(dir, "dispersion.csv"),

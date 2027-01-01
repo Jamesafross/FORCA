@@ -21,9 +21,9 @@ progress bar (for sampling many runs). `monitor`: see [`simulate_sheet`](@ref).
 """
 function simulate_field(
     m::Model,
-    p,
+    p::Parameters,
     fs::FieldSettings,
-    sc;
+    sc::AbstractDict;
     state=nothing,
     steady=SteadyStateSettings(),
     verbose=true,
@@ -162,13 +162,13 @@ function field_index(m::Model, name)
 end
 
 # The values of a quantity at the grid points, from the n columns `U` of variables there
-quantity_values(f, U, p) = [Float64(f(view(U, i, :), p)) for i in axes(U, 1)]
+quantity_values(f, U, p::Parameters) = [Float64(f(view(U, i, :), p)) for i in axes(U, 1)]
 
 # A ring solution with the quantities in m.record appended to every saved state
-function add_quantities(m::Model, sol, p, N)
+function add_quantities(m::Model, sol, p::Parameters, N)
     names = setdiff(m.record, recorded_variables(m))
     isempty(names) && return sol
-    fs = [quantity_function(m, find_quantity(m, q)) for q in names]
+    fs = [quantity_function(m, something(find_quantity(m, q))) for q in names]
     n = n_variables(m)
     return (;
         t=sol.t,
@@ -185,7 +185,7 @@ end
 # `plot_field_run`. Variables in `show` that the model does not record are
 # added to its record variables, so that they are saved too; the first one,
 # by which a run is classified, stays the same.
-function field_plot_options!(m::Model, sc)
+function field_plot_options!(m::Model, sc::AbstractDict)
     show = shown_variables(m, get(sc, "show", String[]))
     append!(m.record, setdiff(show, m.record))
     return (;
@@ -434,7 +434,7 @@ end
 A field simulation saved by [`save_field_run`](@ref) in `dir`, read back
 from its spacetime CSV files and summary.txt, enough to plot it again.
 """
-function read_field_run(cfg, dir)
+function read_field_run(cfg::AbstractDict, dir)
     m = cfg["_model"]
     field_dimension(m) == 2 && return read_sheet_run(cfg, dir)
     isfile(joinpath(dir, "spacetime.csv")) || error(
@@ -485,7 +485,7 @@ PARAMS and SET, from its saved CSV files, without simulating again. Use
 `simulate_field.t_plot` to show only the last stretch of the run and
 `simulate_field.show` to choose the variables drawn.
 """
-function run_field_replot(cfg)
+function run_field_replot(cfg::AbstractDict)
     sc = field_sim_settings(cfg)
     options = field_plot_options!(cfg["_model"], sc)
     dir = results_dir(cfg, "simulate_field")
@@ -507,7 +507,7 @@ The sets_by_regime.toml files written for this parameter file by `make
 explore MODE=sample` or `MODE=simulate`, newest first: results/<name>*/
 sample/ and sim_sample/ (any overrides).
 """
-function find_regime_sets(cfg)
+function find_regime_sets(cfg::AbstractDict)
     base = splitext(basename(cfg["_source"]))[1]
     root = cfg["_results_root"]
     isdir(root) || return String[]
@@ -528,7 +528,7 @@ numbered from 1 in file order) from `simulate_field.sets_file`, or else the
 newest sets_by_regime.toml of this parameter file ([`find_regime_sets`](@ref)).
 Returns `(values, label, number, file)`.
 """
-function pick_regime_set(cfg, spec)
+function pick_regime_set(cfg::AbstractDict, spec)
     parts = split(String(spec), ':')
     length(parts) == 2 || error(
         "simulate_field.set should look like \"turing_hopf:3\" (label:number), got \"$spec\"",
@@ -562,7 +562,9 @@ unstable mode types make up the label). `nothing` if none matches. The
 label `static` ([`find_static_sets`](@ref)) means a `turing` state, or else one
 with other unstable modes besides.
 """
-function labelled_state(m::Model, p, fs::FieldSettings, label; steady=SteadyStateSettings())
+function labelled_state(
+    m::Model, p::Parameters, fs::FieldSettings, label; steady=SteadyStateSettings()
+)
     states = find_steady_states(m, p; settings=steady)
     best, g = nothing, Inf
     all_modes = [spectra(field_level(m, fs), u, p, fs.ks) for u in states]
@@ -588,7 +590,7 @@ end
 
 # The parameter set of `simulate_field.set` ("" = the parameter file's own values),
 # printed: (; m, p, fs, state, spec, bank), `state` the steady state its label belongs to
-function field_simulation_set!(cfg, sc, steady)
+function field_simulation_set!(cfg::AbstractDict, sc::AbstractDict, steady)
     m, p, fs = cfg["_model"], model_params(cfg), field_settings(cfg)
     state = nothing
     spec = String(get(sc, "set", ""))
@@ -656,7 +658,7 @@ the parameters of that set from sets_by_regime.toml
 the steady state that gave the set its label ([`labelled_state`](@ref)).
 Parameter overrides (`kappa=2.5`) apply on top of either kind of set.
 """
-function run_field_simulation(cfg)
+function run_field_simulation(cfg::AbstractDict)
     sc, steady = field_sim_settings(cfg), steady_state_settings(cfg)
     (; m, p, fs, state, spec, bank) = field_simulation_set!(cfg, sc, steady)
     options = field_plot_options!(m, sc)

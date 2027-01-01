@@ -215,7 +215,7 @@ function read_settings(file)
     for line in eachline(file)
         s = match(r"^\[([\w.]+)\]", line)
         if !isnothing(s)
-            section = String(s[1])
+            section = String(something(s[1]))
             continue
         end
         kv = match(
@@ -223,16 +223,17 @@ function read_settings(file)
             line,
         )
         isnothing(kv) && continue
+        name, value = something(kv[1]), something(kv[2])
         list = get!(out, section, Setting[])
-        any(x -> x.name == kv[1], list) && continue
+        any(x -> x.name == name, list) && continue
         push!(
             list,
             Setting(
-                kv[1],
+                name,
                 something(kv[3], ""),
-                kv[2] in ("true", "false"),
-                startswith(kv[2], "["),
-                startswith(line, "#") ? "" : replace(kv[2], '"' => ""),
+                value in ("true", "false"),
+                startswith(value, "["),
+                startswith(line, "#") ? "" : replace(value, '"' => ""),
             ),
         )
     end
@@ -240,7 +241,7 @@ function read_settings(file)
 end
 
 "Every known setting by section: params/default.toml and `EXTRA_SETTINGS`."
-function known_settings()
+function known_settings()::Dict{String,Vector{Setting}}
     all = read_settings(joinpath(ROOT, "params", "default.toml"))
     for (section, extra) in EXTRA_SETTINGS
         list = get!(all, section, Setting[])

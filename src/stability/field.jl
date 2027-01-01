@@ -53,7 +53,7 @@ function field_settings(cfg::AbstractDict)
     return field_settings(m, p; kw...)
 end
 
-function field_settings(m::Model, p; k_max=nothing, n_k=200, domain_length=0.0)
+function field_settings(m::Model, p::Parameters; k_max=nothing, n_k=200, domain_length=0.0)
     isempty(m.inputs) &&
         isempty(m.diffusion) &&
         error("Model \"$(m.name)\" has no field section (inputs or diffusion)")
@@ -69,14 +69,17 @@ end
 
 # Kernel scales of the inputs, to choose lengths, grids and wavenumbers by. An
 # input with scale 0 is local (its kernel has no width), so it sets none of these.
-function _scales(m::Model, p)
+function _scales(m::Model, p::Parameters)
     scales = Float64[getproperty(p, inp.scale) for inp in m.inputs]
     filter!(>(0), scales)
     return isempty(scales) ? [1.0] : scales
 end
 
 "Conduction speed of a field input (`Inf` without delays)."
-input_speed(inp::FieldInput, p) = isnothing(inp.speed) ? Inf : getproperty(p, inp.speed)
+function input_speed(inp::FieldInput, p::Parameters)
+    speed = inp.speed
+    return isnothing(speed) ? Inf : getproperty(p, speed)
+end
 
 """
     input_transfers(m, p, k; directions = 0)
@@ -85,7 +88,7 @@ Transfer function of every field input of `m` at wavenumber `k`, for the
 field's dimension. `directions` is the accuracy of delayed kernels on a
 sheet ([`sheet_transfer`](@ref)).
 """
-function input_transfers(m::Model, p, k; directions=0)
+function input_transfers(m::Model, p::Parameters, k::Real; directions=0)
     return [
         begin
             σ, c = getproperty(p, inp.scale), input_speed(inp, p)
@@ -99,7 +102,7 @@ function input_transfers(m::Model, p, k; directions=0)
 end
 
 "Values of the field inputs at a homogeneous state `u`: ψ_j = weight_j × s_j(u)."
-function homogeneous_inputs(m::Model, u, p)
+function homogeneous_inputs(m::Model, u::AbstractVector, p::Parameters)
     isempty(m.inputs) && return [0.0]
     s = m.source_oop(u, p)
     return [kernel_weight(inp.kernel) * s[j] for (j, inp) in enumerate(m.inputs)]
@@ -115,7 +118,7 @@ for perturbations with wavenumber `k`, as a linear DDE
 states that realise the conduction delays of each input with a finite
 speed. `Ms` and `τs` are empty for a model without discrete delays.
 """
-function field_system(u, m::Model, p, k; directions=0)
+function field_system(u::AbstractVector, m::Model, p::Parameters, k::Real; directions=0)
     n = n_variables(m)
     ψ = homogeneous_inputs(m, u, p)
     dl = m.delays
@@ -182,7 +185,7 @@ limit τ → 0; use [`field_eigen`](@ref) for the true spectrum. On a sheet
 with a finite conduction speed the delay states are an approximation, whose
 accuracy `directions` sets ([`sheet_transfer`](@ref)); `field_eigen` is exact.
 """
-function field_matrix(u, m::Model, p, k; directions=0)
+function field_matrix(u::AbstractVector, m::Model, p::Parameters, k::Real; directions=0)
     M, Ms, _ = field_system(u, m, p, k; directions)
     return isempty(Ms) ? M : M .+ sum(Ms)
 end
@@ -195,10 +198,10 @@ linearised about `u` at wavenumber `k`, discrete delays included. `growing`: see
 [`delay_eigen`](@ref).
 """
 function field_eigen(
-    u,
+    u::AbstractVector,
     m::Model,
-    p,
-    k;
+    p::Parameters,
+    k::Real;
     delay_settings=DelaySpectrumSettings(),
     nev=delay_settings.n_polish,
     growing=false,
@@ -217,7 +220,7 @@ end
 Leading eigenvalue at wavenumber `k` and its eigenvector, scaled so that
 its largest entry among the model variables is 1.
 """
-function field_mode(u, m::Model, p, k)
+function field_mode(u::AbstractVector, m::Model, p::Parameters, k::Real)
     has_delays(m) ||
         delayed_sheet(m, p) ||
         return leading_mode(field_matrix(u, m, p, k); normalize=1:n_variables(m))
@@ -240,13 +243,13 @@ Leading eigenvalue (largest real part) of the field model at each
 wavenumber of `fs`: the dispersion curve λ(k), as a vector of complex
 numbers. Discrete delays are included (see [`field_eigen`](@ref)).
 """
-function dispersion(u, m::Model, p, fs::FieldSettings)
+function dispersion(u::AbstractVector, m::Model, p::Parameters, fs::FieldSettings)
     return [λ[argmax(real.(λ))] for λ in dispersion_spectra(u, m, p, fs)]
 end
 
 # The rightmost eigenvalues at each wavenumber: all of them without delays, else those that
 # grow and a few more
-function dispersion_spectra(u, m::Model, p, fs::FieldSettings)
+function dispersion_spectra(u::AbstractVector, m::Model, p::Parameters, fs::FieldSettings)
     delayed_sheet(m, p) && return sheet_dispersion(u, m, p, fs)
     if has_delays(m)
         ds = DelaySpectrumSettings(; n_nodes=DELAY_SCAN_NODES[], n_polish=4)
@@ -330,7 +333,7 @@ function is_unselective(λs; frac=0.5)
     return argmax(g) < length(g) && g[end] > 0 && g[end] >= frac * maximum(g)
 end
 
-function _mode_type(ks, i, λ)
+function _mode_type(ks::AbstractVector, i, λ)
     k, cplx = ks[i], _is_complex(λ)
     k == 0 && return cplx ? :hopf : :real
     (i == length(ks) && length(ks) > 1) && return :short_wave
@@ -338,13 +341,13 @@ function _mode_type(ks, i, λ)
 end
 
 "Point-model probe: leading eigenvalue of the exact Jacobian."
-function mass_probe(u, m::Model, p)
+function mass_probe(u::AbstractVector, m::Model, p::Parameters)
     λ = leading_eigenvalue(u, m, p)
     return Probe(real(λ), _is_complex(λ) ? :hopf : :real, abs(imag(λ)), 0.0)
 end
 
 "Field probe: the fastest-growing mode over all wavenumbers of `fs`."
-function field_probe(u, m::Model, p, fs::FieldSettings)
+function field_probe(u::AbstractVector, m::Model, p::Parameters, fs::FieldSettings)
     λs = dispersion(u, m, p, fs)
     i = argmax(real.(λs))
     (is_flat(λs) || is_unselective(λs)) &&
@@ -368,7 +371,7 @@ oscillation can take over from the static pattern.
 A mode that is below a faster one at every k does not show in `λs`: give the level and the
 state, or the [`spectra`](@ref), to find those too.
 """
-function unstable_modes(ks, λs)
+function unstable_modes(ks::AbstractVector, λs)
     g = real.(λs)
     if is_flat(λs) || is_unselective(λs)
         i = argmax(g)
@@ -417,17 +420,17 @@ end
 
 `mass_level` or `field_level` for the config's model, by `name` ("mass" or "field").
 """
-function level_from_config(cfg, name)
+function level_from_config(cfg::AbstractDict, name)
     m, ss = cfg["_model"], steady_state_settings(cfg)
     name == "mass" && return mass_level(m; settings=ss)
     name == "field" && return field_level(m, field_settings(cfg); settings=ss)
     return error("level must be \"mass\" or \"field\", got \"$name\"")
 end
 
-function level_states(L::Level, p; hints=Vector{Float64}[])
+function level_states(L::Level, p::Parameters; hints=Vector{Float64}[])
     return find_steady_states(L.model, p; settings=L.settings, hints)
 end
-function level_probe(L::Level, u, p)
+function level_probe(L::Level, u::AbstractVector, p::Parameters)
     return if isnothing(L.field)
         mass_probe(u, L.model, p)
     else
@@ -445,7 +448,7 @@ unstable state joined by "+" (e.g. "hopf", "turing", "turing+hopf"), or
 "none" if there is no steady state. Also `growth`, `ω`, `k` of the fastest
 mode.
 """
-function regime(L::Level, p)
+function regime(L::Level, p::Parameters)
     states = level_states(L, p)
     isempty(states) &&
         return (n_states=0, n_stable=0, label="none", growth=NaN, ω=NaN, k=NaN)

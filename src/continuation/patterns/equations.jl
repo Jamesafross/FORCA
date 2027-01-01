@@ -31,7 +31,7 @@ struct HalfWave
     C::Matrix{Float64}
     T::Matrix{Float64}
 end
-function HalfWave(k, H)
+function HalfWave(k::Real, H)
     θ = π .* (0:H) ./ H
     C = [cos(m * t) for t in θ, m in 0:H]
     return HalfWave(Float64(k), H, θ ./ k, C, inv(C))
@@ -40,14 +40,14 @@ end
 """
 Transfer function of an input at wavenumber `k` for something that does not move: a number.
 """
-function _static_transfer(inp::FieldInput, p, k)
+function _static_transfer(inp::FieldInput, p::Parameters, k::Real)
     return (inp.dimension == 2 ? sheet_transfer : kernel_transfer)(
         inp.kernel, getproperty(p, inp.scale), Inf, k
     )
 end
 
 # Convolution with each input's kernel as a matrix on the half-wave points
-function _static_kernels(m::Model, p, g::HalfWave)
+function _static_kernels(m::Model, p::Parameters, g::HalfWave)
     return [
         begin
             W = [_static_transfer(inp, p, j * g.k) for j in 0:g.H]
@@ -59,7 +59,7 @@ end
 _n_inputs(m::Model) = max(length(m.inputs), 1)
 
 # Inputs ψ at every point (point × input) of the pattern U (point × variable)
-function _pattern_inputs(m::Model, p, U, Ks)
+function _pattern_inputs(m::Model, p::Parameters, U::AbstractMatrix, Ks)
     P = zeros(size(U, 1), _n_inputs(m))
     isempty(m.inputs) && return P
     S = reduce(
@@ -73,7 +73,7 @@ function _pattern_inputs(m::Model, p, U, Ks)
 end
 
 "Residual of the static pattern equations; `U` is point × variable."
-function pattern_residual(m::Model, p, g::HalfWave, U)
+function pattern_residual(m::Model, p::Parameters, g::HalfWave, U::AbstractMatrix)
     P = _pattern_inputs(m, p, U, _static_kernels(m, p, g))
     F, du = similar(U), zeros(size(U, 2))
     for x in axes(U, 1)
@@ -94,10 +94,10 @@ end
 _matrices(f, points)::Vector{Matrix{Float64}} = [Matrix{Float64}(f(x)) for x in points]
 
 # Jacobian of `pattern_residual`; with ! written into J
-function _pattern_jacobian(m::Model, p, g::HalfWave, U)
+function _pattern_jacobian(m::Model, p::Parameters, g::HalfWave, U::AbstractMatrix)
     return _pattern_jacobian!(zeros(length(U), length(U)), m, p, g, U)
 end
-function _pattern_jacobian!(J, m::Model, p, g::HalfWave, U)
+function _pattern_jacobian!(J, m::Model, p::Parameters, g::HalfWave, U::AbstractMatrix)
     M, n = size(U)
     Ks = _static_kernels(m, p, g)
     P = _pattern_inputs(m, p, U, Ks)
@@ -151,17 +151,28 @@ mutable struct PatternPoint
     uniform_growth::Float64
     uniform::Vector{Float64}
 end
-function PatternPoint(param, U, growth, uniform_growth, uniform)
+function PatternPoint(param, U::AbstractMatrix, growth, uniform_growth, uniform)
     return PatternPoint(param, U, growth, NaN, uniform_growth, uniform)
 end
-PatternPoint(param, U) = PatternPoint(param, U, NaN, NaN, Float64[])
+PatternPoint(param, U::AbstractMatrix) = PatternPoint(param, U, NaN, NaN, Float64[])
 
 # Newton for (U, parameter) with one extra linear condition c·z = d on
 # z = [vec(U); parameter]. Returns (U, value, iterations, tangent) or nothing. The tangent
 # is the direction ż of the branch: F_U U̇ + F_v v̇ = 0, with the length and sign that make
 # c·ż = 1. It costs one more solve with the last matrix of Newton, which is that of the
 # solution.
-function _pattern_newton(m::Model, p, name, g::HalfWave, U, v, c, d; max_iter=12, tol=1e-11)
+function _pattern_newton(
+    m::Model,
+    p::Parameters,
+    name,
+    g::HalfWave,
+    U::AbstractMatrix,
+    v,
+    c,
+    d;
+    max_iter=12,
+    tol=1e-11,
+)
     U = copy(U)
     N = length(U)
     F(U, v) = vec(pattern_residual(m, set_param(p, name, v), g, U))
@@ -192,4 +203,4 @@ function _pattern_newton(m::Model, p, name, g::HalfWave, U, v, c, d; max_iter=12
 end
 
 "Amplitude (half of peak minus trough) of variable `r` of pattern `U`."
-_amplitude(U, r) = (maximum(view(U, :, r)) - minimum(view(U, :, r))) / 2
+_amplitude(U::AbstractMatrix, r) = (maximum(view(U, :, r)) - minimum(view(U, :, r))) / 2

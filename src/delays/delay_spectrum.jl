@@ -37,7 +37,7 @@ Base.@kwdef struct DelaySpectrumSettings
     n_polish::Int = 12
 end
 
-function delay_spectrum_settings(cfg)
+function delay_spectrum_settings(cfg::AbstractDict)
     s = _section(cfg, "delays")
     return DelaySpectrumSettings(;
         n_nodes=Int(get(s, "n_nodes", 24)), n_polish=Int(get(s, "n_polish", 12))

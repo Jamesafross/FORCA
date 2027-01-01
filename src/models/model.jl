@@ -85,6 +85,72 @@ struct Quantity
 end
 
 """
+    DelayParts
+
+The delays of a DDE model, compiled. `exprs` are the delay expressions as
+written (`tau`, `2*tau` …); the delayed states are passed to the compiled
+functions as one vector `lagged` = [u(t - τ₁); u(t - τ₂); …] (variable
+order within each block). Build with [`load_model`](@ref).
+"""
+struct DelayParts
+    exprs::Vector{String}
+    # p -> [τ₁, τ₂, …]
+    taus_oop::Function
+    # (u, lagged, p) -> du        point model
+    rhs_oop::Function
+    # (du, u, lagged, p)
+    rhs_iip::Function
+    # (u, p) -> ∂f/∂u(t)          at a steady state (constant history)
+    jac_now::Function
+    # (u, p) -> [∂f/∂u(t-τ₁) … ]  n × (n·m), at a steady state
+    jac_lag::Function
+    # (du, u, lagged, ψ, p)       field inputs given explicitly
+    local_rhs_iip::Function
+    # (u, ψ, p)
+    local_jac_now::Function
+    # (u, ψ, p) -> n × (n·m)
+    local_jac_lag::Function
+    # (u, ψ, p) -> ∂f/∂ψ
+    input_jac::Function
+    # (s, u, lagged, p)
+    source_iip::Function
+    # (u, p)
+    source_jac_now::Function
+    # (u, p) -> n_inputs × (n·m)
+    source_jac_lag::Function
+end
+
+"""
+    SpaceSpec
+
+The spatial domain of a PDE model, from the model file's `space` section:
+
+    space:
+      length: L            # a parameter name or a number; the domain is [0, L] (or [0, L]²)
+      points: 100          # grid points per side
+      boundary: neumann    # neumann (no flux), periodic or dirichlet
+      dimensions: 1        # 1 or 2
+      boundary_values:     # dirichlet only: value of each variable on the boundary (default 0)
+        u: 0.0
+
+Instead of a `length`, `region: outline.csv` gives a map-shaped domain
+([`read_region`](@ref); the path is relative to the model file). It is always
+2D, in the units of the file, `points` counts the cells along its longest
+side, and `boundary` holds all along the outline (`neumann` or `dirichlet`).
+
+`points` and `boundary` can be changed in the `[space]` section of the
+parameter file.
+"""
+struct SpaceSpec
+    length::Union{Symbol,Float64}
+    points::Int
+    boundary::Symbol
+    dims::Int
+    boundary_values::Dict{Symbol,Float64}
+    region::Union{Nothing,Region}
+end
+
+"""
     Model
 
 A compiled model. Build it with [`load_model`](@ref). Fields:
@@ -117,29 +183,29 @@ struct Model
     equations::Vector{String}
     # compiled functions
     # (u, p) -> du                      point model
-    rhs_oop::Any
+    rhs_oop::Function
     # (du, u, p) -> du                  point model
-    rhs_iip::Any
+    rhs_iip::Function
     # (u, p) -> J                       exact Jacobian
-    jac_oop::Any
+    jac_oop::Function
     # (du, u, ψ, p)                     inputs given explicitly
-    local_rhs_iip::Any
+    local_rhs_iip::Function
     # (u, ψ, p) -> ∂f/∂u at fixed inputs
-    local_jac_oop::Any
+    local_jac_oop::Function
     # (u, ψ, p) -> ∂f/∂ψ
-    input_jac_oop::Any
+    input_jac_oop::Function
     # (u, p) -> source values s(u)
-    source_oop::Any
+    source_oop::Function
     # (s, u, p) -> s
-    source_iip::Any
+    source_iip::Function
     # (u, p) -> ∂s/∂u
-    source_jac_oop::Any
+    source_jac_oop::Function
     # p -> diffusion coefficient of each variable
-    diffusion_oop::Any
-    # DelayParts, or nothing for a model without delays
-    delays::Any
-    # SpaceSpec from the `space` section, or nothing
-    space::Any
+    diffusion_oop::Function
+    # nothing for a model without delays
+    delays::Union{Nothing,DelayParts}
+    # from the `space` section
+    space::Union{Nothing,SpaceSpec}
 end
 
 function Base.show(io::IO, m::Model)
@@ -183,14 +249,14 @@ end
 Right-hand side of the point (mass) model `m` at state `u` with parameters
 `p` (a NamedTuple from [`model_params`](@ref)). Writes into `du` and returns it.
 """
-rhs!(du, u, m::Model, p) = (m.rhs_iip(du, u, p); du)
+rhs!(du, u::AbstractVector, m::Model, p::Parameters) = (m.rhs_iip(du, u, p); du)
 
 "Out-of-place right-hand side of the point model."
-rhs(u, m::Model, p) = m.rhs_oop(u, p)
+rhs(u::AbstractVector, m::Model, p::Parameters) = m.rhs_oop(u, p)
 
 """
     jacobian(u, m, p)
 
 Exact Jacobian ∂f/∂u of the point model, from symbolic differentiation.
 """
-jacobian(u, m::Model, p) = m.jac_oop(u, p)
+jacobian(u::AbstractVector, m::Model, p::Parameters) = m.jac_oop(u, p)

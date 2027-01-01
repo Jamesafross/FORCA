@@ -13,7 +13,7 @@ dparam, shift_per_percent)`: d(event location)/dθ and how far the event
 moves in `param1` units when θ increases by 1 % (θ = 0: by +0.01).
 """
 function sensitivity(
-    L::Level, p, param1, range1; parameters=nothing, rel_step=0.01, n_grid=300
+    L::Level, p::Parameters, param1, range1; parameters=nothing, rel_step=0.01, n_grid=300
 )
     m = L.model
     names = if isnothing(parameters)
@@ -51,7 +51,7 @@ end
 `rel_step`, `n_grid`, `level = "mass"` or `"field"`). Saves
 sensitivity.csv in results/<name>/sensitivity/.
 """
-function run_sensitivity(cfg)
+function run_sensitivity(cfg::AbstractDict)
     p = model_params(cfg)
     e = _section(cfg, "continuation")
     sc = _section(cfg, "sensitivity")

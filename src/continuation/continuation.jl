@@ -71,7 +71,7 @@ Base.@kwdef struct ContinuationSettings
 end
 
 "Build [`ContinuationSettings`](@ref) from the `[continuation]` section."
-function continuation_settings(cfg)
+function continuation_settings(cfg::AbstractDict)
     e = _section(cfg, "continuation")
     kw = Dict{Symbol,Any}()
     for k in (
@@ -196,7 +196,7 @@ end
 BifurcationKit problem for model `m` from state `u0`, continued in parameter
 `name`, with the exact Jacobian.
 """
-function bifurcation_problem(m::Model, u0, p, name)
+function bifurcation_problem(m::Model, u0::AbstractVector, p::Parameters, name)
     F!(du, u, q) = m.rhs_iip(du, u, q)
     return BifurcationProblem(
         F!,
@@ -238,7 +238,7 @@ end
 # Whether the steady state `u` at parameter value `pv` is on branch `br`. Where the branch
 # passes `pv`, its state there, from the two points around it, is corrected by Newton's
 # method, and is compared with `u` in every variable, recorded or not.
-function _on_branch(m::Model, br, name, p, pv, u; tol=1e-6)
+function _on_branch(m::Model, br, name, p::Parameters, pv, u::AbstractVector; tol=1e-6)
     sols = br.sol
     q = set_param(p, name, pv)
     # at a bifurcation many states near the right one satisfy the equations to rounding:
@@ -340,7 +340,12 @@ parameter `name` spread over `prange` (with `n_seeds = 1`: at its current
 value only).
 """
 function equilibrium_branches(
-    m::Model, p, name, prange; settings=ContinuationSettings(), steady=SteadyStateSettings()
+    m::Model,
+    p::Parameters,
+    name,
+    prange;
+    settings=ContinuationSettings(),
+    steady=SteadyStateSettings(),
 )
     opts = with_model_solvers(opts_eq(prange, settings, n_variables(m)), m, settings)
     branches = Any[]
@@ -531,7 +536,7 @@ from BT / ZH / HH points. Codim-2 curves are bounded by `range2` in
 """
 function explore(
     m::Model,
-    p;
+    p::Parameters;
     param1,
     range1,
     param2=nothing,
@@ -545,6 +550,7 @@ function explore(
     folds, hopfs, orbits, switched = Any[], Any[], Any[], Any[]
     codim2 = !isnothing(param2)
     if codim2
+        isnothing(range2) && error("explore needs range2 as well as param2")
         lens2 = param_lens(m, param2)
         p2_base = getproperty(p, Symbol(param2))
         o2 = with_model_solvers(opts_codim2(range2, settings, n), m, settings)
@@ -841,7 +847,7 @@ The parameter to move and its range, `(name, (lo, hi))`, from `[continuation]`: 
 `param1`), and `range`, else `range1` if that is for the same parameter, else the default of
 [`run_onset`](@ref). `(nothing, nothing)` if there is neither.
 """
-function continuation_parameter(cfg, p)
+function continuation_parameter(cfg::AbstractDict, p::Parameters)
     e = _section(cfg, "continuation")
     name = String(get(e, "vary", get(e, "param1", "")))
     isempty(name) && return nothing, nothing
@@ -888,7 +894,7 @@ summary and save summary.txt, results.json ([`save_results`](@ref)), the CSV fil
 results/<name>/continuation/. `set`, `vary` and `range` can take the place of the file's
 parameters, `param1` and `range1`, as in [`run_continue`](@ref).
 """
-function run_continuation(cfg)
+function run_continuation(cfg::AbstractDict)
     e = _section(cfg, "continuation")
     haskey(e, "set") && println("Set: ", use_set!(cfg, string(e["set"])))
     haskey(e, "line") && error("--line goes with forca continue all, pattern or cycle")

@@ -72,6 +72,7 @@ end
 include("output.jl")
 
 # models and parameter files
+include("continuation/line.jl")
 include("models/kernels.jl")
 include("pde/outline.jl")
 include("models/model.jl")
@@ -80,7 +81,6 @@ include("models/model_file.jl")
 include("models/compile.jl")
 include("models/inputs.jl")
 include("models/config.jl")
-include("continuation/line.jl")
 
 # steady states and their stability
 include("delays/delay_spectrum.jl")

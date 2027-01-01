@@ -14,7 +14,7 @@ const END_WORDS = Dict(
     "max_points" => "the most points allowed",
 )
 
-function describe_two_par(io, map::TwoParMap)
+function describe_two_par(io::IO, map::TwoParMap)
     a, b = map.names
     where_ = if map.dimension == 1
         " on a line (1D)"
@@ -129,7 +129,7 @@ function save_two_par(maps, dir)
 end
 
 # Range of the two parameters: continuation.range / range2, else as `forca onset`
-function _two_par_range(cfg, key, name, v0)
+function _two_par_range(cfg::AbstractDict, key, name, v0)
     e = _section(cfg, "continuation")
     r = get(e, key, nothing)
     if isnothing(r) && key == "range" && get(e, "param1", "") == name
@@ -155,7 +155,7 @@ parameters (`continuation.vary = "a,b"`, default `param1` and `param2`), over
 them on a line and on a sheet. Saves results.json ([`save_results`](@ref)), curves.csv,
 points.csv, summary.txt and diagram.png / .pdf in results/<name>/continue-two-par/.
 """
-function run_two_par(cfg)
+function run_two_par(cfg::AbstractDict)
     e = _section(cfg, "continuation")
     haskey(e, "line") && error("--line goes with forca continue all, pattern or cycle")
     vary = _names(get(e, "vary", ""))

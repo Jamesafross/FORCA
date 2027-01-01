@@ -14,7 +14,7 @@
 
 const BANK_KEYS = ("file", "shared", "name", "from", "note", "replace", "import")
 
-function _bank_path(cfg, key, default)
+function _bank_path(cfg::AbstractDict, key, default)
     bc = _section(cfg, "bank")
     bad = setdiff(keys(bc), BANK_KEYS)
     isempty(bad) || error(
@@ -31,7 +31,7 @@ Your own bank for this parameter file, where new sets and run records go:
 `[bank] file` (relative to the parameter file's folder), default
 `bank.local.toml` next to the parameter file (ignored by git).
 """
-bank_file(cfg) = _bank_path(cfg, "file", "bank.local.toml")
+bank_file(cfg::AbstractDict) = _bank_path(cfg, "file", "bank.local.toml")
 
 """
     shared_bank_file(cfg)
@@ -39,7 +39,7 @@ bank_file(cfg) = _bank_path(cfg, "file", "bank.local.toml")
 The shared bank of examples for this parameter file, read but never written:
 `[bank] shared`, default `bank.toml` next to the parameter file.
 """
-shared_bank_file(cfg) = _bank_path(cfg, "shared", "bank.toml")
+shared_bank_file(cfg::AbstractDict) = _bank_path(cfg, "shared", "bank.toml")
 
 """
     load_bank(file)
@@ -85,7 +85,7 @@ end
 
 # (name => (entry, file)) over both banks, yours first; a copy of yours under the old name
 # of a set counts under the new one
-function _all_bank_entries(cfg)
+function _all_bank_entries(cfg::AbstractDict)
     file, shared_file = bank_file(cfg), shared_bank_file(cfg)
     mine = load_bank(file)
     out = Dict{String,Tuple{Any,String}}(
@@ -117,7 +117,7 @@ earlier names under `old_names`, and they keep working: this turns one into
 the new name and leaves every other name as it is. A set of your own bank
 that has the old name but other values keeps it.
 """
-function current_set_name(cfg, name)
+function current_set_name(cfg::AbstractDict, name)
     file, shared_file = bank_file(cfg), shared_bank_file(cfg)
     shared, mine = load_bank(shared_file), load_bank(file)
     now = _name_in_bank(shared, name)
@@ -144,7 +144,7 @@ file, kernels, every parameter, the label from the dispersion relation now
 (and the screen's label when `from` is given) and `note`. A set already in
 the bank under another name is refused. Returns the entry.
 """
-function bank_add!(cfg; name, from="", note="", replace=false)
+function bank_add!(cfg::AbstractDict; name, from="", note="", replace=false)
     isempty(name) && error("Give the set a name: make bank MODE=add NAME=…")
     occursin(r"^[A-Za-z0-9_.-]+$", name) ||
         error("Bank names may use letters, digits, '_', '-' and '.', got \"$name\"")
@@ -208,7 +208,7 @@ The bank entry `name`: from your bank ([`bank_file`](@ref)) or else the
 shared one ([`shared_bank_file`](@ref)). An old name of a renamed set works
 too ([`current_set_name`](@ref)). Returns `(entry, file)`.
 """
-function bank_entry(cfg, name)
+function bank_entry(cfg::AbstractDict, name)
     name = current_set_name(cfg, name)
     for file in (bank_file(cfg), shared_bank_file(cfg))
         bank = load_bank(file)
@@ -230,7 +230,7 @@ end
 Load bank set `name` into `cfg`: its model, kernels and every parameter
 (parameter overrides such as `SET="kappa=2.0"` still apply on top). Returns `(entry, file)`.
 """
-function use_bank_entry!(cfg, name)
+function use_bank_entry!(cfg::AbstractDict, name)
     entry, file = bank_entry(cfg, name)
     now = current_set_name(cfg, name)
     now == name || println("The set \"$name\" is now called \"$now\"")
@@ -260,7 +260,7 @@ Append `run` (a Dict: what a simulation of bank set `name` did) to its
 the shared file is never written. Runs recorded under an old name of the set
 ([`current_set_name`](@ref)) move to the new one.
 """
-function bank_record_run!(cfg, name, run)
+function bank_record_run!(cfg::AbstractDict, name, run)
     file = bank_file(cfg)
     bank = load_bank(file)
     now = current_set_name(cfg, name)
@@ -287,7 +287,7 @@ end
 Print the sets of both banks: name, label, model, the last simulation and
 the note; shared examples are marked.
 """
-function list_bank(cfg; io=stdout)
+function list_bank(cfg::AbstractDict; io=stdout)
     entries = _all_bank_entries(cfg)
     mine, shared = bank_file(cfg), shared_bank_file(cfg)
     if isempty(entries)
@@ -328,7 +328,7 @@ Copy every set in the bank `file` (e.g. an old bank.toml with your own
 entries) into your bank, with its runs. Sets already there, or identical to
 a shared example, are skipped. Returns the names copied.
 """
-function bank_import!(cfg, file)
+function bank_import!(cfg::AbstractDict, file)
     isfile(file) || error("No bank file $file")
     mine = bank_file(cfg)
     bank = load_bank(mine)
@@ -358,13 +358,13 @@ function bank_import!(cfg, file)
 end
 
 "`make bank` (list)."
-run_bank_list(cfg) = list_bank(cfg)
+run_bank_list(cfg::AbstractDict) = list_bank(cfg)
 
 """
 `make bank MODE=add`: [`bank_add!`](@ref) with `bank.name`, `bank.from`, `bank.note`,
 `bank.replace`.
 """
-function run_bank_add(cfg)
+function run_bank_add(cfg::AbstractDict)
     bc = _section(cfg, "bank")
     return bank_add!(
         cfg;
@@ -376,7 +376,7 @@ function run_bank_add(cfg)
 end
 
 "`make bank MODE=import FILE=…`: [`bank_import!`](@ref) of `bank.import`."
-function run_bank_import(cfg)
+function run_bank_import(cfg::AbstractDict)
     f = String(get(_section(cfg, "bank"), "import", ""))
     isempty(f) && error(
         "Give the bank file to copy from: make bank MODE=import FILE=path/to/bank.toml"

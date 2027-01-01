@@ -26,7 +26,7 @@ Base.@kwdef struct SpaceSettings
     nev::Int = 12
 end
 
-function space_settings(cfg)
+function space_settings(cfg::AbstractDict)
     s = _section(cfg, "space")
     kw = Dict{Symbol,Any}()
     for k in ("points", "dimensions", "max_patterns", "max_steps_pattern", "nev")
@@ -61,7 +61,7 @@ BifurcationKit problem for the PDE on its grid (sparse exact Jacobian). For
 a spatially extended DDE the steady states are the same; their stability
 comes from the eigenvalue solver set in the continuation options.
 """
-function grid_bifurcation_problem(G::GridModel, U0, p, name)
+function grid_bifurcation_problem(G::GridModel, U0::AbstractVector, p::Parameters, name)
     m = G.model
     lens = param_lens(m, name)
     F!(dU, U, q) = grid_rhs!(dU, U, G, q)
@@ -116,7 +116,7 @@ nearest end of `range1` if that lies outside.
 """
 function explore_space(
     m::Model,
-    p;
+    p::Parameters;
     param1,
     range1,
     settings=ContinuationSettings(),
@@ -307,7 +307,9 @@ _axes(G::GridModel) = G.grid.dims == 1 ? ["x"] : ["x", "y"]
 function _place(G::GridModel, coords, x)
     return G.grid.dims == 1 ? (coords[x],) : (coords[1][x], coords[2][x])
 end
-_values_at(G::GridModel, U, x) = (U[(v - 1) * G.grid.n_points + x] for v in 1:G.n)
+function _values_at(G::GridModel, U::AbstractVector, x)
+    return (U[(v - 1) * G.grid.n_points + x] for v in 1:G.n)
+end
 
 """
     run_space_continuation(cfg)
@@ -317,7 +319,7 @@ _values_at(G::GridModel, U, x) = (U[(v - 1) * G.grid.n_points + x] for v in 1:G.
 summary.txt, results.json ([`save_results`](@ref)), the CSV files and (with Plots)
 patterns.png in results/<name>/continuation/.
 """
-function run_space_continuation(cfg)
+function run_space_continuation(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     e = _section(cfg, "continuation")
     haskey(e, "param1") || error("[continuation] needs param1 and range1")
@@ -346,7 +348,7 @@ end
 
 # The homogeneous steady state chosen by `which_state`, and the grid state to
 # start from: that state, bent to the boundary values if they are fixed
-function _steady_grid_start(G::GridModel, m, p, sc, steady)
+function _steady_grid_start(G::GridModel, m, p::Parameters, sc::AbstractDict, steady)
     states = find_steady_states(m, p; settings=steady)
     isempty(states) && error("No homogeneous steady state for these parameters")
     g = G.grid
@@ -389,8 +391,8 @@ the coordinates.
 """
 function simulate_space(
     m::Model,
-    p,
-    sc;
+    p::Parameters,
+    sc::AbstractDict;
     space=SpaceSettings(),
     steady=SteadyStateSettings(),
     run=SpaceRunSettings(),
@@ -446,7 +448,7 @@ function simulate_space(
 end
 
 # Perturb the start of a PDE run as the settings `perturb`, `amplitude`, `seed` and `mode` say
-function _perturb_grid!(U0, G::GridModel, sc; default)
+function _perturb_grid!(U0::AbstractVector, G::GridModel, sc::AbstractDict; default)
     g = G.grid
     kind, amplitude, seed = perturb_settings(sc; default)
     if kind == "random"
@@ -491,7 +493,9 @@ end
 
 # The grid model in time from U0, with Tsit5; for a model with delays the state was `past`
 # before the start
-function _integrate_grid(G::GridModel, p, U0, past, span; options...)
+function _integrate_grid(
+    G::GridModel, p::Parameters, U0::AbstractVector, past, span; options...
+)
     if !has_delays(G.model)
         f!(dU, U, q, t) = grid_rhs!(dU, U, G, q)
         return ODE.solve(ODE.ODEProblem(f!, U0, span, p), ODE.Tsit5(); options...)
@@ -515,7 +519,7 @@ profile (final.csv), the space–time data of the first record variable (1D:
 spacetime.csv) and, with Plots, a figure in results/<name>/simulate_space/
 (and pattern.gif, the run as an animation, with `gif = true`).
 """
-function run_space_simulation(cfg)
+function run_space_simulation(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     sc = _section(cfg, "simulate")
     run = space_run_settings(cfg)
@@ -561,7 +565,7 @@ function run_space_simulation(cfg)
     G.grid.dims == 1 && write_csv(
         joinpath(dir, "spacetime.csv"),
         ["t\\x"; sig.(res.coords, 6)],
-        ([sig(t, 6); sig.(grid_values(G, u, r), 8)] for (t, u) in zip(sol.t, sol.u)),
+        ([sig(sol.t[i], 6); sig.(grid_values(G, sol.u[i], r), 8)] for i in 1:nt),
     )
     look = (; res, vars=drawn, colors=run.colors)
     save_plot(:space_sim, look, joinpath(dir, "pattern.png"))

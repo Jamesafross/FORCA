@@ -19,7 +19,9 @@ or `model=path/to/model.yaml`. Values use TOML syntax, e.g. `mu=-0.5`,
 Returns a `Dict` with the file's sections, plus `"_model"` (the compiled
 [`Model`](@ref)), `"_source"`, `"_overrides"` and `"_results_root"`.
 """
-function load_config(path; overrides=String[], results_root=joinpath(pwd(), "results"))
+function load_config(
+    path::AbstractString; overrides=String[], results_root=joinpath(pwd(), "results")
+)
     isfile(path) || error("Parameter file not found: $path")
     cfg = TOML.parsefile(path)
     cfg["_source"] = abspath(path)
@@ -74,7 +76,7 @@ function resolve_model_path(name, base_dir)
     return abspath(cands[i])
 end
 
-function _load_model!(cfg)
+function _load_model!(cfg::AbstractDict)
     haskey(cfg, "model") ||
         error("The parameter file has no `model = \"...\"` line naming the model file")
     path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
@@ -106,7 +108,7 @@ Apply `key=value` / `section.key=value` / `sample.ranges.key=[lo,hi]` overrides 
 config (see [`load_config`](@ref)) and record them in `cfg["_overrides"]` (unless `record =
 false`). Changing `model` or a kernel reloads the model.
 """
-function apply_overrides!(cfg, overrides; reload=true, record=true)
+function apply_overrides!(cfg::AbstractDict, overrides; reload=true, record=true)
     record && append!(cfg["_overrides"], String.(overrides))
     needs_reload = false
     for ov in overrides
@@ -145,7 +147,7 @@ function apply_overrides!(cfg, overrides; reload=true, record=true)
 end
 
 # the recorded overrides that set a model parameter
-function _parameter_overrides(cfg)
+function _parameter_overrides(cfg::AbstractDict)
     filter(cfg["_overrides"]) do ov
         key = strip(split(ov, '='; limit=2)[1])
         return key != "model" && (!occursin('.', key) || startswith(key, "parameters."))
@@ -153,7 +155,7 @@ function _parameter_overrides(cfg)
 end
 
 # TOML syntax if it parses (numbers, booleans, lists), else a plain string
-function _parse_value(val)
+function _parse_value(val::AbstractString)
     lowercase(val) in ("inf", "+inf") && return Inf
     lowercase(val) == "-inf" && return -Inf
     try
@@ -209,7 +211,7 @@ function param_lens(m::Model, name)
 end
 
 "Set parameter `name` of `p` to `value` (returns a new NamedTuple)."
-set_param(p, name, value) = set(p, PropertyLens{Symbol(name)}(), value)
+set_param(p::Parameters, name, value) = set(p, PropertyLens{Symbol(name)}(), value)
 
 """
     results_dir(cfg, kind)
@@ -219,7 +221,7 @@ root (default: `results/` in the working directory). Writes
 `params_used.toml` there, a complete parameter file that reproduces the
 result when passed back in as PARAMS.
 """
-function results_dir(cfg, kind)
+function results_dir(cfg::AbstractDict, kind)
     base = splitext(basename(cfg["_source"]))[1]
     # plot options only change how results are drawn, not which results they are
     plot_only(o) =
@@ -255,7 +257,9 @@ Save `cfg` as a complete parameter file, with `values` (parameter name =>
 value) written into `[parameters]`. The model path is stored as an absolute
 path so the file works from anywhere.
 """
-function write_param_file(cfg, path; values=Dict{String,Float64}())
+function write_param_file(
+    cfg::AbstractDict, path::AbstractString; values=Dict{String,Float64}()
+)
     c = deepcopy(Dict{String,Any}(k => v for (k, v) in cfg if !startswith(k, "_")))
     if haskey(c, "model") && haskey(cfg, "_source")
         c["model"] = resolve_model_path(c["model"], dirname(cfg["_source"]))
@@ -274,4 +278,4 @@ function write_param_file(cfg, path; values=Dict{String,Float64}())
     return path
 end
 
-_section(cfg, name) = get(cfg, name, Dict{String,Any}())
+_section(cfg::AbstractDict, name) = get(cfg, name, Dict{String,Any}())

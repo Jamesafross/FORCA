@@ -16,7 +16,7 @@ const REGION_WORDS = Dict(
     :short_wave => "short waves",
 )
 
-function _region_name(P::_Plane, X0, u0, X, near_pf, pattern_side, unknown)
+function _region_name(P::_Plane, X0, u0::AbstractVector, X, near_pf, pattern_side, unknown)
     # the state, followed from the set in small steps (straight, else round a corner)
     function walk(path)
         u = u0
@@ -115,7 +115,7 @@ end
 
 # The peaks of the growth of the uniform state, with the uniform (k = 0) mode itself when it
 # grows
-function _peaks_with_uniform(L::Level, u, p; continuous_k=true)
+function _peaks_with_uniform(L::Level, u::AbstractVector, p::Parameters; continuous_k=true)
     peaks = mode_peaks(L, u, p; continuous_k, sign_only=true)
     λ0 = _leading(L, u, p, 0.0)
     if real(λ0) > 1e-9 && !haskey(peaks, :hopf) && !haskey(peaks, :real)
@@ -271,7 +271,14 @@ end
 # n × n cells, the curves are walls, and each patch of at least `min_cells` cells between them
 # is named from what is stable at its roomiest cell (_region_name)
 function _regions(
-    P::_Plane, X0, u0, curves, pattern_side, unresolved=String[]; n=200, min_cells=30
+    P::_Plane,
+    X0,
+    u0::AbstractVector,
+    curves,
+    pattern_side,
+    unresolved=String[];
+    n::Int=200,
+    min_cells=30,
 )
     scaled = [[_scale(P, q.p) for q in c.points] for c in curves]
     wall = _walls(scaled, n)

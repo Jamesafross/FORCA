@@ -36,7 +36,7 @@ end
 
 # k-axis of a level: the point model has only k = 0
 _level_ks(L::Level) = isnothing(L.field) ? [0.0] : L.field.ks
-function _leading(L::Level, u, p, k)
+function _leading(L::Level, u::AbstractVector, p::Parameters, k::Real)
     return if isnothing(L.field)
         ComplexF64(leading_eigenvalue(u, L.model, p))
     else
@@ -86,12 +86,14 @@ maximum inside the k range is refined between grid points: `only` those of one m
 if given, and with `sign_only` just those that could turn out positive while negative on the
 grid.
 """
-mode_peaks(L::Level, u, p; kw...) = _highest(ranked_peaks(L, u, p; kw...))
+function mode_peaks(L::Level, u::AbstractVector, p::Parameters; kw...)
+    return _highest(ranked_peaks(L, u, p; kw...))
+end
 _highest(peaks) = Dict{Symbol,Probe}(t => first(v) for (t, v) in peaks)
 
 # Newton from a nearby state, plus one undamped step to push the residual to
 # rounding level. Returns nothing if it fails or lands on a different state.
-function _follow_state(L::Level, p, u)
+function _follow_state(L::Level, p::Parameters, u::AbstractVector)
     m = L.model
     w, ok = newton(m, p, u; max_iter=L.settings.max_iter, tol=L.settings.tol)
     ok && _is_admissible(m, w) && _state_distance(u, w) < 0.05 || return nothing
@@ -109,7 +111,7 @@ end
 # has no such peak. Returns the Probe, value and state there, or nothing if
 # the growth does not pass through zero (the peak merged with another one or
 # changed type instead).
-function _solve_onset(L::Level, p, name, type, a, b, ua; continuous_k, rank=1)
+function _solve_onset(L::Level, p::Parameters, name, type, a, b, ua; continuous_k, rank=1)
     peak(v, u) = get(
         get(
             ranked_peaks(L, u, set_param(p, name, v); continuous_k, only=type),
@@ -160,7 +162,18 @@ function _solve_onset(L::Level, p, name, type, a, b, ua; continuous_k, rank=1)
     return isnothing(best) || abs(best.probe.growth) > 1e-9 ? nothing : best
 end
 
-function _onset_at(L::Level, p, name, v0, v, u, type, ω, k, unstable_above)
+function _onset_at(
+    L::Level,
+    p::Parameters,
+    name,
+    v0,
+    v,
+    u::AbstractVector,
+    type,
+    ω,
+    k::Real,
+    unstable_above,
+)
     pv = set_param(p, name, v)
     ks = _level_ks(L)
     λs = spectra(L, u, pv, ks)
@@ -189,7 +202,9 @@ end
 OnsetWalk() = OnsetWalk(Set{Symbol}(), Tuple{Symbol,Float64,Bool}[], NaN, NaN)
 
 # Where between v = a (state u) and b mode `type` starts or stops being there, by bisection
-function _type_change(L::Level, p, name, type, a, b, u; continuous_k)
+function _type_change(
+    L::Level, p::Parameters, name, type, a, b, u::AbstractVector; continuous_k
+)
     grows(v, w) = (
         q=get(
             mode_peaks(L, w, set_param(p, name, v); continuous_k, sign_only=true),
@@ -212,7 +227,15 @@ end
 # state, ranked_peaks) of a branch: its exact onset goes to `out`, and all changes to `changes`
 # (see OnsetWalk) unless that is nothing
 function _crossings!(
-    out, changes, L::Level, p, name, v0, (v, w, peaks), (vn, wn, pn); continuous_k
+    out,
+    changes,
+    L::Level,
+    p::Parameters,
+    name,
+    v0,
+    (v, w, peaks),
+    (vn, wn, pn);
+    continuous_k,
 )
     n_growing(q, t) = count(x -> x.growth > 0, get(q, t, Probe[]))
     for t in union(keys(peaks), keys(pn)),
@@ -266,7 +289,14 @@ domain of given length, which only has those modes). `walk` is filled in
 ([`OnsetWalk`](@ref)).
 """
 function find_onsets(
-    L::Level, p, name, u, range; n_steps=100, continuous_k=true, walk=OnsetWalk()
+    L::Level,
+    p::Parameters,
+    name,
+    u::AbstractVector,
+    range;
+    n_steps=100,
+    continuous_k=true,
+    walk=OnsetWalk(),
 )
     lo, hi = minmax(range...)
     v0 = Float64(getproperty(p, Symbol(name)))
@@ -315,7 +345,7 @@ end
 # make onset
 
 # A section of the config, with unknown settings refused
-function _checked_section(cfg, name, known)
+function _checked_section(cfg::AbstractDict, name, known)
     sec = _section(cfg, name)
     bad = setdiff(keys(sec), known)
     isempty(bad) || error(
@@ -323,7 +353,7 @@ function _checked_section(cfg, name, known)
     )
     return sec
 end
-onset_settings(cfg) = _checked_section(cfg, "onset", ONSET_KEYS)
+onset_settings(cfg::AbstractDict) = _checked_section(cfg, "onset", ONSET_KEYS)
 
 """
     use_set!(cfg, spec)
@@ -333,7 +363,7 @@ Put parameter set `spec` into `cfg`: "bank:name"
 ([`pick_regime_set`](@ref)). Parameter overrides from the command line apply
 on top. Returns a description of where the set came from.
 """
-function use_set!(cfg, spec)
+function use_set!(cfg::AbstractDict, spec)
     if startswith(spec, "bank:")
         _, file = use_bank_entry!(cfg, spec[6:end])
         return "bank set \"$(spec[6:end])\" of $file"
@@ -352,7 +382,7 @@ default: the file's own `[parameters]`) and the steady state to follow from
 it: the least unstable one, which gives the set its label, or number
 `which_state` of the section. Returns `(model, parameters, level, state)`.
 """
-function load_set(cfg, section)
+function load_set(cfg::AbstractDict, section)
     sec = _section(cfg, section)
     spec = string(get(sec, "set", ""))
     isempty(spec) || println("Set: ", use_set!(cfg, spec))
@@ -379,7 +409,7 @@ end
 # Range each varied parameter is moved over: onset.range, else [onset.ranges], else
 # [sample.ranges], else continuation.range1/range2, else ± 50 % of its value.
 # Always contains the current value.
-function _onset_range(cfg, name, v0; section="onset")
+function _onset_range(cfg::AbstractDict, name, v0; section="onset")
     cont = _section(cfg, "continuation")
     r = get(_section(cfg, section), "range", nothing)
     for sec in (
@@ -453,7 +483,7 @@ Saves onsets.csv and, for the nearest bifurcation of each parameter,
 onset_<parameter>.toml: a complete parameter file sitting at the bifurcation.
 In results/<name>/onset/. Returns the [`Onset`](@ref)s.
 """
-function run_onset(cfg)
+function run_onset(cfg::AbstractDict)
     oc = onset_settings(cfg)
     m, p, L, u = load_set(cfg, "onset")
     # a ring of given length or a PDE domain has only its own modes

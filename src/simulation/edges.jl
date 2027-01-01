@@ -36,7 +36,7 @@ end
 "Boundary conditions of a field simulation (`simulate_field.boundary`)."
 const FIELD_BOUNDARIES = ("periodic", "absorbing")
 
-function field_boundary(sc)
+function field_boundary(sc::AbstractDict)
     b = String(get(sc, "boundary", "periodic"))
     b in FIELD_BOUNDARIES ||
         error("simulate_field.boundary must be \"periodic\" or \"absorbing\", got \"$b\"")
@@ -52,7 +52,9 @@ in `dims` dimensions, damping towards the steady state `u`; `nothing` if
 strips, in the units of x; `"auto"` is 5 times the longest kernel scale (a
 tenth of the domain for a model without kernels).
 """
-function absorbing_edges(u, m::Model, p, sc, L, n; dims=1)
+function absorbing_edges(
+    u::AbstractVector, m::Model, p::Parameters, sc::AbstractDict, L, n; dims=1
+)
     field_boundary(sc) == "periodic" && return nothing
     h, w = L / n, get(sc, "edge_width", "auto")
     w isa Number ||
@@ -133,7 +135,7 @@ Add `a·Re(v e^{ikx})` to the model variables in the state `y`, fading out in th
 strips; `x` is the position of every point of the enlarged grid. The start of a
 run with `perturb = "eigenvector"` and absorbing edges.
 """
-function add_open_mode!(y, F, e::AbsorbingEdges, x, v, k, a)
+function add_open_mode!(y, F, e::AbsorbingEdges, x, v, k::Real, a)
     N = length(e.keep)
     for i in eachindex(e.rest)
         y[((i - 1) * N + 1):(i * N)] .+= a .* e.keep .* real.(v[i] .* cis.(k .* x))

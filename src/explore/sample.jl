@@ -34,7 +34,9 @@ function draw_sets(ranges; n, method="lhs", seed=1, decimals=3)
     return names, X
 end
 
-_decimals(sc, fallback=Dict()) = Int(get(sc, "decimals", get(fallback, "decimals", 3)))
+function _decimals(sc::AbstractDict, fallback=Dict())
+    return Int(get(sc, "decimals", get(fallback, "decimals", 3)))
+end
 
 # Progress of a long threaded loop: done/total, elapsed, time left and a
 # running count of labels, printed at most every `every` seconds (and at the end).
@@ -112,7 +114,7 @@ warning at the end says how many did and why.
 """
 function sample_regimes(
     L::Level,
-    p,
+    p::Parameters,
     ranges;
     n=500,
     method="lhs",
@@ -200,7 +202,7 @@ end
 Write / read the parameter sets of [`group_by_regime`](@ref) as a TOML file
 with one array of tables per label (`[[turing]]`, `[[turing_hopf]]`, …).
 """
-function save_regime_sets(path, groups)
+function save_regime_sets(path::AbstractString, groups)
     mkpath(dirname(path))
     open(path, "w") do io
         println(
@@ -230,7 +232,7 @@ function save_regime_sets(path, groups)
 end
 
 "The groups of a `sets_by_regime.toml`: label => list of parameter sets."
-function load_regime_sets(path)
+function load_regime_sets(path::AbstractString)
     return Dict(
         String(k) => [Dict(String(a) => Float64(b) for (a, b) in d) for d in v] for
         (k, v) in TOML.parsefile(path)
@@ -250,7 +252,7 @@ sets_by_regime.toml (the parameter sets grouped by label, see
 (sheets only) the `turing` sets are then simulated and those that end up
 standing still are saved as `static` ([`find_static_sets`](@ref)).
 """
-function run_sample(cfg)
+function run_sample(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     sc = _section(cfg, "sample")
     level = String(get(sc, "level", isempty(m.inputs) ? "mass" : "field"))
@@ -320,7 +322,7 @@ end
 samples.csv of this parameter file (or `sample.file`) with the current
 `[sample] keep`, without screening again. Writes it next to samples.csv.
 """
-function run_regroup(cfg)
+function run_regroup(cfg::AbstractDict)
     sc = _section(cfg, "sample")
     file = String(get(sc, "file", ""))
     if isempty(file)
@@ -343,6 +345,7 @@ function run_regroup(cfg)
     lines = readlines(file)
     header = split(lines[1], ',')
     li = findfirst(==("label"), header)
+    isnothing(li) && error("$file has no column 'label'")
     names = String.(header[1:(li - 1)])
     rows = [split(l, ',') for l in lines[2:end] if !isempty(l)]
     X = [parse(Float64, r[j]) for r in rows, j in 1:(li - 1)]

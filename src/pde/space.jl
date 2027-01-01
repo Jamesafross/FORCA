@@ -206,7 +206,9 @@ The grid of PDE model `m` on the unit domain (the Laplacian is scaled by
 1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points`,
 `boundary` and `dimensions` override it (from the `[space]` section of the parameter file).
 """
-function space_grid(m::Model, p; points=nothing, boundary=nothing, dimensions=nothing)
+function space_grid(
+    m::Model, p::Parameters; points=nothing, boundary=nothing, dimensions=nothing
+)
     sp = m.space
     isnothing(sp) && error("Model \"$(m.name)\" has no `space` section")
     dims = something(dimensions, sp.dims)
@@ -238,8 +240,9 @@ function space_grid(cfg::AbstractDict, p=model_params(cfg))
 end
 
 "Domain length of a PDE model at parameters `p`."
-function domain_length(m::Model, p)
-    return (m.space.length isa Symbol ? getproperty(p, m.space.length) : m.space.length)
+function domain_length(m::Model, p::Parameters)
+    L = m.space.length
+    return L isa Symbol ? getproperty(p, L) : L
 end
 
 """
@@ -282,16 +285,18 @@ n_unknowns(G::GridModel) = G.n * G.grid.n_points
 _blk(G::GridModel, i) = ((i - 1) * G.grid.n_points + 1):(i * G.grid.n_points)
 
 "Grid state with every variable equal to `u` (a homogeneous state)."
-function homogeneous_grid_state(G::GridModel, u)
+function homogeneous_grid_state(G::GridModel, u::AbstractVector)
     return reduce(vcat, [fill(Float64(u[i]), G.grid.n_points) for i in 1:G.n])
 end
 
 "Values of variable `i` (index or name) on the grid."
-grid_values(G::GridModel, U, i::Integer) = view(U, _blk(G, i))
-grid_values(G::GridModel, U, name) = grid_values(G, U, variable_index(G.model, name))
+grid_values(G::GridModel, U::AbstractVector, i::Integer) = view(U, _blk(G, i))
+function grid_values(G::GridModel, U::AbstractVector, name)
+    return grid_values(G, U, variable_index(G.model, name))
+end
 
 "Grid coordinates scaled to the domain length at parameters `p`: `x` (1D) or `(x, y)` (2D)."
-function grid_coordinates(G::GridModel, p)
+function grid_coordinates(G::GridModel, p::Parameters)
     return (
         L=domain_length(G.model, p);
         G.grid.dims == 1 ? G.grid.x .* L : (G.grid.x .* L, G.grid.y .* L)
@@ -305,7 +310,7 @@ The values `v` of one variable on a 2D grid as a picture: `(xs, ys, V)` with
 the coordinates along each side and `V[i, j]` at (`xs[i]`, `ys[j]`), `NaN`
 outside a map-shaped domain.
 """
-function grid_image(G::GridModel, v, p)
+function grid_image(G::GridModel, v, p::Parameters)
     g = G.grid
     x, y = grid_coordinates(G, p)
     V = fill(NaN, g.shape)
@@ -322,7 +327,7 @@ function grid_image(G::GridModel, v, p)
     V
 end
 
-function _diffuse!(dU, U, G::GridModel, p)
+function _diffuse!(dU, U::AbstractVector, G::GridModel, p::Parameters)
     g = G.grid
     D = diffusion_coefficients(G.model, p) ./ domain_length(G.model, p)^2
     for i in 1:G.n
@@ -343,7 +348,7 @@ Right-hand side of the PDE on its grid. For a model with delays,
 `lagged[j]` is the grid state a delay τⱼ ago (default: the current state,
 which is what steady states see).
 """
-function grid_rhs!(dU, U, G::GridModel, p; lagged=nothing)
+function grid_rhs!(dU, U::AbstractVector, G::GridModel, p::Parameters; lagged=nothing)
     m, P, n = G.model, G.grid.n_points, G.n
     u = zeros(eltype(U), n)
     du = zeros(eltype(dU), n)
@@ -372,7 +377,7 @@ function grid_rhs!(dU, U, G::GridModel, p; lagged=nothing)
     return _diffuse!(dU, U, G, p)
 end
 
-grid_rhs(U, G::GridModel, p) = grid_rhs!(similar(U), U, G, p)
+grid_rhs(U::AbstractVector, G::GridModel, p::Parameters) = grid_rhs!(similar(U), U, G, p)
 
 # Block-diagonal sparse matrix from one n×n (or n×nm-block) local matrix per point
 function _pointwise(G::GridModel, blocks)
@@ -394,7 +399,9 @@ function _pointwise(G::GridModel, blocks)
     return sparse(I_, J_, V_, n * P, n * P)
 end
 
-_point_state(G::GridModel, U, x) = [U[(i - 1) * G.grid.n_points + x] for i in 1:G.n]
+function _point_state(G::GridModel, U::AbstractVector, x)
+    return [U[(i - 1) * G.grid.n_points + x] for i in 1:G.n]
+end
 
 """
     grid_jacobian(U, G, p)
@@ -402,13 +409,13 @@ _point_state(G::GridModel, U, x) = [U[(i - 1) * G.grid.n_points + x] for i in 1:
 Exact sparse Jacobian of the grid system at `U` (for a DDE: at constant
 history, i.e. the sum of the instantaneous and delayed parts).
 """
-function grid_jacobian(U, G::GridModel, p)
+function grid_jacobian(U::AbstractVector, G::GridModel, p::Parameters)
     m = G.model
     J = _pointwise(G, [jacobian(_point_state(G, U, x), m, p) for x in 1:G.grid.n_points])
     return J + _diffusion_matrix(G, p)
 end
 
-function _diffusion_matrix(G::GridModel, p)
+function _diffusion_matrix(G::GridModel, p::Parameters)
     D = diffusion_coefficients(G.model, p) ./ domain_length(G.model, p)^2
     return blockdiag((D[i] * G.grid.lap for i in 1:G.n)...)
 end
@@ -419,7 +426,7 @@ end
 Linearisation of a grid DDE about the steady state `U`: `(J₀, Js, τs)`,
 sparse, with diffusion in J₀.
 """
-function grid_delay_system(U, G::GridModel, p)
+function grid_delay_system(U::AbstractVector, G::GridModel, p::Parameters)
     m, n = G.model, G.n
     τs = delay_values(m, p)
     P = G.grid.n_points
@@ -439,7 +446,9 @@ end
 Newton's method for a steady state of the grid system from `U0`, with the
 sparse exact Jacobian and backtracking. Returns `(U, converged)`.
 """
-function grid_newton(G::GridModel, p, U0; max_iter=50, tol=1e-10)
+function grid_newton(
+    G::GridModel, p::Parameters, U0::AbstractVector; max_iter=50, tol=1e-10
+)
     U = float.(copy(U0))
     f = grid_rhs(U, G, p)
     nf = norm(f, Inf)
@@ -474,7 +483,7 @@ Steady states of the grid system that start from the homogeneous steady
 states of the point model (exact for Neumann and periodic boundaries; for
 Dirichlet boundaries Newton then bends them to the boundary values).
 """
-function grid_steady_states(G::GridModel, p; settings=SteadyStateSettings())
+function grid_steady_states(G::GridModel, p::Parameters; settings=SteadyStateSettings())
     out = Vector{Vector{Float64}}()
     for u in find_steady_states(G.model, p; settings)
         U, ok = grid_newton(G, p, homogeneous_grid_state(G, u))
@@ -536,7 +545,13 @@ end
 Rightmost eigenvalues of the grid system at the steady state `U` (dense
 eigenvalues for an ODE; collocation + Newton for a DDE).
 """
-function grid_spectrum(U, G::GridModel, p; nev=10, delay_settings=DelaySpectrumSettings())
+function grid_spectrum(
+    U::AbstractVector,
+    G::GridModel,
+    p::Parameters;
+    nev=10,
+    delay_settings=DelaySpectrumSettings(),
+)
     if has_delays(G.model)
         J0, Js, τs = grid_delay_system(U, G, p)
         λ, _ = delay_eigen(Matrix(J0), Matrix.(Js), τs; settings=delay_settings, nev)

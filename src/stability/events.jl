@@ -21,9 +21,9 @@ struct Event
     state::Vector{Float64}
 end
 
-_state_distance(u, w) = maximum(abs, u .- w) / (1 + maximum(abs, u))
+_state_distance(u::AbstractVector, w) = maximum(abs, u .- w) / (1 + maximum(abs, u))
 
-function _nearest_state(L::Level, p, name, v, u)
+function _nearest_state(L::Level, p::Parameters, name, v, u::AbstractVector)
     pv = set_param(p, name, v)
     # follow the state by Newton from u first; search everything only if that fails
     w, ok = newton(L.model, pv, u; max_iter=L.settings.max_iter, tol=L.settings.tol)
@@ -34,7 +34,7 @@ function _nearest_state(L::Level, p, name, v, u)
 end
 
 # Bisect a stability change of the state tracked from u between a and b.
-function _bisect_stability(L::Level, p, name, a, b, u; steps=50)
+function _bisect_stability(L::Level, p::Parameters, name, a, b, u::AbstractVector; steps=50)
     ua = _nearest_state(L, p, name, a, u)
     isnothing(ua) && return nothing
     sa = sign(level_probe(L, ua, set_param(p, name, a)).growth)
@@ -57,7 +57,7 @@ function _bisect_stability(L::Level, p, name, a, b, u; steps=50)
 end
 
 # Bisect a change in the number of steady states between a and b.
-function _bisect_count(L::Level, p, name, a, b, hints; steps=50)
+function _bisect_count(L::Level, p::Parameters, name, a, b, hints; steps=50)
     na = length(level_states(L, set_param(p, name, a); hints))
     for _ in 1:steps
         mid = (a + b) / 2
@@ -85,7 +85,7 @@ Turing–Hopf onsets are found too. Two events closer than one grid spacing
 can be missed: raise `n`. Returns a vector of [`Event`](@ref) sorted by
 parameter value.
 """
-function locate_events(L::Level, p, name, prange; n=300, steps=50)
+function locate_events(L::Level, p::Parameters, name, prange; n=300, steps=50)
     vals = range(prange[1], prange[2]; length=n)
     data = Vector{Vector{Tuple{Vector{Float64},Float64}}}(undef, n)
     prev = Vector{Float64}[]
@@ -128,7 +128,7 @@ Find the event of the same type as `e` nearest to `e.param` within
 `e.param ± width` (for slightly changed parameters `p`). Returns its
 parameter value, or NaN if it has gone.
 """
-function relocate_event(L::Level, p, name, e::Event, width; n=40)
+function relocate_event(L::Level, p::Parameters, name, e::Event, width; n=40)
     evs = locate_events(L, p, name, (e.param - width, e.param + width); n)
     same = filter(f -> f.type == e.type, evs)
     isempty(same) && return NaN
@@ -140,7 +140,7 @@ end
 
 Save events as CSV: type, parameter value, k_c, ω_c and the steady state.
 """
-function write_events(path, name, events, m::Model)
+function write_events(path::AbstractString, name, events, m::Model)
     return write_csv(
         path,
         ["type", name, "k_c", "omega_c", variable_names(m)...],
@@ -156,7 +156,7 @@ end
 
 Read an events CSV written by [`write_events`](@ref).
 """
-function read_events(path)
+function read_events(path::AbstractString)
     lines = readlines(path)
     return [
         begin

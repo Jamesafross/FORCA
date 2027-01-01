@@ -55,7 +55,7 @@ end
 The length (1D) or area (2D) that each grid point stands for, so that
 `sum(point_sizes(G, p) .* v)` is the integral of `v` over the domain.
 """
-function point_sizes(G::GridModel, p)
+function point_sizes(G::GridModel, p::Parameters)
     g, L = G.grid, domain_length(G.model, p)
     is_masked(g) && return fill((L * g.L / g.n_side)^2, g.n_points)
     n = g.n_side
@@ -71,7 +71,7 @@ function point_sizes(G::GridModel, p)
 end
 
 "Grid points that a release changes: those within its radius, or else the nearest one."
-function release_points(r::Release, G::GridModel, p)
+function release_points(r::Release, G::GridModel, p::Parameters)
     dims = G.grid.dims
     length(r.at) == dims || error("Release $(r.name): `at` needs $dims coordinate(s)")
     coords = grid_coordinates(G, p)
@@ -90,7 +90,7 @@ function release_points(r::Release, G::GridModel, p)
     return [nearest]
 end
 
-function release!(U, r::Release, G::GridModel, p)
+function release!(U::AbstractVector, r::Release, G::GridModel, p::Parameters)
     points = release_points(r, G, p)
     v = grid_values(G, U, r.variable)
     if isnothing(r.amount)
@@ -132,7 +132,7 @@ Base.@kwdef struct SpaceRunSettings
     colors::Vector{Symbol} = Symbol[]
 end
 
-function space_run_settings(cfg)
+function space_run_settings(cfg::AbstractDict)
     s = _section(cfg, "simulate_space")
     for k in keys(s)
         Symbol(k) in fieldnames(SpaceRunSettings) || error(

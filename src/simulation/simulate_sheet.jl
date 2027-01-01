@@ -8,7 +8,9 @@ Side length L, points per side n and target mode number j. L fits
 `n_wavelengths` of the target wavenumber, as on the ring. `n_x = "auto"`
 chooses n by [`automatic_sheet_points`](@ref).
 """
-function choose_sheet(u, m::Model, p, fs::FieldSettings, sc)
+function choose_sheet(
+    u::AbstractVector, m::Model, p::Parameters, fs::FieldSettings, sc::AbstractDict
+)
     nx, ktarget = get(sc, "n_x", "auto"), get(sc, "k", "critical")
     nw, L = Float64(get(sc, "n_wavelengths", 6)), Float64(get(sc, "domain_length", 0.0))
     growth = real.(dispersion(u, m, p, fs))
@@ -38,7 +40,13 @@ mode, and at most `tol_other` wherever else either of the two is growing. Return
 `(directions, largest difference)`.
 """
 function choose_directions(
-    u, m::Model, p, ks; tol=0.01, tol_other=0.05, candidates=(0, 6, 8, 12, 16, 24)
+    u::AbstractVector,
+    m::Model,
+    p::Parameters,
+    ks::AbstractVector;
+    tol=0.01,
+    tol_other=0.05,
+    candidates=(0, 6, 8, 12, 16, 24),
 )
     delayed_sheet(m, p) || return 1, 0.0
     exact = real.(dispersion(u, m, p, FieldSettings(ks)))
@@ -116,9 +124,9 @@ simulation ends there if it returns `true`.
 """
 function simulate_sheet(
     m::Model,
-    p,
+    p::Parameters,
     fs::FieldSettings,
-    sc;
+    sc::AbstractDict;
     state=nothing,
     steady=SteadyStateSettings(),
     verbose=true,
@@ -173,7 +181,7 @@ end
 How the conduction delays are computed: the setting `delays`, `"history"` or `"waves"`, or
 for `"auto"` the one that suits the run ([`simulate_sheet`](@ref)).
 """
-function delay_method(m::Model, p, sc; monitored)
+function delay_method(m::Model, p::Parameters, sc::AbstractDict; monitored)
     method = get(sc, "delays", "auto")
     method in ("auto", "waves", "history") || error(
         "simulate_field.delays must be \"auto\", \"waves\" or \"history\", got \"$method\"",
@@ -201,7 +209,9 @@ end
 The setting `directions`, or for `"auto"` the number that [`choose_directions`](@ref) finds
 accurate enough on the grid `g`, with a warning if none is.
 """
-function sheet_directions(u, m::Model, p, sc, g::SheetGrid, k)
+function sheet_directions(
+    u::AbstractVector, m::Model, p::Parameters, sc::AbstractDict, g::SheetGrid, k::Real
+)
     directions = get(sc, "directions", "auto")
     directions isa Number && return Int(directions)
     directions, err = choose_directions(
@@ -216,7 +226,9 @@ function sheet_directions(u, m::Model, p, sc, g::SheetGrid, k)
 end
 
 "Print what a sheet run will do: the grid, the target mode, the delays and the start."
-function describe_sheet_run(m::Model, p, sc, F, edges, patch, method; L, side, k, λ)
+function describe_sheet_run(
+    m::Model, p::Parameters, sc::AbstractDict, F, edges, patch, method; L, side, k, λ
+)
     println(describe_grid("sheet", m, p, sc, L, side, k))
     @printf("Target k = %.4g (wavelength %.4g)\n", k, k > 0 ? 2π / k : Inf)
     @printf("Predicted at this k: λ = %.5g %+.5gi\n", real(λ), imag(λ))
@@ -254,7 +266,9 @@ The state a sheet run starts from: the homogeneous state `u`, a disc in another 
 there is a `patch`, and the perturbation of the settings `sc` (`v` is the eigenvector of
 the target mode `j`, of wavenumber `k`).
 """
-function sheet_start(m::Model, sc, F, g::SheetGrid, u, edges, patch; j, k, v)
+function sheet_start(
+    m::Model, sc::AbstractDict, F, g::SheetGrid, u::AbstractVector, edges, patch; j, k, v
+)
     kind, amplitude, seed = perturb_settings(sc; default="random")
     n, L, side = n_variables(m), g.L, g.n
     G = F.g
@@ -265,10 +279,12 @@ function sheet_start(m::Model, sc, F, g::SheetGrid, u, edges, patch; j, k, v)
         in_disc = vec([hypot(a, b) < patch_width(sc) * L / 2 for a in across, b in across])
         set_patch!(y, F, in_disc, patch)
     end
-    if kind == "eigenvector" && isnothing(edges)
-        add_field_mode!(y, F, v, j, amplitude)
-    elseif kind == "eigenvector"
-        add_open_mode!(y, F, edges, repeat(x, G.n), v, k, amplitude)
+    if kind == "eigenvector"
+        if isnothing(edges)
+            add_field_mode!(y, F, v, j, amplitude)
+        else
+            add_open_mode!(y, F, edges, repeat(x, G.n), v, k, amplitude)
+        end
     elseif kind == "cos"
         shapes = fill(repeat(cos.(k .* g.axis.x), side), n)
         multiply_shapes!(y, F, shapes, amplitude, edges)
@@ -318,7 +334,9 @@ struct SheetRecorder{E,R,Q}
     }
 end
 
-function SheetRecorder(m::Model, sc, F, g::SheetGrid, u, edges, monitor; j, k)
+function SheetRecorder(
+    m::Model, sc::AbstractDict, F, g::SheetGrid, u::AbstractVector, edges, monitor; j, k
+)
     t_end, dt = Float64(get(sc, "t_end", 500.0)), Float64(get(sc, "save_every", 0.5))
     if isnothing(monitor)
         t_plot = Float64(get(sc, "t_plot", Inf))
@@ -330,7 +348,7 @@ function SheetRecorder(m::Model, sc, F, g::SheetGrid, u, edges, monitor; j, k)
         t_from, max_frames = 0.0, monitor.frames
     end
     quantities = Dict(
-        r => quantity_function(m, find_quantity(m, r)) for
+        r => quantity_function(m, something(find_quantity(m, r))) for
         r in setdiff(m.record, recorded_variables(m))
     )
     return SheetRecorder(
@@ -406,7 +424,7 @@ end
 Run the sheet from the state `y` to `t_end`, recording every `save_every`, until
 `finished(step)` says that it can stop. Returns whether the solver got through.
 """
-function integrate_sheet!(recorder, F, y, sc, method, finished; verbose)
+function integrate_sheet!(recorder, F, y, sc::AbstractDict, method, finished; verbose)
     t_end, dt = Float64(get(sc, "t_end", 500.0)), Float64(get(sc, "save_every", 0.5))
     reltol, abstol = Float64(get(sc, "reltol", 1e-6)), 1e-8
     n_values = n_variables(recorder.model) * F.g.N

@@ -15,11 +15,11 @@
 struct _PatternLine
     P::_Plane
     # parameters (without conduction delays on a sheet: the pattern is static anyway)
-    p::Any
+    p::Parameters
     X0::Vector{Float64}
     n::Vector{Float64}
     # value of the second parameter => wavenumber
-    kfun::Any
+    kfun::Function
     # for its cosines; the wavenumber is set at each s
     g::HalfWave
 end
@@ -34,7 +34,7 @@ end
 
 # Newton on [pattern equations; c ⋅ (U, s) = d], as _pattern_newton with the position on the
 # line as parameter
-function _line_newton(Lp::_PatternLine, U, v, c, d; max_iter=12, tol=1e-11)
+function _line_newton(Lp::_PatternLine, U::AbstractMatrix, v, c, d; max_iter=12, tol=1e-11)
     m = Lp.P.L.model
     U = copy(U)
     N = length(U)
@@ -73,7 +73,7 @@ end
 # turns back. c: the direction in which the pattern changes at the last fold (the constraint
 # that picks the point of the branch to start from). Returns (U, s, direction of change) or
 # nothing.
-function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
+function _fold_on_line(Lp::_PatternLine, U0::AbstractMatrix, c, w; h0=0.02)
     N = length(U0)
     pack(U, s) = vcat(vec(U), s)
     unit(ż) = normalize(w .* ż)
@@ -99,8 +99,9 @@ function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
             isnothing(r) && break
             if t[end] * r.t[end] <= 0
                 # between q and r
+                from = (q, t)
                 best = _find_fold(t[end], h, r.t[end]) do x
-                    sx = arc(q, t, x)
+                    sx = arc(from..., x)
                     return isnothing(sx) ? nothing : (sx, 0, sx.t)
                 end
                 isnothing(best) && break
@@ -114,13 +115,13 @@ function _fold_on_line(Lp::_PatternLine, U0, c, w; h0=0.02)
 end
 
 # The wavenumber of the patterns along a Turing curve, as a function of the second parameter
-function _wavenumber_along(c::OnsetCurve, k0)
-    y, k = [q.p[2] for q in c.points], [q.k for q in c.points]
-    d = diff(y)
+function _wavenumber_along(c::OnsetCurve, k0::Real)
+    along, ks = [q.p[2] for q in c.points], [q.k for q in c.points]
+    d = diff(along)
     (all(>(0), d) || all(<(0), d)) || return _ -> k0
-    o = sortperm(y)
-    y, k = y[o], k[o]
-    return function (v)
+    o = sortperm(along)
+    y, k = along[o], ks[o]
+    return function (v::Real)
         v <= y[1] && return k[1]
         v >= y[end] && return k[end]
         i = searchsortedlast(y, v)
@@ -196,7 +197,17 @@ end
 
 # One direction of a pattern-fold curve from the fold (X0, U0)
 function _follow_pattern_fold(
-    P::_Plane, p, kfun, g, X0, U0, dir, w, r; step=0.02, max_points=500
+    P::_Plane,
+    p::Parameters,
+    kfun,
+    g,
+    X0,
+    U0::AbstractMatrix,
+    dir,
+    w,
+    r;
+    step=0.02,
+    max_points=500,
 )
     N = length(U0)
     perp(t) = [-t[2], t[1]]
@@ -219,13 +230,10 @@ function _follow_pattern_fold(
         Xp = Xs[end] .+ ds .* τ
         Lp = _PatternLine(P, p, Xp, perp(τ), kfun, g)
         fr = _fold_on_line(Lp, Us[end], cs[end], w)
-        ok = !isnothing(fr) && abs(fr[2]) < ds
-        if ok
-            Xn = _line_X(Lp, fr[2])
-            τn = normalize(Xn .- Xs[end])
-            ok = dot(τn, τ) > 0.5
-        end
-        if !ok
+        # the new point, and the direction to it from the last one
+        Xn = isnothing(fr) ? Xp : _line_X(Lp, fr[2])
+        τn = normalize(Xn .- Xs[end])
+        if isnothing(fr) || abs(fr[2]) >= ds || !(dot(τn, τ) > 0.5)
             ds /= 2
             if ds < 1e-4 && length(Xs) == 1 && !isempty(starts)
                 τ, ds = popfirst!(starts), step / 4
@@ -274,7 +282,7 @@ end
 
 # The direction in which the pattern changes at a fold: the null vector of the pattern
 # Jacobian
-function _fold_direction(Lp::_PatternLine, U, w)
+function _fold_direction(Lp::_PatternLine, U::AbstractMatrix, w)
     q, g = _line_pg(Lp, 0.0)
     J = _pattern_jacobian(Lp.P.L.model, q, g, U)
     v = svd(J).V[:, end]

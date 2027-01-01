@@ -102,7 +102,9 @@ A sheet of 4 wavelengths with 12 points each is used unless `sc` sets
 `n_wavelengths` or `domain_length`, and `n_x`. If the pattern turns out too
 fine for that grid it is simulated again with twice the points.
 """
-function check_static(m::Model, p, fs::FieldSettings, sc; state, t_max=10000.0)
+function check_static(
+    m::Model, p::Parameters, fs::FieldSettings, sc::AbstractDict; state, t_max=10000.0
+)
     growth = maximum(real, dispersion(state, m, p, fs))
     growth > 0 ||
         return StaticCheck(; outcome="error", detail="the steady state is stable", growth),
@@ -175,7 +177,7 @@ next to it static.csv (what each set did) and static/ (a figure of every
 static one), and adds the static sets to `file` under the label `static`, so
 that `simulate_field.set = "static:1"` simulates the first.
 """
-function find_static_sets(cfg, file)
+function find_static_sets(cfg::AbstractDict, file)
     m, p, sample = cfg["_model"], model_params(cfg), _section(cfg, "sample")
     fs, steady = field_settings(cfg), steady_state_settings(cfg)
     sc = merge(
@@ -265,7 +267,7 @@ end
 # by `t_max` (a slow set would use the whole run length and still not settle). Returns
 # (checks, starts, todo): for every set looked at a StaticCheck and its parameters and
 # state, and the numbers of those to simulate
-function _choose_static_candidates(m, p, fs, sets, wanted, t_max; steady)
+function _choose_static_candidates(m, p::Parameters, fs, sets, wanted, t_max; steady)
     checks, starts, todo = StaticCheck[], [], Int[]
     for (i, set) in enumerate(sets)
         length(todo) == wanted && break
@@ -324,7 +326,7 @@ on the newest sets_by_regime.toml of this parameter file, without searching
 again. `make explore MODE=sample` with `sample.static = true` does the same
 right after the search.
 """
-function run_static(cfg)
+function run_static(cfg::AbstractDict)
     require_sheet(cfg)
     found = String(get(_section(cfg, "sample"), "file", ""))
     files = if isempty(found)
@@ -345,7 +347,7 @@ function run_static(cfg)
     return find_static_sets(cfg, files[i])
 end
 
-function require_sheet(cfg)
+function require_sheet(cfg::AbstractDict)
     return field_dimension(cfg["_model"]) == 2 || error(
         "Looking for static patterns simulates a sheet: add --2d (field.dimension = 2). On a line, use make explore MODE=simulate",
     )
