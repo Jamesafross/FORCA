@@ -31,7 +31,7 @@ end
 """
     wave_directions(g::SheetGrid, field)
 
-Plane waves in a field on the sheet: a vector of `(kx, ky, power)` with
+Plane waves in a 2D field: a vector of `(kx, ky, power)` with
 kx ≥ 0, without the mean and the Nyquist modes.
 """
 function wave_directions(g::SheetGrid, field)
@@ -140,7 +140,7 @@ activity is still growing or shrinking at a good part of the predicted rate
 ([`still_developing`](@ref)). And `bursting`: most points fire groups of
 pulses separated by quiet phases ([`burst_statistics`](@ref)); `burst_period`
 and `burst_pulses` describe them. The frames have to cover at least two or
-three bursts for this. `sync` (0 to 1) says how far the whole sheet moves in
+three bursts for this. `sync` (0 to 1) says how far the whole domain moves in
 step ([`synchrony`](@ref)); `burst_sync` is the same with the single pulses
 smoothed out, so it compares the bursts only: rings or fronts of pulses
 inside bursts that come everywhere at once give a small `sync` and a large
@@ -215,7 +215,7 @@ function classify_dynamics(res::SheetRun; window=Inf, variable=nothing, tol=1e-4
         detail *= "; mean still drifting: raise t_end"
     end
     if has_pattern && 0 < pattern.k_dom < 1.5 * 2π / g.L && res.k > 1.5 * 2π / g.L
-        detail *= "; as large as the sheet: raise n_wavelengths to see its own size"
+        detail *= "; as large as the domain: raise n_wavelengths to see its own size"
     end
     return (;
         label,
@@ -237,7 +237,7 @@ end
 _middle(x) = sort(x)[(end + 1) ÷ 2]
 
 """
-Whether most of the `points` of a sheet fire in bursts ([`burst_statistics`](@ref)), with the
+Whether most of the `points` of a 2D field fire in bursts ([`burst_statistics`](@ref)), with the
 `period`, the `pulses` in each and how far the bursts keep in step (`sync`; NaN if they do
 not burst).
 """
@@ -308,7 +308,7 @@ function pattern_motion(g::SheetGrid, t, P, points)
 end
 
 """
-The label of a sheet run and a few words about it, from [`pattern_motion`](@ref),
+The label of a 2D run and a few words about it, from [`pattern_motion`](@ref),
 [`burst_summary`](@ref) and what [`classify_dynamics`](@ref) measured.
 """
 function name_sheet_dynamics(
@@ -323,9 +323,9 @@ function name_sheet_dynamics(
     end
     in_step(s) =
         if s > 0.8
-            "the whole sheet nearly in step"
+            "the whole domain nearly in step"
         elseif s > 0.3
-            "the sheet partly in step"
+            "the domain partly in step"
         else
             "different places at different times"
         end
