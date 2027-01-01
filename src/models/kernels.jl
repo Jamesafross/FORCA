@@ -112,7 +112,8 @@ n_states(tf::StateSpace) = length(tf.b)
 #   λ = 0 exact. The error left (exponential kernel; wizard hat) is at most
 #   0.0001; 0.0002 for σk < 4, 0.0045; 0.007 up to 60 and 0.009 up to 300. The
 #   largest errors are in narrow peaks at ω = ck, where waves travel at the conduction
-#   speed. test/sheet.jl checks these numbers and compares a run with one that keeps the history.
+#   speed. test/sheet_kernels.jl checks these numbers, and sheet_solver.jl compares a run
+#   with one that keeps the history.
 const FITTED_WAVES = (
     a=[
         0.08292216884499974 - 0.9985678512515416im,

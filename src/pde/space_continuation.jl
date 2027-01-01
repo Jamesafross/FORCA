@@ -267,69 +267,47 @@ function save_space_continuation(res, dir)
     G, m = res.G, res.model
     r = m.record[1]
     cols = (Symbol(r, "_mean"), Symbol(r, "_max"), Symbol(r, "_min"))
-    open(joinpath(dir, "branches.csv"), "w") do io
-        println(io, "kind,branch,$(res.param1),", join(cols, ","), ",stable")
-        for (kind, brs) in (
-            ("homogeneous", res.homogeneous),
-            ("pattern", [pt.branch for pt in res.patterns]),
-        )
-            for (b, br) in enumerate(brs), i in eachindex(br.param)
-                println(
-                    io,
-                    kind,
-                    ",",
-                    b,
-                    ",",
-                    br.param[i],
-                    ",",
-                    join((getproperty(br, c)[i] for c in cols), ","),
-                    ",",
-                    br.stable[i],
-                )
-            end
-        end
-    end
-    open(joinpath(dir, "special_points.csv"), "w") do io
-        println(io, "kind,branch,type,$(res.param1)")
-        for (kind, brs) in (
-            ("homogeneous", res.homogeneous),
-            ("pattern", [pt.branch for pt in res.patterns]),
-        )
-            for (b, br) in enumerate(brs), sp in br.specialpoint
-                sp.type in (:fold, :hopf, :bp, :nd) &&
-                    println(io, kind, ",", b, ",", sp.type, ",", sp.param)
-            end
-        end
-    end
-    open(joinpath(dir, "patterns.csv"), "w") do io
-        if G.grid.dims == 1
-            print(io, "pattern,$(res.param1),x")
-        else
-            print(io, "pattern,$(res.param1),x,y")
-        end
-        println(io, ",", join(variable_names(m), ","))
-        for (i, pt) in enumerate(res.patterns)
-            sol = pt.branch.sol[end]
-            U, pv = sol.x, sol.p
-            ps = set_param(res.params, res.param1, pv)
-            place = grid_coordinates(G, ps)
-            for x in 1:G.grid.n_points
-                coords = G.grid.dims == 1 ? (place[x],) : (place[1][x], place[2][x])
-                println(
-                    io,
-                    i,
-                    ",",
-                    pv,
-                    ",",
-                    join(coords, ","),
-                    ",",
-                    join((U[(v - 1) * G.grid.n_points + x] for v in 1:G.n), ","),
-                )
-            end
-        end
-    end
+    kinds = (
+        ("homogeneous", res.homogeneous), ("pattern", [pt.branch for pt in res.patterns])
+    )
+    write_csv(
+        joinpath(dir, "branches.csv"),
+        ["kind", "branch", res.param1, cols..., "stable"],
+        (
+            (kind, b, br.param[i], (getproperty(br, c)[i] for c in cols)..., br.stable[i])
+            for (kind, brs) in kinds for (b, br) in enumerate(brs) for
+            i in eachindex(br.param)
+        ),
+    )
+    write_csv(
+        joinpath(dir, "special_points.csv"),
+        ["kind", "branch", "type", res.param1],
+        (
+            (kind, b, sp.type, sp.param) for (kind, brs) in kinds for
+            (b, br) in enumerate(brs) for
+            sp in br.specialpoint if sp.type in (:fold, :hopf, :bp, :nd)
+        ),
+    )
+    ends = [pt.branch.sol[end] for pt in res.patterns]
+    places = [grid_coordinates(G, set_param(res.params, res.param1, s.p)) for s in ends]
+    write_csv(
+        joinpath(dir, "patterns.csv"),
+        ["pattern", res.param1, _axes(G)..., variable_names(m)...],
+        (
+            (i, s.p, _place(G, places[i], x)..., _values_at(G, s.x, x)...) for
+            (i, s) in enumerate(ends) for x in 1:G.grid.n_points
+        ),
+    )
     return dir
 end
+
+# Columns of a table with a row for every grid point: the names of the axes, where the point
+# `x` is, and the variables there
+_axes(G::GridModel) = G.grid.dims == 1 ? ["x"] : ["x", "y"]
+function _place(G::GridModel, coords, x)
+    return G.grid.dims == 1 ? (coords[x],) : (coords[1][x], coords[2][x])
+end
+_values_at(G::GridModel, U, x) = (U[(v - 1) * G.grid.n_points + x] for v in 1:G.n)
 
 """
     run_space_continuation(cfg)
@@ -423,8 +401,6 @@ function simulate_space(
             m, p; points=space.points, boundary=space.boundary, dimensions=space.dimensions
         ),
     )
-    g = G.grid
-    L = domain_length(m, p)
     given = initial_setting(sc) != "steady_state"
     if given
         u = initial_state(m, p, sc)
@@ -441,10 +417,41 @@ function simulate_space(
         u, U0 = _steady_grid_start(G, m, p, sc, steady)
     end
     Uss = copy(U0)
-    kind, a, seed = perturb_settings(sc; default=given ? "none" : "random")
+    _perturb_grid!(U0, G, sc; default=given ? "none" : "random")
+    t_start, t_end = run.t_start, Float64(get(sc, "t_end", 200.0))
+    t_end > t_start || error("t_end ($t_end) must be after t_start ($t_start)")
+    _describe_space_grid(G.grid, domain_length(m, p))
+    releases = sort(run.releases; by=r -> r.t)
+    for r in releases
+        t_start <= r.t <= t_end || error(
+            "Release $(r.name) at t = $(r.t) is outside the run, t = $t_start to $t_end"
+        )
+        # a place outside the domain is an error now, not half way
+        release_points(r, G, p)
+        r.t == t_start && release!(U0, r, G, p)
+    end
+    letting_go, tstops = release_callback(filter(r -> r.t > t_start, releases), G)
+    label = t_start == 0 ? "t =" : "time since the start:"
+    sol = with_progress(label, t_end - t_start) do bar
+        options = (;
+            saveat=Float64(get(sc, "save_every", 0.5)),
+            tstops,
+            callback=ODE.CallbackSet(letting_go, progress_callback(bar, t_start)),
+            abstol=1e-8,
+            reltol=1e-6,
+        )
+        return _integrate_grid(G, p, U0, Uss, (t_start, t_end); options...)
+    end
+    return (; model=m, G, sol, u, params=p, coords=grid_coordinates(G, p))
+end
+
+# Perturb the start of a PDE run as the settings `perturb`, `amplitude`, `seed` and `mode` say
+function _perturb_grid!(U0, G::GridModel, sc; default)
+    g = G.grid
+    kind, amplitude, seed = perturb_settings(sc; default)
     if kind == "random"
         rng = Random.MersenneTwister(seed)
-        U0 .+= a .* randn(rng, length(U0)) .* (1 .+ abs.(U0))
+        U0 .+= amplitude .* randn(rng, length(U0)) .* (1 .+ abs.(U0))
     elseif kind == "cos"
         is_masked(g) && error(
             "perturb = \"cos\" needs a line or a square; use \"random\" on a map-shaped domain",
@@ -452,21 +459,17 @@ function simulate_space(
         j = Int(get(sc, "mode", 1))
         shape = g.boundary == :periodic ? cos.(2π * j .* g.x) : cos.(π * j .* g.x)
         for v in 1:G.n
-            @views U0[_blk(G, v)] .*= 1 .+ a .* shape
+            @views U0[_blk(G, v)] .*= 1 .+ amplitude .* shape
         end
     elseif kind != "none"
         error(
             "perturb must be \"random\", \"cos\" or \"none\" for a PDE simulation, got \"$kind\"",
         )
     end
-    for (v, var) in enumerate(m.variables)
-        if var.positive
-            @views U0[_blk(G, v)] .= max.(U0[_blk(G, v)], 1e-12)
-        end
-    end
-    t_start, t_end = run.t_start, Float64(get(sc, "t_end", 200.0))
-    t_end > t_start || error("t_end ($t_end) must be after t_start ($t_start)")
-    saveat = Float64(get(sc, "save_every", 0.5))
+    return keep_positive!(U0, G.model, g.n_points)
+end
+
+function _describe_space_grid(g::SpaceGrid, L)
     if isnothing(g.region)
         @printf(
             "Grid: %dD, %d points per side, %s boundary, L = %.4g\n",
@@ -484,51 +487,22 @@ function simulate_space(
             g.boundary
         )
     end
-    releases = sort(run.releases; by=r -> r.t)
-    for r in releases
-        t_start <= r.t <= t_end || error(
-            "Release $(r.name) at t = $(r.t) is outside the run, t = $t_start to $t_end"
-        )
-        # a place outside the domain is an error now, not half way
-        release_points(r, G, p)
-        r.t == t_start && release!(U0, r, G, p)
+end
+
+# The grid model in time from U0, with Tsit5; for a model with delays the state was `past`
+# before the start
+function _integrate_grid(G::GridModel, p, U0, past, span; options...)
+    if !has_delays(G.model)
+        f!(dU, U, q, t) = grid_rhs!(dU, U, G, q)
+        return ODE.solve(ODE.ODEProblem(f!, U0, span, p), ODE.Tsit5(); options...)
     end
-    letting_go, tstops = release_callback(filter(r -> r.t > t_start, releases), G)
-    sol = with_progress(
-        t_start == 0 ? "t =" : "time since the start:", t_end - t_start
-    ) do bar
-        callback = ODE.CallbackSet(letting_go, progress_callback(bar, t_start))
-        if !has_delays(m)
-            f!(dU, U, q, t) = grid_rhs!(dU, U, G, q)
-            return ODE.solve(
-                ODE.ODEProblem(f!, U0, (t_start, t_end), p),
-                ODE.Tsit5();
-                saveat,
-                tstops,
-                callback,
-                abstol=1e-8,
-                reltol=1e-6,
-            )
-        end
-        τs = delay_values(m, p)
-        h(q, t; idxs=nothing) = isnothing(idxs) ? Uss : Uss[idxs]
-        function fdde!(dU, U, hf, q, t)
-            return grid_rhs!(dU, U, G, q; lagged=[τ == 0 ? U : hf(q, t - τ) for τ in τs])
-        end
-        prob = DDE.DDEProblem(
-            fdde!, U0, h, (t_start, t_end), p; constant_lags=filter(>(0), τs)
-        )
-        return DDE.solve(
-            prob,
-            DDE.MethodOfSteps(ODE.Tsit5());
-            saveat,
-            tstops,
-            callback,
-            abstol=1e-8,
-            reltol=1e-6,
-        )
+    τs = delay_values(G.model, p)
+    history(q, t; idxs=nothing) = isnothing(idxs) ? past : past[idxs]
+    function fdde!(dU, U, h, q, t)
+        return grid_rhs!(dU, U, G, q; lagged=[τ == 0 ? U : h(q, t - τ) for τ in τs])
     end
-    return (; model=m, G, sol, u, params=p, coords=grid_coordinates(G, p))
+    problem = DDE.DDEProblem(fdde!, U0, history, span, p; constant_lags=filter(>(0), τs))
+    return DDE.solve(problem, DDE.MethodOfSteps(ODE.Tsit5()); options...)
 end
 
 """
@@ -576,31 +550,19 @@ function run_space_simulation(cfg)
         "End state: %s, %s ∈ [%.4g, %.4g]\n", label, m.record[1], minimum(fin), maximum(fin)
     )
     dir = results_dir(cfg, "simulate_space")
-    open(joinpath(dir, "final.csv"), "w") do io
-        println(io, G.grid.dims == 1 ? "x," : "x,y,", join(variable_names(m), ","))
-        for x in 1:G.grid.n_points
-            c = G.grid.dims == 1 ? (res.coords[x],) : (res.coords[1][x], res.coords[2][x])
-            println(
-                io,
-                join(c, ","),
-                ",",
-                join((sol.u[end][(v - 1) * G.grid.n_points + x] for v in 1:G.n), ","),
-            )
-        end
-    end
-    if G.grid.dims == 1
-        open(joinpath(dir, "spacetime.csv"), "w") do io
-            println(io, "t\\x,", join((@sprintf("%.6g", x) for x in res.coords), ","))
-            for (i, t) in enumerate(sol.t)
-                println(
-                    io,
-                    @sprintf("%.6g", t),
-                    ",",
-                    join((@sprintf("%.8g", v) for v in grid_values(G, sol.u[i], r)), ","),
-                )
-            end
-        end
-    end
+    write_csv(
+        joinpath(dir, "final.csv"),
+        [_axes(G); variable_names(m)],
+        (
+            (_place(G, res.coords, x)..., _values_at(G, sol.u[end], x)...) for
+            x in 1:G.grid.n_points
+        ),
+    )
+    G.grid.dims == 1 && write_csv(
+        joinpath(dir, "spacetime.csv"),
+        ["t\\x"; sig.(res.coords, 6)],
+        ([sig(t, 6); sig.(grid_values(G, u, r), 8)] for (t, u) in zip(sol.t, sol.u)),
+    )
     look = (; res, vars=drawn, colors=run.colors)
     save_plot(:space_sim, look, joinpath(dir, "pattern.png"))
     run.gif && save_plot(

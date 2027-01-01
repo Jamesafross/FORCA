@@ -1,48 +1,5 @@
 # A bifurcation diagram as a dictionary and as one JSON file (src/continuation/results.jl)
 
-# what every diagram has, whatever made it, and the file reads back as the same dictionary
-function check_results(res)
-    d = results_dict(res)
-    @test all(
-        haskey(d, key) for key in (
-            "format",
-            "kind",
-            "model",
-            "variables",
-            "parameters",
-            "param_name",
-            "param_range",
-            "branches",
-            "points",
-            "curves",
-            "curve_points",
-        )
-    )
-    for b in values(d["branches"])
-        n = length(b["param"])
-        @test n > 0 && length(b["stable"]) == n && b["stable"] isa Vector{Bool}
-        for key in ("values", "max", "min", "mean"), v in values(get(b, key, Dict()))
-            @test length(v) == n
-        end
-        @test b["type"] == "steady" || b["from"] == "set" || haskey(d["points"], b["from"])
-    end
-    @test all(haskey(d["branches"], q["branch"]) for q in values(d["points"]))
-    @test all(length(c["param"]) == length(c["param2"]) > 0 for c in values(d["curves"]))
-    @test all(
-        haskey(d["points"], name) for c in values(d["curves"]) for
-        name in get(c, "points", [])
-    )
-    @test all(
-        haskey(d["curves"], name) for q in values(d["curve_points"]) for name in q["on"]
-    )
-    file = joinpath(mktempdir(), "results.json")
-    @test save_results(res, file) == file
-    @test isequal(load_results(file), d) && isequal(load_results(dirname(file)), d)
-    # strict JSON: no NaN or Infinity outside strings
-    @test !occursin(r"NaN|Infinity|[:,\[]-?Inf", read(file, String))
-    return d
-end
-
 @testset "results as a dictionary and JSON" begin
     # steady states and cycles: x² + y² = μ, period 2π
     cfg = load_config(

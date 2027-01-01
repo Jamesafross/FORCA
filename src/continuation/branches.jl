@@ -5,8 +5,8 @@
 #   1. every branch of steady states (continuation.jl), with the growth rate of
 #      every kind of mode along it (onset.jl), so the bifurcations are exact;
 #   2. a name for each bifurcation: T1, H1, F1, …
-#   3. from each static Turing onset the pattern (patterns.jl), from each bulk Hopf
-#      the limit cycle; from a Turing–Hopf onset the travelling wave (waves.jl), with continue wave only;
+#   3. from each static Turing onset the pattern (patterns/), from each bulk Hopf
+#      the limit cycle; from a Turing–Hopf onset the travelling wave (waves/), with continue wave only;
 #      anything else is listed but not followed.
 
 """

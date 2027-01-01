@@ -193,9 +193,6 @@ function model_params(m::Model; values...)
     return kernel_weights(m, p)
 end
 
-"The compiled model of a config."
-config_model(cfg) = cfg["_model"]
-
 "True if `name` is a parameter of model `m` (including field scales and speeds)."
 is_parameter(m::Model, name) = Symbol(name) in user_parameters(m)
 

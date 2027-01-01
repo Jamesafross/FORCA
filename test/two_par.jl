@@ -4,26 +4,8 @@
     # u' = -u + A w ⊗ f(u) with a balanced kernel: u = 0 is the uniform state, and it
     # loses stability to a static pattern where β f (1 - f) A W(k_c) = 1, f = 1/(1 +
     # exp(βh))
-    ring = load_model(tmp_model("""
-    name: ring
-    parameters:
-      beta: 0.7
-      h: 0.75
-      A: -8.0
-      sigma: 1.0
-    variables:
-      u: [-3.0, 3.0]
-    equations:
-      u: -u + A*Psi
-    field:
-      inputs:
-        Psi:
-          source: 1/(1 + exp(-beta*(u - h)))
-          kernel: wizard_hat
-          scale: sigma
-    record: [u]
-    """))
-    p = model_params(ring)
+    ring = load_model(RING_MODEL)
+    p = model_params(ring; beta=0.7, h=0.75)
     L = field_level(ring, field_settings(ring, p; k_max=6.0, n_k=60))
     map = two_parameter_curves(L, p, [0.0], ("beta", "h"), (0.2, 0.9), (0.0, 1.5))
     turing = only(c for c in map.curves if c.type == :turing)

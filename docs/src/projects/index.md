@@ -40,4 +40,4 @@ set as `FORCA_RESULTS` in the same way.
 2. Write its page, `docs/src/projects/<name>.md`, and add it to the list in
    `docs/make.jl` and to the table above.
 3. If the model has an answer that can be worked out by hand, check it in the
-   "example projects" tests in `test/runtests.jl`.
+   "example projects" tests in `test/examples.jl`.

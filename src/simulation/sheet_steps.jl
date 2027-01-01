@@ -15,7 +15,7 @@
 # A step is much cheaper than one of Tsit5 on the whole sheet, but the drives of
 # spiking populations are hard to extrapolate, so there can be twice as many.
 # Conduction delays are linear equations for each Fourier coefficient, driven by
-# ŝ (simulate_sheet.jl). They are solved exactly for the polynomial through the last
+# ŝ (sheet_equations.jl). They are solved exactly for the polynomial through the last
 # six values of ŝ, so a fast conduction speed does not force small steps. With `delays =
 # :history` the past of ŝ is stored and summed instead (sheet_history.jl).
 #

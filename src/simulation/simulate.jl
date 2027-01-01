@@ -351,18 +351,17 @@ function run_simulation(cfg)
         println(_describe_lyapunov(λ, t[end]))
     end
     dir = results_dir(cfg, "simulate")
-    open(joinpath(dir, "timeseries.csv"), "w") do io
-        println(io, "t,", join(variable_names(m), ","))
-        for i in eachindex(t)
-            println(
-                io,
-                @sprintf("%.6g", t[i]),
-                ",",
-                join((@sprintf("%.10g", sol[j, i]) for j in 1:n_variables(m)), ","),
-            )
-        end
-    end
+    save_timeseries(joinpath(dir, "timeseries.csv"), m, sol)
     save_plot(:timeseries, (; model=m, sol, t_plot=tw), joinpath(dir, "timeseries.png"))
     println("Saved results in ", dir)
     return sol
+end
+
+"Save a point-model run as CSV: the time, then every variable."
+function save_timeseries(path, m::Model, sol)
+    return write_csv(
+        path,
+        ["t"; variable_names(m)],
+        ([sig(sol.t[i], 6); sig.(sol.u[i], 10)] for i in eachindex(sol.t)),
+    )
 end

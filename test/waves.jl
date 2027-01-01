@@ -1,4 +1,4 @@
-# forca continue wave (src/continuation/waves.jl)
+# forca continue wave (src/continuation/waves/)
 
 # z = u + iv with z' = (μ + iω)z - |z|²z + A w ⊗ z has the exact waves z = r e^{i(kx - Ωt)}:
 #   r² = μ + A Re Ŵ,  -Ω = ω + A Im Ŵ,  Ŵ = Ŵ(k, -iΩ) with the conduction delays
