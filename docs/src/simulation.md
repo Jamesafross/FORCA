@@ -237,9 +237,9 @@ The settings are those of the ring, with these differences:
   `pattern.gif`. `pattern.png` draws the first variable of `show`.
 - `directions`: accuracy of the conduction delays, see below.
 
-Kernels can be exponential, Gaussian or wizard hat. A
-finite conduction speed `c` works with exponential and wizard-hat kernels;
-Gaussian kernels need `c = inf`, as in 1D. Discrete delays `x(t - tau)` are
+Kernels can be exponential, Gaussian, wizard hat or [your own](@ref "Your own kernel"). A
+finite conduction speed `c` works with all but the built-in Gaussian kernel,
+which needs `c = inf`, as in 1D. Discrete delays `x(t - tau)` are
 in the dispersion relation but not in the 2D simulation.
 
 With a finite `c` every pair of points has its own delay. In Fourier space the
@@ -257,7 +257,8 @@ kernel contains the Bessel function J₀. `delays` chooses how it is computed:
   is off by less than 0.0002 for wavelengths above 1.6 σ (σk < 4), and by up to
   0.009 for much shorter ones that travel at the conduction speed. `"auto"` uses it for starts with
   `perturb = "eigenvector"`, for `make static`, which runs many sets, and if
-  `directions` is a number. A model with diffusion always uses it.
+  `directions` is a number. A model with diffusion always uses it. It is not for kernels given as a
+  formula, which always use `"history"`.
 
 `directions` belongs to `"waves"`. `"auto"` uses the fitted waves, after checking the
 growth rates of the modes on the grid against the exact dispersion relation. A

@@ -129,11 +129,11 @@ function field_rhs(m::Model, p, g::RingGrid; edges=nothing)
                 InputOnRing(0, Float64.(tfs), zeros(0, 0, N), Float64[], zeros(0, N), off),
             )
         else
-            A1, b, _ = realize(tfs[1]...)
+            A1, b, _ = realize(tfs[1])
             nz = size(A1, 1)
             A, cv = zeros(nz, nz, N), zeros(nz, N)
             for c in 1:N
-                Ac, bc, cc = realize(tfs[c]...)
+                Ac, bc, cc = realize(tfs[c])
                 A[:, :, c] .= Ac
                 cv[:, c] .= cc
             end

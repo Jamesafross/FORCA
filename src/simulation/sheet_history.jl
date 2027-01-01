@@ -17,40 +17,13 @@
 
 # values of ψ and ŝ that polynomials in time go through
 const DRIVE_HISTORY = 6
-# how far back the sum goes, in scales of the kernel: it is cut off there, where
-# e^{-20} = 2e-9
-const HISTORY_REACH = 20.0
 # Gauss–Legendre points of a panel
 const PANEL_POINTS = 16
 # a panel is so short that k r of the finest wave grows by this much at most
 const PANEL_PHASE = 14.0
 
-"The Bessel function J₀(z) for z ≥ 0, to about 1e-14."
-function bessel_j0(z)
-    # the average of cos(z sin θ) over θ
-    if z < 30
-        n = ceil(Int, z / 2 + 3cbrt(z) + 20)
-        return sum(cos(z * sinpi((i - 0.5) / n)) for i in 1:n) / n
-    end
-    # the expansion for large z: sqrt(2/πz) Re(e^{i(z - π/4)} Σ aₙ (i/z)ⁿ),
-    # aₙ = Π (-(2j-1)²) / (8j)
-    term, total = complex(1.0), complex(1.0)
-    for n in 1:14
-        term *= -(2n - 1)^2 / (8n) * im / z
-        total += term
-    end
-    return sqrt(2 / (π * z)) * real(cis(z - π / 4) * total)
-end
-
-"Points and weights of the Gauss–Legendre rule on (0, 1)."
-function gauss_legendre(n)
-    β = [i / sqrt(4i^2 - 1) for i in 1:(n - 1)]
-    x, V = eigen(SymTridiagonal(zeros(n), β))
-    return (x .+ 1) ./ 2, V[1, :] .^ 2
-end
-
 # 2π r w(r) of the kernels that can have delays
-function ring_weight(kind, r, σ)
+function ring_weight(kind::Symbol, r, σ)
     return r / σ^2 * exp(-r / σ) * (kind == :wizard_hat ? 2 * (r / 2σ - 1) : 1.0)
 end
 
@@ -71,16 +44,13 @@ end
 const HISTORY_CLASSES = 8
 
 function RingTable(kind, σ, c, shells, points, weights)
-    reach = HISTORY_REACH * σ / c
+    # how far back the sum goes: it is cut off where the kernel has died out
+    scales = kernel_reach(kind)
+    reach = scales * σ / c
     k_max = maximum(shells)
     panels = [
-        ceil(
-            Int,
-            max(
-                HISTORY_REACH * σ * k_max * q / HISTORY_CLASSES / PANEL_PHASE,
-                HISTORY_REACH / 4,
-            ),
-        ) for q in 1:HISTORY_CLASSES
+        ceil(Int, max(scales * σ * k_max * q / HISTORY_CLASSES / PANEL_PHASE, scales / 4))
+        for q in 1:HISTORY_CLASSES
     ]
     class_of = [
         clamp(ceil(Int, HISTORY_CLASSES * k / k_max), 1, HISTORY_CLASSES) for k in shells
@@ -129,7 +99,7 @@ function PastSources(F, start, source_of, shells, shell_of)
     tables = Union{Nothing,RingTable}[
         if d
             RingTable(
-                inp.kernel,
+                input_kernel(inp, p),
                 getproperty(p, inp.scale),
                 input_speed(inp, p),
                 shells,
@@ -144,7 +114,8 @@ function PastSources(F, start, source_of, shells, shell_of)
     for (j, inp) in enumerate(m.inputs)
         delayed[j] || continue
         σ = getproperty(p, inp.scale)
-        symbol = [real(sheet_symbol(inp.kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k]
+        kernel = input_kernel(inp, p)
+        symbol = [real(sheet_symbol(kernel, σ, Inf, k, 0.0)[1]) for k in F.g.k]
         from_start[:, j] .= symbol .* view(start, :, source_of[j])
     end
     order = sortperm(shell_of)

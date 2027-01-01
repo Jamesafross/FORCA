@@ -42,7 +42,7 @@ Transfer function of an input at wavenumber `k` for something that does not move
 """
 function _static_transfer(inp::FieldInput, p, k)
     return (inp.dimension == 2 ? sheet_transfer : kernel_transfer)(
-        inp.kernel, getproperty(p, inp.scale), Inf, k
+        input_kernel(inp, p), getproperty(p, inp.scale), Inf, k
     )
 end
 
