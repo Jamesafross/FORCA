@@ -5,7 +5,7 @@ which of them are stable, and a spiral on a square. The tutorial is
 [docs/src/projects/epidemic.md](../../docs/src/projects/epidemic.md).
 
 ```
-forca sim space epidemic                 # a front, on a line
+forca sim space epidemic                 # a front, in 1D
 forca sim space epidemic-sheet --gif     # the same on a square, with bumps that even out
 forca sim epidemic-waves                 # immunity in 8 stages: the epidemic comes back
 forca continue wave epidemic-waves       # the wave, its speed and stability (about 2 minutes)

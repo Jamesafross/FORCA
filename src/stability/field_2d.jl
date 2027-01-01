@@ -14,7 +14,7 @@
 # local dynamics; Newton's method on det G = 0 then makes them exact.
 # Without conduction delays Ŵ is a number for each k and field.jl does it all.
 
-"Whether `m` is a neural field on a sheet with a finite conduction speed at parameters `p`."
+"Whether `m` is a neural field in 2D with a finite conduction speed at parameters `p`."
 function delayed_sheet(m::Model, p)
     return field_dimension(m) == 2 &&
            any(inp -> is_delayed(input_kernel(inp, p), input_speed(inp, p)), m.inputs)
@@ -23,7 +23,7 @@ end
 """
     SheetCharacteristic(u, m, p)
 
-The matrix function G(λ) of a neural field on a sheet about the homogeneous
+The matrix function G(λ) of a neural field in 2D about the homogeneous
 state `u`; evaluate it with [`characteristic`](@ref).
 """
 struct SheetCharacteristic
@@ -166,7 +166,7 @@ end
     sheet_eigen(u, m, p, k)
 
 Rightmost characteristic roots (decreasing real part, conjugates included)
-and their eigenvectors in the model variables, for a sheet with conduction
+and their eigenvectors in the model variables, for a 2D field with conduction
 delays: what [`field_eigen`](@ref) returns there.
 """
 function sheet_eigen(
@@ -195,7 +195,7 @@ function sheet_eigen(
 end
 
 """
-The roots found at each wavenumber on a sheet with conduction delays (Im λ ≥ 0, the rightmost
+The roots found at each wavenumber in 2D with conduction delays (Im λ ≥ 0, the rightmost
 first); each k also starts from the roots of the previous one.
 """
 function sheet_dispersion(u, m::Model, p, fs::FieldSettings)

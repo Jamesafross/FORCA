@@ -20,7 +20,7 @@
 """
     HalfWave(k, H)
 
-Half a wavelength of a pattern of wavenumber `k` (on a sheet: of straight stripes), resolved
+Half a wavelength of a pattern of wavenumber `k` (in 2D: of straight stripes), resolved
 with the cosines cos(mkx), m = 0…`H`: points `x`, synthesis matrix `C` (point × cosine) and
 its inverse `T`.
 """
@@ -137,8 +137,8 @@ end
 
 One static pattern on a branch: parameter value `param`, profile `U`
 (half-wave point × variable), `growth` (largest real part of the
-pattern's own spectrum for perturbations of its period, sliding excluded; on a sheet also
-those that break up stripes), `bending`, on a sheet, the growth rate of slow bends of the
+pattern's own spectrum for perturbations of its period, sliding excluded; in 2D also
+those that break up stripes), `bending`, in 2D, the growth rate of slow bends of the
 stripes, and the `uniform` state at the same value with its growth over all wavenumbers,
 `uniform_growth`. All but the first two are NaN or empty until [`pattern_stability!`](@ref)
 computes them.

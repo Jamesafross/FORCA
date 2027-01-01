@@ -112,7 +112,7 @@ end
 """
     SheetStepper(F::SheetRHS, y; abstol = 1e-8, reltol = 1e-6, delays = :waves)
 
-Integrator of a neural field on a sheet, starting from the state `y` at t = 0;
+Integrator of a neural field in 2D, starting from the state `y` at t = 0;
 [`step_to!`](@ref) moves it on. Its state `y` is laid out as for
 [`SheetRHS`](@ref). For models with field inputs and without diffusion
 ([`can_step`](@ref)).
@@ -166,7 +166,7 @@ function SheetStepper(F::SheetRHS, y; abstol=1e-8, reltol=1e-6, delays=:waves)
     delays in (:waves, :history) || error("delays must be :waves or :history")
     can_step(F) ||
         error("SheetStepper needs a model with field inputs and without diffusion")
-    delays == :waves && any(needs_past, F.inputs) && error("On a sheet, $NEEDS_PAST")
+    delays == :waves && any(needs_past, F.inputs) && error("In 2D, $NEEDS_PAST")
     N, ni, n = F.g.N, length(F.inputs), n_variables(F.model)
     texts = [inp.source for inp in F.model.inputs]
     different = unique(texts)

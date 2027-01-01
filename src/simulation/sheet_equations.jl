@@ -81,7 +81,7 @@ const NEEDS_PAST = "the conduction delays of a kernel given as a formula need de
 """
     SheetRHS
 
-Right-hand side `(dy, y, _, t)` of a neural field on a sheet, built by
+Right-hand side `(dy, y, _, t)` of a neural field in 2D, built by
 [`sheet_rhs`](@ref). State: every variable on the grid (`N` values each),
 then the delay states of each input, `N` Fourier coefficients at a time, in
 the order of [`sheet_transfer`](@ref).
@@ -104,16 +104,16 @@ end
 """
     sheet_rhs(m, p, g::SheetGrid; directions = 0, edges = nothing)
 
-Right-hand side of the field version of model `m` on the sheet `g`, with
+Right-hand side of the field version of model `m` on the 2D grid `g`, with
 `directions` plane waves per delayed kernel (0: the four fitted waves of
 [`sheet_transfer`](@ref)), damped in the strips of `edges` ([`AbsorbingEdges`](@ref)) if
 given.
 """
 function sheet_rhs(m::Model, p, g::SheetGrid; directions=0, edges=nothing)
     has_delays(m) && error(
-        "Simulating a sheet does not support discrete delays x(t - tau); its dispersion relation (make field) does",
+        "A 2D simulation does not support discrete delays x(t - tau); its dispersion relation (make field) does",
     )
-    field_dimension(m) == 2 || error("Set field.dimension = 2 to simulate a sheet")
+    field_dimension(m) == 2 || error("Set field.dimension = 2 to simulate in 2D")
     N, off, inputs = g.N, n_variables(m) * g.N, InputOnSheet[]
     for inp in m.inputs
         σ, c = getproperty(p, inp.scale), input_speed(inp, p)
@@ -233,7 +233,7 @@ end
 function (F::SheetRHS)(dy, y, _, t)
     m, p, g = F.model, F.p, F.g
     N, n, ni = g.N, n_variables(m), length(F.inputs)
-    any(needs_past, F.inputs) && error("On a sheet, $NEEDS_PAST")
+    any(needs_past, F.inputs) && error("In 2D, $NEEDS_PAST")
     _sheet_sources!(F.source, y, m.source_iip, n, ni, N, p)
     for (j, inp) in enumerate(F.inputs)
         s, ψ̂ = view(F.source_hat, :, j), view(F.psi_hat, :, j)
@@ -298,7 +298,7 @@ function equilibrate_delays!(y, F::SheetRHS)
     return y
 end
 
-"Full state of the sheet for the homogeneous steady state `u`."
+"Full state of the 2D field for the homogeneous steady state `u`."
 function homogeneous_field_state(F::SheetRHS, u)
     y = zeros(F.len)
     y[1:(length(u) * F.g.N)] .= repeat(u; inner=F.g.N)

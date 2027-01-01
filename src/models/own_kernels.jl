@@ -17,8 +17,8 @@
 # With this, everything that the built-in kernels have follows in closed form, conduction
 # delays included. With s = λσ/c, M = s - A and q = σk:
 #
-#   on a line     Ŵ = 2 c·M (M² + q²)⁻¹ b        rational in λ: a few extra linear states
-#   on a sheet    Ŵ = 2π c·M (M² + q²)^{-3/2} b
+#   in 1D     Ŵ = 2 c·M (M² + q²)⁻¹ b        rational in λ: a few extra linear states
+#   in 2D     Ŵ = 2π c·M (M² + q²)^{-3/2} b
 #
 # A shape with a corner or a step, such as max(0, 1 - r), is not such a sum. Without
 # conduction delays its Ŵ is a number for each k, found by integrating the formula; with
@@ -245,7 +245,7 @@ end
     own_kernel(f::KernelFormula, σ, dimension, p)
 
 The [`OwnKernel`](@ref) that the formula `f` gives at the parameters `p`, with `σ` for
-`scale`, on a line (`dimension = 1`) or a sheet (2). The last one is kept, and its shape is
+`scale`, in 1D or 2D (`dimension`). The last one is kept, and its shape is
 used again when only the size or the scale of the kernel has changed.
 """
 function own_kernel(f::KernelFormula, σ, dimension, p)

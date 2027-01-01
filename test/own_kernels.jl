@@ -32,8 +32,8 @@ load_own(formula; kw...) = load_model(tmp_model(own_kernel_model(formula; kw...)
 # the kernel of the only input
 own(m, p=model_params(m)) = Forca.input_kernel(m.inputs[1], p)
 
-# Ŵ(k, λ) on a line (d = 1) or a sheet
-function sheet_or_line(K, d, σ, c, k, λ)
+# Ŵ(k, λ) in 1D or 2D
+function exact_or_realised(K, d, σ, c, k, λ)
     d == 2 && return sheet_symbol(K, σ, c, k, λ)[1]
     return Forca.evaluate_transfer(kernel_transfer(K, σ, c, k), λ)
 end
@@ -110,7 +110,7 @@ end
         for k in (0.0, 1.7)
             W = transform(k, λ)
             atol = 2e-6 * abs(K.amplitude)
-            @test sheet_or_line(K, d, σ, c, k, λ) ≈ W atol = atol
+            @test exact_or_realised(K, d, σ, c, k, λ) ≈ W atol = atol
         end
         @test K.weight ≈ transform(0.0, 0.0) atol = 2e-6 * abs(K.amplitude)
     end
@@ -145,13 +145,13 @@ end
         # at k = 0 the field is the point model
         @test field_matrix(u, m, Forca.set_param(stale, :c, Inf), 0.0) ≈ m.jac_oop(u, stale)
     end
-    # scaled to a weight, on a line and on a sheet
+    # scaled to a weight, in 1D and in 2D
     scaled = load_own("exp(-r/scale) - a*exp(-r/wide)"; extra, weight="      weight: 1.5")
     for d in 1:2
         set_field_dimension!(scaled, d)
         p = model_params(scaled; a=0.1)
         @test p.weight_Psi == 1.5
-        @test sheet_or_line(own(scaled, p), d, 1.3, Inf, 0.0, 0.0) ≈ 1.5
+        @test exact_or_realised(own(scaled, p), d, 1.3, Inf, 0.0, 0.0) ≈ 1.5
     end
     @test_throws "cannot be scaled" load_own(
         AS_FORMULA.wizard_hat[1]; weight="      weight: 1.0"
@@ -218,7 +218,7 @@ end
     @test_throws "changes the shape" Forca.ForwardDiff.derivative(v -> f(:a, v), 0.4)
 end
 
-@testset "a sheet with a kernel of one's own" begin
+@testset "a 2D field with a kernel of one's own" begin
     a = set_field_dimension!(load_own(AS_FORMULA.exponential[2]), 2)
     b = set_kernel!(
         set_field_dimension!(load_own(AS_FORMULA.exponential[2]), 2), "exponential"

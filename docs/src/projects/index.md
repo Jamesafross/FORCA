@@ -7,10 +7,10 @@ that goes through it with the `forca` command. Start with the first one.
 | | example | question | what it shows |
 |---|---|---|---|
 | 1 | [Rabbits and foxes](@ref project_rabbits_foxes) | when do the foxes die out? | the files, every basic command, starting your own project |
-| 2 | [Rabbits and foxes in space](@ref project_rabbits_foxes_space) | how large a wood do they need? | a PDE on a line |
+| 2 | [Rabbits and foxes in space](@ref project_rabbits_foxes_space) | how large a wood do they need? | a PDE in 1D |
 | 3 | [Animal coat patterns](@ref project_coat_patterns) | when do spots or stripes appear? | a PDE on a square, Turing patterns |
 | 4 | [Red and grey squirrels](@ref project_squirrels) | can they share a wood? | two competitors, one replaces the other |
-| 5 | [An epidemic that travels](@ref project_epidemic) | how fast does it spread, and does it come back? | travelling waves in a PDE and their stability, on a line and a square |
+| 5 | [An epidemic that travels](@ref project_epidemic) | how fast does it spread, and does it come back? | travelling waves in a PDE and their stability, in 1D and 2D |
 
 Neural fields have a project too, `projects/example-neural-field`, described in
 [Example: neural field models](@ref).

@@ -380,7 +380,7 @@ def drawn_line(selection, box) -> tuple[float, float, float, float] | None:
 
 
 def two_par_figures(d: TwoPar, labels: bool = True) -> list[go.Figure]:
-    """One figure for each number of dimensions in the folder (0: as the model is set, 1: line, 2: sheet)."""
+    """One figure for each number of dimensions in the folder (0: as the model is set; 1 or 2: 1D or 2D)."""
     p1, p2 = d.param1, d.param2
     figs = []
     for dim, cv in d.curves.groupby("dimension", sort=True):

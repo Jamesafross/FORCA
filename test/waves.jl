@@ -265,6 +265,6 @@ record: [u, v]
         ),
         String,
     )
-    @test occursin("On a sheet, as straight crests", text) &&
+    @test occursin("In 2D, as straight crests", text) &&
         !occursin("neighbouring points", text)
 end

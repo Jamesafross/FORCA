@@ -30,12 +30,12 @@ no missed roots. At k = 0 without delays it is the point model's Jacobian.
 A kernel that the model file gives as a formula ([Your own kernel](@ref)) is
 written as `w(r) = C·e^{Ar} b` with a small matrix `A`, made from the values of the
 formula. Then `Ŵ = 2 C·M (M² + k²)⁻¹ b` with `M = λ/c − A`, which is rational in λ
-as well, so the same method applies and nothing else changes. On a sheet
+as well, so the same method applies and nothing else changes. In 2D
 `Ŵ = 2π C·M (M² + k²)^{−3/2} b`.
 
 ## Two space dimensions
 
-`dimension = 2` in `[field]` puts the field on a sheet instead of a line.
+`dimension = 2` in `[field]` makes the field two-dimensional.
 Everything that uses the dispersion relation (`check`, `field`,
 `explore MODE=sample`) then uses the 2D kernels. x becomes the distance r,
 and each kernel keeps its shape and total weight:

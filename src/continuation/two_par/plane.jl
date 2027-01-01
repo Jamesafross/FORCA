@@ -85,7 +85,7 @@ end
 
 What [`two_parameter_curves`](@ref) found: the parameter `names`, their `ranges`,
 the `set` (its two values), the `dimension` of the field (0: as the model is
-set, 1: line, 2: sheet), the `curves`, the codimension-two `points` and the
+set; 1 or 2: 1D or 2D), the `curves`, the codimension-two `points` and the
 `regions` between the curves: `xs`, `ys` (centres of a grid of cells), `index`
 (the region of each cell, row = ys), `names` and `labels` (x, y, name and how to write it:
 `:across`, `:turned` or `:arrow`). `warnings` says what may be missing, such as the

@@ -4,7 +4,7 @@
 """
     simulate_field(m, p, fs, sc; state = nothing, steady = SteadyStateSettings())
 
-Simulate the field model on a ring (or on a sheet if `field.dimension = 2`:
+Simulate the field model on a ring (or in 2D if `field.dimension = 2`:
 [`simulate_sheet`](@ref)). Chooses the homogeneous steady state
 (`state`, else `which_state`), the ring and target mode
 ([`choose_ring`](@ref)), perturbs according to `perturb`:
@@ -12,9 +12,9 @@ Simulate the field model on a ring (or on a sheet if `field.dimension = 2`:
 `"cos"`, `"random"` ([`random_shapes`](@ref)) or `"none"`, with size `amplitude`, after
 setting the variables named by `start` ([`starting_state`](@ref)) and putting the middle
 `patch_width` of the ring in another steady state if `patch_state` is given
-([`patch_state`](@ref)). With `boundary = "absorbing"` the ring becomes a line whose ends
-let activity leave ([`absorbing_edges`](@ref)); the strips outside the ends are simulated
-but not returned. Integrates to `t_end`, saving every `save_every` from `save_from` (default
+([`patch_state`](@ref)). With `boundary = "absorbing"` the ring becomes an
+open 1D domain whose ends let activity leave ([`absorbing_edges`](@ref)); the strips
+outside the ends are simulated but not returned. Integrates to `t_end`, saving every `save_every` from `save_from` (default
 0). Returns a NamedTuple with the solution `sol`, grid `g`, steady state `u`, target mode
 `j`, `k`, predicted eigenvalue `λ` and more. `verbose = false` prints nothing, not even the
 progress bar (for sampling many runs). `monitor`: see [`simulate_sheet`](@ref).
@@ -31,7 +31,7 @@ function simulate_field(
 )
     field_dimension(m) == 2 &&
         return simulate_sheet(m, p, fs, sc; state, steady, verbose, monitor)
-    isnothing(monitor) || error("monitor is for sheets (field.dimension = 2) only")
+    isnothing(monitor) || error("monitor is for 2D fields (field.dimension = 2) only")
     u = isnothing(state) ? choose_homogeneous_state(m, p, fs, sc; steady, verbose) : state
     n = n_variables(m)
     L, N, j = choose_ring(u, m, p, fs, sc)
@@ -50,7 +50,7 @@ function simulate_field(
         @printf("Predicted at this k: λ = %.5g %+.5gi\n", real(λ), imag(λ))
         describe_start(sc)
         describe_patch(
-            m, sc, patch, isnothing(edges) ? "WIDTH of the ring" : "WIDTH of the line"
+            m, sc, patch, isnothing(edges) ? "WIDTH of the ring" : "WIDTH of the domain"
         )
         describe_edges(edges, "")
         println(describe_perturbation(kind, a, sc))

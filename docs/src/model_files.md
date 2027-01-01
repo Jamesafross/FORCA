@@ -158,8 +158,8 @@ In the formula
 
 **The size of the kernel.** The formula is used as it is, and its total weight
 ∫w, which the point model needs, is worked out for you and follows the
-parameters. On a sheet ∫w is the integral over the plane, so the same formula has
-another weight there than on a line. To fix the weight instead, give it:
+parameters. In 2D ∫w is the integral over the plane, so the same formula has
+another weight there than in 1D. To fix the weight instead, give it:
 
 ```yaml
   kernels:
@@ -168,7 +168,7 @@ another weight there than on a line. To fix the weight instead, give it:
       weight: 1
 ```
 
-The formula is then scaled so that ∫w is 1, on a line and on a sheet. That
+The formula is then scaled so that ∫w is 1, in 1D and in 2D. That
 is not possible for a kernel whose excitation and inhibition cancel (∫w = 0).
 
 **What works.** A kernel of your own can be used wherever a built-in one can, with
@@ -182,7 +182,7 @@ built-in one cannot. There are four limits:
   exponential: `1/(1 + r^2)` is refused.
 - With a finite conduction speed it must be smooth for `r > 0`. A corner, as in
   `max(0, 1 - r/scale)`, is refused; with `c: inf` it works.
-- A simulation on a sheet with a finite speed stores the past
+- A 2D simulation with a finite speed stores the past
   (`delays = "history"`): the faster `"waves"` are for the built-in kernels, and
   such a run cannot have diffusion as well.
 - Limit cycles with a finite speed can be followed along every parameter except

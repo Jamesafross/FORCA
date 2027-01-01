@@ -280,7 +280,7 @@ end
 """
     multiply_shapes!(y, F, shapes, amplitude, edges)
 
-Perturb the start `y` of a ring or sheet: variable `i` is multiplied by
+Perturb the start `y` of a field in 1D or 2D: variable `i` is multiplied by
 `1 + amplitude * shapes[i]` at each point, and the delayed inputs are set to match.
 """
 function multiply_shapes!(y, F, shapes, amplitude, edges)
