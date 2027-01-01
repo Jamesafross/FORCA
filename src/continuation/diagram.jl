@@ -217,10 +217,11 @@ function diagram_data(dir, s::DiagramSettings)
         end
     end
     curves = NamedTuple[]
-    c2 = D.codim2_curves
-    if !isnothing(c2) && !isempty(c2.rows)
+    # there is a second parameter when there are curves in two
+    c2, param2 = D.codim2_curves, D.param2
+    if !isnothing(c2) && !isnothing(param2) && !isempty(c2.rows)
         kind, cid = _column(c2, "kind"; parse_as=String), _column(c2, "curve")
-        cx, cy = _column(c2, D.param1), _column(c2, D.param2)
+        cx, cy = _column(c2, D.param1), _column(c2, param2)
         for key in unique(zip(kind, cid))
             idx = findall(i -> (kind[i], cid[i]) == key, eachindex(kind))
             push!(curves, (kind=key[1], x=cx[idx], y=cy[idx]))
@@ -228,11 +229,9 @@ function diagram_data(dir, s::DiagramSettings)
     end
     points2 = NamedTuple[]
     cp = D.codim2_points
-    if !isnothing(cp) && !isempty(cp.rows)
+    if !isnothing(cp) && !isnothing(param2) && !isempty(cp.rows)
         for (t, px, py) in zip(
-            _column(cp, "type"; parse_as=String),
-            _column(cp, D.param1),
-            _column(cp, D.param2),
+            _column(cp, "type"; parse_as=String), _column(cp, D.param1), _column(cp, param2)
         )
             push!(points2, (x=px, y=py, label=point_label(t)))
         end

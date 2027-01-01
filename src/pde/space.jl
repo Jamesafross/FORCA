@@ -191,7 +191,7 @@ function SpaceGrid(
     )
 end
 
-function SpaceGrid(region::Region, n_side::Integer; boundary=:neumann, unit=1.0)
+function SpaceGrid(region::Region, n_side::Integer; boundary=:neumann, unit::Real=1.0)
     n_side >= 3 || error("A grid needs at least 3 points per side")
     h, land = region_cells(region, n_side)
     return SpaceGrid(
@@ -213,12 +213,13 @@ function space_grid(
     isnothing(sp) && error("Model \"$(m.name)\" has no `space` section")
     dims = something(dimensions, sp.dims)
     dims in (1, 2) || error("space.dimensions must be 1 or 2, got $dims")
-    isnothing(sp.region) || dims == 2 || error("space: a region is 2D")
-    isnothing(sp.region) || return SpaceGrid(
-        sp.region,
+    region = sp.region
+    isnothing(region) || dims == 2 || error("space: a region is 2D")
+    isnothing(region) || return SpaceGrid(
+        region,
         something(points, sp.points);
         boundary=Symbol(something(boundary, sp.boundary)),
-        unit=sp.length,
+        unit=region_size(region),
     )
     return SpaceGrid(
         1.0,

@@ -210,7 +210,7 @@ function read_settings(file)
     for line in eachline(file)
         s = match(r"^\[([\w.]+)\]", line)
         if !isnothing(s)
-            section = String(something(s[1]))
+            section = String(@something(s[1]))
             continue
         end
         kv = match(
@@ -218,7 +218,7 @@ function read_settings(file)
             line,
         )
         isnothing(kv) && continue
-        name, value = something(kv[1]), something(kv[2])
+        name, value = @something(kv[1]), @something(kv[2])
         list = get!(out, section, Setting[])
         any(x -> x.name == name, list) && continue
         push!(

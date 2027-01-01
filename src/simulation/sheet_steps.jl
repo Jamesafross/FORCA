@@ -169,7 +169,7 @@ function SheetStepper(F::SheetRHS, y; abstol=1e-8, reltol=1e-6, delays=:waves)
     N, ni, n = F.g.N, length(F.inputs), n_variables(F.model)
     texts = [inp.source for inp in F.model.inputs]
     different = unique(texts)
-    source_of = [something(findfirst(==(s), different)) for s in texts]
+    source_of = [@something(findfirst(==(s), different)) for s in texts]
     delayed = any(inp -> inp.stages > 0, F.inputs)
     # equal |k| get equal whole numbers, whatever the last digits
     keys = round.(Int, (F.g.k .* (F.g.L / 2π)) .^ 2 .* 2^20)

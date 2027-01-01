@@ -78,7 +78,7 @@ function run_field(cfg::AbstractDict)
         pv = set_param(p, s1, ev.param + side * δ)
         u, ok = newton(m, pv, ev.state)
         ok || continue
-        push!(curves, (event=ev, side, λ=dispersion(u, m, pv, something(L.field))))
+        push!(curves, (event=ev, side, λ=dispersion(u, m, pv, @something(L.field))))
     end
     write_csv(
         joinpath(dir, "dispersion.csv"),

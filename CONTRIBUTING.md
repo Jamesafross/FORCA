@@ -92,7 +92,9 @@ Julia works those out.
 `make types` runs [JET](https://github.com/aviatesk/JET.jl), which follows the types through the
 whole package without running it, and lists calls that no method accepts, misspelt fields, and
 variables that may not be defined. It takes about five minutes. GitHub runs it as the check
-`types`.
+`types`. How far JET follows a value can differ a little between two installations, so GitHub may
+list a place that your machine does not. For a value that may be `nothing`, the check has to be
+on a local variable (`x = m.space; isnothing(x) && ...`), or use `@something`, not `something`.
 
 ### AI tools
 

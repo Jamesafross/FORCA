@@ -348,7 +348,7 @@ function SheetRecorder(
         t_from, max_frames = 0.0, monitor.frames
     end
     quantities = Dict(
-        r => quantity_function(m, something(find_quantity(m, r))) for
+        r => quantity_function(m, @something(find_quantity(m, r))) for
         r in setdiff(m.record, recorded_variables(m))
     )
     return SheetRecorder(

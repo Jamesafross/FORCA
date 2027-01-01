@@ -168,7 +168,7 @@ quantity_values(f, U, p::Parameters) = [Float64(f(view(U, i, :), p)) for i in ax
 function add_quantities(m::Model, sol, p::Parameters, N)
     names = setdiff(m.record, recorded_variables(m))
     isempty(names) && return sol
-    fs = [quantity_function(m, something(find_quantity(m, q))) for q in names]
+    fs = [quantity_function(m, @something(find_quantity(m, q))) for q in names]
     n = n_variables(m)
     return (;
         t=sol.t,

@@ -203,6 +203,6 @@ function command_spec(cmd)
     )
 end
 function mode_spec(cmd, mode)
-    return last(only(filter(m -> first(m) == mode, something(command_spec(cmd))[3])))
+    return last(only(filter(m -> first(m) == mode, (@something command_spec(cmd))[3])))
 end
-mode_names(cmd) = [first(m) for m in something(command_spec(cmd))[3]]
+mode_names(cmd) = [first(m) for m in (@something command_spec(cmd))[3]]
