@@ -269,12 +269,12 @@ function (stays::StaysOnBranch)(s; fromNewton=false, kwargs...)
     if s.step == 0
         # the last call of a step does not have z0
         if hasproperty(s, :z0)
-            stays.start = [_numbers(s.z0.u); s.z0.p]
-            stays.predicted = [_numbers(s.x); s.p]
+            stays.start = [_flat_solution(s.z0.u); s.z0.p]
+            stays.predicted = [_flat_solution(s.x); s.p]
         end
         return true
     end
-    correction = _step_length([_numbers(s.x); s.p], stays.predicted)
+    correction = _step_length([_flat_solution(s.x); s.p], stays.predicted)
     allowed = max(_step_length(stays.predicted, stays.start), s.contparams.dsmax / 4)
     converged = s.residual <= s.contparams.newton_options.tol
     return correction <= (converged ? allowed : 10 * allowed)     # false for NaN
@@ -282,9 +282,9 @@ end
 
 # The numbers of a solution one after the other. On a curve of folds or Hopf points a
 # solution is a state together with the first parameter (and the frequency).
-_numbers(x::AbstractVector) = x
-_numbers(x::Number) = [x]
-_numbers(x::BK.BorderedArray) = [_numbers(x.u); _numbers(x.p)]
+_flat_solution(x::AbstractVector) = x
+_flat_solution(x::Number) = [x]
+_flat_solution(x::BK.BorderedArray) = [_flat_solution(x.u); _flat_solution(x.p)]
 
 # Length as BifurcationKit measures a step: the mean square over the solution, and the
 # parameter
