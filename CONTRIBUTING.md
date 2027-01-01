@@ -27,7 +27,8 @@ make test         # the whole test suite
 ```
 
 The tests are in folders with the same names as those of `src/`, and a new file in one of them runs
-without any other change. While you work, a part of them is quicker:
+without any other change. Two more folders compare what Forca finds for a whole model:
+`test/exact/<model>.jl` with a solution worked out by hand, and `test/auto/<model>/` with AUTO-07p. While you work, a part of them is quicker:
 
 ```
 make test-part DIR=pde                 # one folder, or several: DIR="pde delays"

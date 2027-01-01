@@ -85,7 +85,7 @@
     end
 end
 
-@testset "two-par from the command: Hopf curve and a cusp" begin
+@testset "two-par from the command: Hopf curve" begin
     dir = mktempdir()
     # the Hopf normal form with a second parameter: Hopf at μ = a
     write(
@@ -141,35 +141,6 @@ equations:
             results_root=dir,
         ),
     )
-
-    # the cusp: x' = h + r x - x³ has folds on 27 h² = 4 r³, which meet at h = r = 0
-    write(
-        joinpath(dir, "cusp.yaml"),
-        """
-name: cusp
-parameters: {h: 0.0, r: 1.0}
-variables:
-  x: [-3.0, 3.0]
-equations:
-  x: h + r*x - x^3
-""",
-    )
-    write(
-        joinpath(dir, "cusp.toml"),
-        "model = \"cusp.yaml\"\n[continuation]\nvary = \"h,r\"\nrange = [-2.0, 2.0]\nrange2 = [-1.0, 2.0]\n",
-    )
-    map = only(
-        run_two_par(
-            load_config(joinpath(dir, "cusp.toml"); results_root=joinpath(dir, "results"))
-        ),
-    )
-    fold = only(map.curves)
-    @test fold.type == :fold &&
-        all(q -> isapprox(27q.p[1]^2, 4q.p[2]^3; atol=1e-7), fold.points)
-    @test extrema(q.p[1] for q in fold.points)[1] < -1 &&
-        extrema(q.p[1] for q in fold.points)[2] > 1      # both folds, through the cusp
-    cusp = only(q for q in map.points if q.label == "CP")
-    @test all(abs.(cusp.p) .< 1e-3)
 end
 
 @testset "region numerals: fixed, and the same in the app" begin

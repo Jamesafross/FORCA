@@ -130,6 +130,22 @@ end
     @test Forca._before_shrinking([0.0, 0.0]) == Forca._before_shrinking(Float64[]) == 0
     # turns that only the mesh makes are not folds
     @test Forca._turns([0, 1, 2, 1.9999, 2.1, 3, 2, 1], falses(8)) == [6]
+    # a multiplier crosses 1 if it was below: next to a Hopf point it only leaves 1
+    function crossings(multiplier)
+        n = length(multiplier)
+        swings = (zeros(n, 1), ones(n, 1))
+        return Forca._cycle_events(
+            collect(range(0, 1, n)),
+            ones(n),
+            swings...,
+            [[x] for x in multiplier],
+            falses(n),
+        )[2]
+    end
+    leaving, through = [1.00004, 1.00008, 1.00012, 1.001, 1.01],
+    [0.9, 0.99995, 1.00015, 1.1]
+    @test isempty(crossings(leaving)) && isempty(crossings(reverse(leaving)))
+    @test only(crossings(through)).type == only(crossings(reverse(through))).type == :bp
 end
 
 @testset "bulk states with conduction delays" begin

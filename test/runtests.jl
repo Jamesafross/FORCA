@@ -15,13 +15,14 @@ const FOLDERS = [
     "commandline",
     # the examples and the package as a whole
     "package",
-    # against AUTO-07p
+    # whole models against an exact solution, and against AUTO-07p
+    "exact",
     "auto",
 ]
 
-# The test files of a folder; the comparisons with AUTO have folders of their own
+# The test files of a folder; exact and auto have a runner of their own
 function test_files(folder)
-    folder == "auto" && return [joinpath(@__DIR__, "auto", "run.jl")]
+    folder in ("exact", "auto") && return [joinpath(@__DIR__, folder, "run.jl")]
     return filter(endswith(".jl"), readdir(joinpath(@__DIR__, folder); join=true))
 end
 

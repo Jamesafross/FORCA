@@ -1,0 +1,32 @@
+# Lorenz system: the origin loses its stability at ρ = 1 to x = y = ±√(β(ρ - 1)), z = ρ - 1.
+# Both lose theirs at ρ = σ(σ + β + 3)/(σ - β - 1), with frequency √(β(σ + ρ)), to unstable
+# cycles that exist below that value
+
+σ, β = 10.0, 8 / 3
+ρ = σ * (σ + β + 3) / (σ - β - 1)                       # 24.7368
+forca = run_forca("lorenz", "continuation.param2=\"\"")
+@test only(forca_points(forca, "branch_point"))["param"] ≈ 1 atol = 1e-6
+
+hopf = forca_points(forca, "hopf")
+@test length(hopf) == 2
+for h in hopf
+    @test h["param"] ≈ ρ rtol = 1e-7
+    @test h["omega"] ≈ sqrt(β * (σ + ρ)) rtol = 1e-7
+    @test abs(h["state"]["x"]) ≈ sqrt(β * (ρ - 1)) rtol = 1e-7
+    @test h["state"]["z"] ≈ ρ - 1 rtol = 1e-7
+end
+@test sort([sign(h["state"]["x"]) for h in hopf]) == [-1, 1]
+
+pair = forca["branches"]["steady_2"]
+@test pair["values"]["z"] ≈ pair["param"] .- 1 rtol = 1e-7
+@test pair["values"]["x"] .^ 2 ≈ β .* (pair["param"] .- 1) rtol = 1e-7
+
+# the cycles: below ρ, unstable, and without a bifurcation of their own this close to it
+cycles = [b for b in values(forca["branches"]) if b["type"] == "cycle"]
+@test length(cycles) == 2
+for c in cycles
+    @test maximum(c["param"]) < ρ
+    @test !any(c["stable"])
+    @test c["period"][argmax(c["param"])] ≈ 2π / sqrt(β * (σ + ρ)) rtol = 1e-3
+end
+@test isempty(forca_points(forca, "branch_point_of_cycles"))
