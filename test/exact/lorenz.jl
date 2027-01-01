@@ -30,3 +30,20 @@ for c in cycles
     @test c["period"][argmax(c["param"])] ≈ 2π / sqrt(β * (σ + ρ)) rtol = 1e-3
 end
 @test isempty(forca_points(forca, "branch_point_of_cycles"))
+
+# with longer steps the cycles get to where they end, at homoclinic orbits of the origin: at
+# ρ ≈ 13.926 for these σ and β (Sparrow 1982). The period grows without bound there, which
+# must not be taken for a canard explosion
+forca = run_forca(
+    "lorenz",
+    "continuation.param2=\"\"",
+    "continuation.range1=[10.0, 30.0]",
+    "continuation.dsmax_po=0.3",
+    "continuation.po_mesh=[30, 4]",
+    "continuation.max_steps_po=60",
+)
+ends = forca_points(forca, "homoclinic")
+@test length(ends) == 2
+# the value is that of the last cycle, a little before the end
+@test all(13.92 < e["param"] < 14.3 for e in ends)
+@test !any(haskey(b, "abrupt_growth") for b in values(forca["branches"]))

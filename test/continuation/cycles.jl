@@ -80,8 +80,9 @@ end
     e = cycles[1].events[end]
     @test e.type == :snic && e.value in folds && isapprox(e.value, 39.96; atol=0.02)
     @test isempty(Forca.branch_warnings(found))
-    # the period grows without bound, so it is no canard explosion
-    @test !any(a -> a.canard, cycles[1].abrupt)
+    # at a SNIC and at a homoclinic orbit the period grows without bound, but not the size of
+    # the cycles: that is no canard explosion, and no abrupt growth of any other kind
+    @test isempty(cycles[1].abrupt)
     # subcritical: unstable from the very first cycle on
     @test !any(Forca.is_stable(cycles[1])[1:5])
     found, folds, cycles = last_event(0.23)
@@ -89,7 +90,7 @@ end
     @test e.type == :homoclinic &&
         [q.type for q in cycles[1].events] == [:fold, :homoclinic] &&
         Forca.is_stable(cycles[1])[end]
-    @test !any(a -> a.canard, cycles[1].abrupt)
+    @test isempty(cycles[1].abrupt)
     @test minimum(abs.(folds .- e.value)) > 1
 end
 
