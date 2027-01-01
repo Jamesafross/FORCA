@@ -356,7 +356,7 @@ end
         occursin("chosen automatically", line)
     @test occursin("150 points per wavelength, 3 per shortest kernel scale", line)
     @test occursin(
-        "64 × 64 points on a sheet of side 100, spacing 1.56 (set by n_x)",
+        "64 × 64 points on a square of side 100, spacing 1.56 (set by n_x)",
         Forca.describe_grid("sheet", m, p, Dict{String,Any}("n_x" => 64), 100.0, 64, 0.0),
     )
     # n_x wins over the automatic grid; a coarse one gives a warning
