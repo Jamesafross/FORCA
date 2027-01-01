@@ -50,7 +50,7 @@ import OrdinaryDiffEqTsit5 as ODE
 import DelayDiffEq as DDE
 using ForwardDiff: ForwardDiff
 using SparseArrays
-using Logging: NullLogger, with_logger
+using Logging: Logging, AbstractLogger, NullLogger, current_logger, with_logger
 using FFTW: FFTW
 using SIMD: Vec, VecRange, vload, vstore
 
@@ -311,6 +311,7 @@ export load_model,
     CycleBranch,
     floquet_multipliers,
     cycles_from_hopf,
+    fold_of_cycles,
     period_doubling,
     cycles_from_doubling,
     named_cycles,
