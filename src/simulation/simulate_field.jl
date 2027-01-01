@@ -13,8 +13,8 @@ Simulate the field model on a ring (or in 2D if `field.dimension = 2`:
 setting the variables named by `start` ([`starting_state`](@ref)) and putting the middle
 `patch_width` of the ring in another steady state if `patch_state` is given
 ([`patch_state`](@ref)). With `boundary = "absorbing"` the ring becomes an
-open 1D domain whose ends let activity leave ([`absorbing_edges`](@ref)); the strips outside the ends are simulated
-but not returned. Integrates to `t_end`, saving every `save_every` from `save_from` (default
+open 1D domain whose ends let activity leave ([`absorbing_edges`](@ref)); the strips
+outside the ends are simulated but not returned. Integrates to `t_end`, saving every `save_every` from `save_from` (default
 0). Returns a NamedTuple with the solution `sol`, grid `g`, steady state `u`, target mode
 `j`, `k`, predicted eigenvalue `λ` and more. `verbose = false` prints nothing, not even the
 progress bar (for sampling many runs). `monitor`: see [`simulate_sheet`](@ref).
