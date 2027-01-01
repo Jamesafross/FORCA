@@ -1,7 +1,7 @@
 # sheet_equations.jl
 # Time simulation of a neural field on a sheet: a square, periodic in both
 # directions, or with absorbing edges (edges.jl)
-# (`make sim MODE=field` with `field.dimension = 2`).
+# (`make sim MODE=space` with `field.dimension = 2`).
 #
 # Same method as the ring (ring_equations.jl). The basis is the product of
 # the ring's real Fourier basis in x and in y; Ŵ depends only on |k|, so each
@@ -107,7 +107,7 @@ given.
 """
 function sheet_rhs(m::Model, p, g::SheetGrid; directions=0, edges=nothing)
     has_delays(m) && error(
-        "A 2D simulation does not support discrete delays x(t - tau); its dispersion relation (make field) does",
+        "A 2D simulation does not support discrete delays x(t - tau); its dispersion relation (make instabilities) does",
     )
     field_dimension(m) == 2 || error("Set field.dimension = 2 to simulate in 2D")
     N, off, inputs = g.N, n_variables(m) * g.N, InputOnSheet[]

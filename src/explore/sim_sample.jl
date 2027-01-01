@@ -41,8 +41,8 @@ end
 Draw `n` parameter sets from `ranges` (Dict name => (lo, hi)), Latin
 hypercube or uniform random. For each: find the homogeneous steady states,
 take the one chosen by `sc["which_state"]`, compute its dispersion relation
-on `fs.ks`, simulate the field on a ring with [`simulate_field`](@ref)
-(settings `sc`, as in `[simulate_field]`; each run gets its own random
+on `fs.ks`, simulate the field on a ring with [`simulate_space`](@ref)
+(settings `sc`, as in `[simulate_space]`; each run gets its own random
 seed) and classify the last `window` time units with
 [`classify_dynamics`](@ref). Runs on all threads.
 
@@ -134,7 +134,7 @@ function simulate_sets(
                         "seed" => seed + i, "save_from" => max(0.0, t_end - window)
                     ),
                 )
-                res = simulate_field(m, pi_, fs, sci; state=u, verbose=false)
+                res = simulate_space(m, pi_, fs, sci; state=u, verbose=false)
                 c = classify_dynamics(res; window, tol, variable)
                 lock(lk) do
                     ex = get!(examples, c.label, Any[])
@@ -197,7 +197,7 @@ end
 `[sim_sample.ranges]` (or `[sample.ranges]`), simulate each as a field on
 a ring and classify the last `window` time units as steady, hopf, turing,
 turing_hopf or irregular ([`sample_dynamics`](@ref)). Ring settings come from
-`[simulate_field]`, overridden by `[sim_sample]`. Saves in
+`[simulate_space]`, overridden by `[sim_sample]`. Saves in
 results/<name>/sim_sample/: sim_samples.csv (one row per set, with the
 simulated and the linear label), counts.txt (simulated against linear
 labels), and with Plots loaded regimes.png (pairs of parameters coloured by
@@ -302,7 +302,7 @@ function _simulate_kept_sets(cfg, m, p, ranges, fs, sc, n, opts)
         join(keep, ", ")
     )
     names, X, screened = sample_regimes(
-        level_from_config(cfg, "field"),
+        level_from_config(cfg, "space"),
         p,
         ranges;
         n=n_screen,

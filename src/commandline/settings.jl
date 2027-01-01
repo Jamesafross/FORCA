@@ -51,7 +51,7 @@ const EXTRA_SETTINGS = Dict(
         Setting("import", "", false, false),
         Setting("from", "", false, false),
     ],
-    "simulate_field" => [
+    "simulate_space" => [
         Setting("which_state", "number of the steady state to start from", false, false),
         Setting("save_from", "save only from this time on", false, false),
         Setting(
@@ -68,6 +68,20 @@ const EXTRA_SETTINGS = Dict(
             false,
         ),
         Setting("sets_file", "sets_by_regime.toml to take the set from", false, false),
+        Setting(
+            "initial",
+            "PDE models: start from these values (a,b) at every point",
+            false,
+            false,
+        ),
+        Setting("mode", "PDE models: the mode that --perturb cos adds", false, false),
+        Setting("t_start", "PDE models: time at the start of the run", false, false),
+        Setting(
+            "colors",
+            "PDE models: reds,greys: a colour gradient for each variable drawn",
+            false,
+            true,
+        ),
     ],
     "continuation" => [
         Setting(
@@ -165,7 +179,6 @@ const EXTRA_SETTINGS = Dict(
     "steady_states" =>
         [Setting("max_iter", "", false, false), Setting("tol", "", false, false)],
     "simulate" => [
-        Setting("mode", "PDE models: the mode to perturb", false, false),
         Setting("seed", "for --perturb random", false, false),
         Setting(
             "lyapunov",
@@ -173,14 +186,6 @@ const EXTRA_SETTINGS = Dict(
             true,
             false,
         ),
-    ],
-    "simulate_space" => [
-        Setting("t_start", "time at the start of the run", false, false),
-        Setting("gif", "also write an animation, pattern.gif", true, false),
-        Setting("gif_frames", "", false, false),
-        Setting("gif_fps", "frames a second", false, false),
-        Setting("show", "a,b: variables to draw", false, true),
-        Setting("colors", "reds,greys: a colour gradient for each of them", false, true),
     ],
     "sample" =>
         [Setting("file", "samples.csv to regroup (default: the newest)", false, false)],

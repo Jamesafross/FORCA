@@ -15,7 +15,7 @@
     @test collect(keys(kept)) == [res[1].label]
     path = save_regime_sets(joinpath(mktempdir(), "sets.toml"), groups)
     @test load_regime_sets(path) == groups
-    # simulate_field.set: pick a set by label and number from the newest file
+    # simulate_space.set: pick a set by label and number from the newest file
     root = mktempdir()
     cfgs = load_config(GAP_II; results_root=root)
     save_regime_sets(

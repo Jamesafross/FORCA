@@ -69,14 +69,14 @@ model = "../models/coat-patterns.yaml"
 [parameters]             # replace the defaults of the model file
 b = 1.0
 
-[continuation]           # forca field: the parameter to vary, and its range
+[continuation]           # forca instabilities: the parameter to vary, and its range
 param1 = "b"
 range1 = [0.5, 2.0]
 
 [field]
 k_max = 2.0              # finest pattern to test: a wavelength of 2 pi/k_max
 
-[field_scan]
+[instabilities]
 n2 = 0                   # vary one parameter only
 
 [simulate]               # forca sim space
@@ -110,12 +110,12 @@ to smooth things out, makes the pattern.
 ## Step 2: when does the pattern disappear?
 
 ```
-$ forca field
+$ forca instabilities
 Instabilities of the homogeneous state along b:
   Turing (static pattern)        at b = 1.55811   k_c = 0.6188   ω_c = 0
 ```
 
-`forca field` varies `param1` and finds where patterns start to grow. Below
+`forca instabilities` varies `param1` and finds where patterns start to grow. Below
 ``b = 1.558`` they do, above it the coat stays plain. `forca check b=1.7` agrees:
 its growth is negative.
 
@@ -125,7 +125,7 @@ Forca's value is a little lower because the pattern has to fit into the square.
 
 ## Step 3: spots and stripes
 
-`forca check` and `forca field` tell you that a pattern grows, but not what it
+`forca check` and `forca instabilities` tell you that a pattern grows, but not what it
 looks like. For that, simulate it. Each run takes about a minute:
 
 ```

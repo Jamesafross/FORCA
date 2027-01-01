@@ -41,7 +41,7 @@ end
 """
     classify_dynamics(res; window = Inf, variable = nothing, tol = 1e-4)
 
-What a field simulation from [`simulate_field`](@ref) is doing over its
+What a field simulation from [`simulate_space`](@ref) is doing over its
 last `window` time units, from one variable (default: the model's first
 `record` variable). Writing u(x, t) = μ(t) + P(x, t), with μ the spatial
 mean:

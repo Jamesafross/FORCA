@@ -102,7 +102,7 @@ so in stripes the plants survive on less rain.
   there, so the uniform state is no longer steady, and Forca looks for the steady profile
   instead. With `dirichlet`, a variable that is carried along but doesn't diffuse only
   feels the value at the wall where it flows in.
-- *Growth rates.* `check`, `field`, `onset` and the other commands that work with wavenumbers need
+- *Growth rates.* `check`, `instabilities`, `onset` and the other commands that work with wavenumbers need
   `boundary: periodic` and one dimension, and say so otherwise. If everything drifts at the
   same speed no growth rate changes: it is the same system seen from a moving frame.
   Differences in speed are what can make a uniform state unstable.
@@ -151,7 +151,8 @@ of `true` and `false` ([`SpaceGrid`](@ref)).
 
 ### Releases, start time and GIFs
 
-`make sim MODE=space` has settings of its own in the parameter file:
+The settings of `make sim MODE=space` are in a section of the parameter file (`t_end`,
+`save_every`, `initial` and the others of `[simulate]` can be given here too, and then win):
 
 ```toml
 [simulate_space]
@@ -189,7 +190,7 @@ many points are enough.
 - `make check`: the homogeneous steady states, and for each the
   fastest-growing spatial mode the domain supports (Neumann: k = nπ/L,
   periodic: 2πn/L) from the exact dispersion relation λ(k) = eig(J − D k²).
-- `make field`: dispersion curves and the onset of Turing, Hopf and
+- `make instabilities`: dispersion curves and the onset of Turing, Hopf and
   Turing–Hopf instabilities along `param1`, and the onset map in
   (`param1`, `param2`), as for neural fields.
 - `make continue`: continuation on the grid ([`explore_space`](@ref)). Every
@@ -268,10 +269,10 @@ The dispersion relation then includes both: at each wavenumber the field is
 a linear DDE ẋ = M₀x + Σ Mⱼ x(t − τⱼ) ([`field_system`](@ref)), whose
 rightmost roots come from the same collocation and Newton steps
 ([`field_eigen`](@ref)). Every field command uses them (`make check`,
-`make field`, sampling, the pipeline), and `make sim MODE=field` simulates
+`make instabilities`, sampling, the pipeline), and `make sim MODE=space` simulates
 the field on a ring with DelayDiffEq.
 
 ```
-make field PARAMS=examples/params/delayed-neural-field.toml
-make sim MODE=field PARAMS=examples/params/delayed-neural-field.toml SET="kappa=4.0"
+make instabilities PARAMS=examples/params/delayed-neural-field.toml
+make sim MODE=space PARAMS=examples/params/delayed-neural-field.toml SET="kappa=4.0"
 ```

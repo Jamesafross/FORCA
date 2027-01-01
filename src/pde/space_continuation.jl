@@ -522,16 +522,34 @@ end
 """
     run_space_simulation(cfg)
 
-`make sim MODE=space`: simulate a PDE model with `[parameters]`,
-`[simulate]`, `[space]` and `[simulate_space]` (start time, releases,
-colours, GIF: [`SpaceRunSettings`](@ref)). Prints how the run ended and saves the final
+`make sim MODE=space`: simulate a model in space. The model file decides how: a model with a
+`space` section is a PDE ([`run_pde_simulation`](@ref)), one with a `field` section a neural
+field ([`run_field_simulation`](@ref)).
+"""
+function run_space_simulation(cfg)
+    m = cfg["_model"]
+    is_pde(m) && return run_pde_simulation(cfg)
+    isempty(m.inputs) &&
+        isempty(m.diffusion) &&
+        error(
+            "Model \"$(m.name)\" has no space: give its model file a `space` section (a PDE) or a `field` section (a neural field), or simulate it at a point with make sim",
+        )
+    return run_field_simulation(cfg)
+end
+
+"""
+    run_pde_simulation(cfg)
+
+Simulate a PDE model with `[parameters]`, `[space]` and `[simulate_space]` (length of the run,
+start, releases, colours, GIF: [`SpaceRunSettings`](@ref)). Settings that
+`[simulate_space]` leaves out are taken from `[simulate]`. Prints how the run ended and saves the final
 profile (final.csv), the space–time data of the first record variable (1D:
 spacetime.csv) and, with Plots, a figure in results/<name>/simulate_space/
 (and pattern.gif, the run as an animation, with `gif = true`).
 """
-function run_space_simulation(cfg)
+function run_pde_simulation(cfg)
     m, p = cfg["_model"], model_params(cfg)
-    sc = _section(cfg, "simulate")
+    sc = pde_sim_settings(cfg)
     run = space_run_settings(cfg)
     drawn = isempty(run.show) ? m.record[1:min(2, end)] : run.show
     # a wrong name is an error now, not after the run

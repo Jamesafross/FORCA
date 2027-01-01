@@ -213,6 +213,9 @@ function space_grid(cfg::AbstractDict, p=model_params(cfg))
     )
 end
 
+"Whether `m` is a PDE: it has a `space` section, and no inputs through kernels."
+is_pde(m::Model) = !isnothing(m.space) && isempty(m.inputs)
+
 "Domain length of a PDE model at parameters `p`."
 function domain_length(m::Model, p)
     return (m.space.length isa Symbol ? getproperty(p, m.space.length) : m.space.length)
@@ -248,12 +251,12 @@ end
 
 The method-of-lines system of PDE model `m` on grid `g`. Models with
 nonlocal field inputs are refused: simulate those on a ring with
-`make sim MODE=field`.
+`make sim MODE=space`.
 """
 function grid_model(m::Model, g::SpaceGrid)
     isempty(m.inputs) || error(
         "Model \"$(m.name)\" has nonlocal field inputs: grids support local reaction–diffusion " *
-        "models; use the ring simulation (make sim MODE=field) and the field analysis for neural fields",
+        "models; use the ring simulation (make sim MODE=space) and the field analysis for neural fields",
     )
     m.advection[2] &&
         g.dims == 1 &&

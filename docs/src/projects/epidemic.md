@@ -121,10 +121,10 @@ A front has a second way to be unstable on a square: it could buckle. Let the
 infection in at three places, so that the front starts with bumps:
 
 ```
-$ forca sim space epidemic-sheet --gif
+$ forca sim space epidemic-2d --gif
 ```
 
-![A front with bumps evens out](../assets/projects/epidemic_sheet.png)
+![A front with bumps evens out](../assets/projects/epidemic_2d.png)
 
 The bumps even out. A part that lags behind has infected neighbours on more sides
 and catches up. That is no accident of these numbers. A ripple of wavenumber
@@ -133,7 +133,7 @@ the variables diffuse equally fast. **With equal diffusion, a straight front or
 wave that is stable in 1D is stable in 2D as well.** Buckling needs
 variables that spread at different speeds.
 
-`epidemic-sheet.toml` uses the same model file. `[space] dimensions = 2` makes the
+`epidemic-2d.toml` uses the same model file. `[space] dimensions = 2` makes the
 domain a square.
 
 ## Step 2: an epidemic that comes back
@@ -251,7 +251,7 @@ again after that, because more and more of the country has its epidemic at the s
   at ``2\sqrt{0.1 \cdot 52 \cdot 2} = 6.45``. The simulation gives 6.53, because this front is steeper and the grid is a
   little coarse for it; `--points 1500` gets closer.
 - No loss of immunity in our lifetime: `forca sim space epidemic T=1000`. One front, and nothing behind it.
-- Is the immunity long enough for waves? `forca field epidemic-waves --param1 T --range1 0.1,1.5`
+- Is the immunity long enough for waves? `forca instabilities epidemic-waves --param1 T --range1 0.1,1.5`
   finds that the oscillation starts at ``T = 0.374`` years.
 - Let the infected people stay at home: that needs an equation for each group, since
   ``S + I + R`` is then no longer the same everywhere.

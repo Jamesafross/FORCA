@@ -2,7 +2,7 @@
 # Time simulation of a neural field model on a ring (periodic 1D domain), or
 # on a line with absorbing edges (edges.jl),
 # with the same kernels, delays and parameters as the stability analysis in
-# field.jl (`make sim MODE=field`).
+# field.jl (`make sim MODE=space`).
 #
 # Method (pseudo-spectral, exact in the linear part):
 # - every model variable lives on a grid x_j = jL/N;

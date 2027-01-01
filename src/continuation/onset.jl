@@ -359,7 +359,7 @@ function load_set(cfg, section)
     spec = string(get(sec, "set", ""))
     isempty(spec) || println("Set: ", use_set!(cfg, spec))
     m, p = cfg["_model"], model_params(cfg)
-    L = level_from_config(cfg, is_spatial(m) ? "field" : "mass")
+    L = level_from_config(cfg, is_spatial(m) ? "space" : "point")
     states = level_states(L, p)
     isempty(states) && error("This set has no steady state")
     probes = [level_probe(L, u, p) for u in states]

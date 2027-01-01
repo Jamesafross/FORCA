@@ -1,5 +1,5 @@
 # The epidemic on a square, 900 km wide, that arrives at three places on its left border.
-#   forca sim space epidemic-sheet
+#   forca sim space epidemic-2d
 model = "../models/epidemic.yaml"
 
 [parameters]

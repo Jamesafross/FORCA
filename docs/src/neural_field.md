@@ -53,5 +53,5 @@ forca sim bank:stripes --gif                      # stripes grow out of the unif
 forca sim bank:stripes --2d                       # the same set in 2D
 forca continue all bank:stripes --vary etaE       # the branch they lie on
 
-forca field neural-field-shunting                 # where Turing–Hopf waves start
+forca instabilities neural-field-shunting         # where Turing–Hopf waves start
 ```
