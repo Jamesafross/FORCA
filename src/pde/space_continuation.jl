@@ -81,7 +81,8 @@ function _grid_opts(G::GridModel, prange, s::ContinuationSettings, sp::SpaceSett
     o = ContinuationPar(;
         p_min=prange[1],
         p_max=prange[2],
-        ds=s.ds,
+        ds=clamp(s.ds, s.dsmin, s.dsmax),
+        dsmin=s.dsmin,
         dsmax=s.dsmax,
         max_steps=s.max_steps,
         detect_bifurcation=3,
@@ -146,7 +147,7 @@ function explore_space(
                 opts;
                 bothside=Val(true),
                 normC=norminf,
-                callback_newton=StaysOnBranch(),
+                callback_newton=NewtonContracts(; rate=settings.newton_rate),
                 verbosity=settings.verbosity,
             )
         end
@@ -172,7 +173,7 @@ function explore_space(
                 δp=0.005,
                 ampfactor=1.0,
                 normC=norminf,
-                callback_newton=StaysOnBranch(),
+                callback_newton=NewtonContracts(; rate=settings.newton_rate),
                 verbosity=settings.verbosity,
                 bothside=Val(true),
             )

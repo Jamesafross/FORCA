@@ -491,3 +491,81 @@ end
     # the cusp in (P, Q) does not depend on the Q the curve was found at
     @test cusps[1] ≈ cusps[2] atol = 1e-4
 end
+
+@testset "no jumps at large steps, and sharp turns are followed" begin
+    # At these steps a jump can be shorter than the step, so its length does not show it
+    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    m = cfg["_model"]
+    settings = Forca.setproperties(Forca.continuation_settings(cfg); dsmax=0.1)
+    for (change, n_hopf) in ((Q=0.0,) => 1, (Q=-0.5,) => 1, (Q=-0.1,) => 1, (Q=0.4,) => 2)
+        p = model_params(m; change...)
+        b = only(Forca.equilibrium_branches(m, p, "P", (0.0, 2.5); settings))
+        @test count(s -> s.type == :fold, b.specialpoint) == 2
+        @test count(s -> s.type == :hopf, b.specialpoint) == n_hopf
+    end
+
+    turning(equation) = load_model(tmp_model("""
+                           name: turning
+                           parameters:
+                             a: 0.5
+                           variables:
+                             x: [-3.0, 3.0]
+                           equations:
+                             x: $equation
+                           """))
+    # folds much sharper than a step, at the steps of the example
+    settings = Forca.continuation_settings(cfg)
+    for (equation, folds) in (
+        "a + 0.01*x - x^3" => [-3.849e-4, 3.849e-4],
+        "a - 20*sqrt(x^2 + 1e-4)" => [0.2],
+        "a + tanh(x/0.01) - 2*x" => [-0.93709, 0.93709],
+    )
+        t = turning(equation)
+        b = only(Forca.equilibrium_branches(t, model_params(t), "a", (-2.0, 2.0); settings))
+        @test sort([s.param for s in b.specialpoint if s.type == :fold]) ≈ folds rtol = 1e-3
+    end
+end
+
+@testset "a branch that stops inside the range says so" begin
+    # a corner: no step leads round it
+    m = load_model(tmp_model("""
+           name: corner
+           parameters:
+             a: 0.5
+           variables:
+             x: [-2.0, 2.0]
+           equations:
+             x: a - 5*abs(x)
+           """))
+    branches(settings) =
+        Forca.equilibrium_branches(m, model_params(m), "a", (-1.0, 1.0); settings)
+    from_here = ContinuationSettings(; n_seeds=1)
+    b = @test_logs (:warn, r"stopped at a = .*continuation.dsmin=1.0e-6") match_mode = :any begin
+        branches(from_here)
+    end
+    stop(bs) = minimum(minimum(x.param) for x in bs)
+    @test 0 <= stop(b) < 0.02
+    # smaller steps come closer
+    closer = Forca.setproperties(from_here; dsmin=1e-7)
+    @test stop(branches(closer)) < stop(b)
+    # a largest step below the initial one is possible
+    short = Forca.setproperties(from_here; dsmax=0.005)
+    @test length(first(branches(short))) > length(first(b))
+end
+
+@testset "cycles between two Hopf points are followed from one to the other" begin
+    # They used to jump onto the steady state some way before the second Hopf point
+    cfg = load_config(
+        joinpath(ROOT, "examples", "params", "wilson-cowan.toml"); overrides=["c1=15"]
+    )
+    settings = Forca.continuation_settings(cfg)
+    r = explore(cfg["_model"], model_params(cfg); param1="P", range1=(0.0, 2.5), settings)
+    hopfs = sort([o.from.param for o in r.orbits])
+    @test length(hopfs) == 2
+    for o in r.orbits
+        ends = extrema(o.branch.values)
+        @test ends[1] ≈ hopfs[1] atol = 2e-3
+        @test ends[2] ≈ hopfs[2] atol = 2e-3
+        @test isempty(o.branch.events)
+    end
+end

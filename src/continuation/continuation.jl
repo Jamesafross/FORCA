@@ -23,7 +23,13 @@ Numerical settings for [`explore`](@ref). All can be set in the
 
 - `n_seeds = 9`: values of the main parameter at which all steady states are
   searched for (more seeds = more chance to find isolated branches)
-- `ds = 0.01`, `dsmax = 0.1`: initial and maximum continuation step
+- `ds = 0.01`, `dsmax = 0.1`, `dsmin = 1e-4`: initial, largest and smallest continuation
+  step. A branch stops where even a step of `dsmin` fails, and a warning says where
+- `newton_rate = 0.25`: a step is refused, and tried again with half the length, when a
+  Newton correction is more than this fraction of the one before: the sign of a jump to
+  another branch. `inf` accepts every step that converges
+- `newton_rate_po = 0.5`: the same along periodic-orbit branches. Next to a Hopf point
+  Newton halves the error at best, so a smaller value stops them there
 - `max_steps = 2000`: steps per equilibrium branch
 - `max_steps_codim2 = 2000`: steps per fold / Hopf curve
 - `periodic_orbits = true`: continue periodic orbits from every Hopf point
@@ -49,6 +55,9 @@ Base.@kwdef struct ContinuationSettings
     n_seeds::Int = 9
     ds::Float64 = 0.01
     dsmax::Float64 = 0.1
+    dsmin::Float64 = 1e-4
+    newton_rate::Float64 = 0.25
+    newton_rate_po::Float64 = 0.5
     max_steps::Int = 2000
     max_steps_codim2::Int = 2000
     periodic_orbits::Bool = true
@@ -78,7 +87,7 @@ function continuation_settings(cfg)
             kw[Symbol(k)] = Int(e[k])
         end
     end
-    for k in ("ds", "dsmax", "dsmax_po")
+    for k in ("ds", "dsmax", "dsmin", "newton_rate", "newton_rate_po", "dsmax_po")
         if haskey(e, k)
             kw[Symbol(k)] = Float64(e[k])
         end
@@ -98,7 +107,8 @@ function opts_eq(prange, s, n)
     return ContinuationPar(;
         p_min=prange[1],
         p_max=prange[2],
-        ds=s.ds,
+        ds=clamp(s.ds, s.dsmin, s.dsmax),
+        dsmin=s.dsmin,
         dsmax=s.dsmax,
         max_steps=s.max_steps,
         detect_bifurcation=3,
@@ -114,7 +124,8 @@ function opts_codim2(prange2, s, n)
     return ContinuationPar(;
         p_min=prange2[1],
         p_max=prange2[2],
-        ds=s.ds,
+        ds=clamp(s.ds, s.dsmin, s.dsmax),
+        dsmin=s.dsmin,
         dsmax=s.dsmax,
         max_steps=s.max_steps_codim2,
         detect_bifurcation=1,
@@ -126,7 +137,7 @@ end
 function opts_po(prange, s, n)
     return ContinuationPar(
         opts_eq(prange, s, n);
-        ds=1e-3,
+        ds=max(1e-3, s.dsmin),
         dsmax=s.dsmax_po,
         max_steps=s.max_steps_po,
         detect_bifurcation=0,
@@ -263,45 +274,48 @@ end
 # --------------------------------------------------------------------------
 
 """
-    StaysOnBranch()
+    NewtonContracts(; rate = 0.25, also = nothing)
 
-A Newton callback for `continuation` that refuses a step which lands on another branch.
+A Newton callback for `continuation` that refuses a step on which Newton does not converge
+fast, which keeps a branch from jumping to another one.
 
 The equations of a step only ask for a solution in the plane at the end of the step along
-the predicted direction. Other branches cross that plane too, and near a fold Newton can
-converge to one of them. A step along the branch is corrected by little compared with its
-length, so one that is corrected by more than its length is refused. BifurcationKit then
-tries it again, shorter. A correction below a quarter of `dsmax` is always accepted: in a
-sharp bend the direction, the line through the last two points, is off however short the
-step.
+the predicted direction. Other branches cross that plane too. From a prediction close to its
+own branch Newton converges quadratically: each correction is a small fraction of the one
+before. On the way to another branch it wanders first. So a step is refused as soon as a
+correction is more than `rate` times the one before, and BifurcationKit tries it again with
+half the length. This compares corrections only with each other, so there is no length in it
+that would have to suit the model. It also stops a Newton iteration that runs away, before
+its linear equations become singular.
 
-Newton is also stopped as soon as it is ten times further away than that: where it runs
-away, the linear equations can become singular, and that error would end the whole branch.
-
-Not for branches of limit cycles: there it refuses good steps as well (Morris–Lecar), and
-the branch then turns back on itself.
+`also` is a second callback that has to agree.
 """
-mutable struct StaysOnBranch
-    start::Vector{Float64}        # the last point: the solution, then the parameter
-    predicted::Vector{Float64}    # where the direction leads
+mutable struct NewtonContracts{F}
+    rate::Float64
+    also::F
+    last::Vector{Float64}    # the last iterate: the solution, then the parameter
+    correction::Float64      # how far it was from the one before
 end
 
-StaysOnBranch() = StaysOnBranch(Float64[], Float64[])
+NewtonContracts(; rate=0.25, also=nothing) = NewtonContracts(rate, also, Float64[], Inf)
 
-function (stays::StaysOnBranch)(s; fromNewton=false, kwargs...)
+function (check::NewtonContracts)(s; fromNewton=false, kwargs...)
+    isnothing(check.also) || check.also(s; fromNewton, kwargs...) || return false
     fromNewton && return true     # at the ends of the range: the parameter is fixed
+    # the last call of a step repeats the last iterate, without z0
+    hasproperty(s, :z0) || return check.correction < Inf || s.step == 0
+    now = [_flat_solution(s.x); s.p]
     if s.step == 0
-        # the last call of a step does not have z0
-        if hasproperty(s, :z0)
-            stays.start = [_flat_solution(s.z0.u); s.z0.p]
-            stays.predicted = [_flat_solution(s.x); s.p]
-        end
+        check.last, check.correction = now, Inf
         return true
     end
-    correction = _step_length([_flat_solution(s.x); s.p], stays.predicted)
-    allowed = max(_step_length(stays.predicted, stays.start), s.contparams.dsmax / 4)
-    converged = s.residual <= s.contparams.newton_options.tol
-    return correction <= (converged ? allowed : 10 * allowed)     # false for NaN
+    correction = _step_length(now, check.last)
+    # below this a correction is rounding error
+    rounding = 1e-7 * (1 + _step_length(now, zero(now)))
+    fast = correction <= max(check.rate * check.correction, rounding)
+    check.last = now
+    check.correction = fast ? correction : Inf
+    return fast && isfinite(correction)
 end
 
 # The numbers of a solution one after the other. On a curve of folds or Hopf points a
@@ -345,14 +359,31 @@ function equilibrium_branches(
                     opts;
                     bothside=Val(true),
                     normC=norminf,
-                    callback_newton=StaysOnBranch(),
+                    callback_newton=NewtonContracts(; rate=settings.newton_rate),
                     verbosity=settings.verbosity,
                 )
             end
-            isnothing(br) || push!(branches, _mark_turning_points!(br))
+            isnothing(br) && continue
+            _warn_where_stuck(br, name, prange, settings)
+            push!(branches, _solve_for_folds!(_mark_turning_points!(br), m, settings))
         end
     end
     return branches
+end
+
+# Say where a branch of steady states stopped because no step was accepted, and how to go on
+function _warn_where_stuck(br, name, prange, settings)
+    br.retcode == BK.ReturnCode.DsLessThanMin || return nothing
+    ends = unique([first(br.branch.param), last(br.branch.param)])
+    for v in filter(v -> minimum(prange) < v < maximum(prange), ends)
+        v = round(v; sigdigits=6)
+        @warn "A branch of steady states stopped at $name = $v: no step was accepted, down to " *
+            "$(settings.dsmin). To carry on from there, with smaller steps: $name=$v " *
+            "continuation.n_seeds=1 continuation.dsmin=$(settings.dsmin / 100). If the model " *
+            "has a corner there, start from a value on the other side of it. To accept every " *
+            "step that converges: continuation.newton_rate=inf"
+    end
+    return nothing
 end
 
 # A simple real eigenvalue crossing zero is reported by BifurcationKit as a branch point
@@ -378,6 +409,28 @@ function _mark_turning_points!(br)
         end
     end
     deleteat!(br.specialpoint, drop)
+    return br
+end
+
+# Put the folds of a branch exactly where they are. BifurcationKit estimates them from the
+# points around them, so that the last digits depend on where the steps happen to land.
+function _solve_for_folds!(br, m::Model, settings)
+    for (i, sp) in pairs(br.specialpoint)
+        sp.type == :fold || continue
+        found = try
+            BK.newton(br, i; start_with_eigen=true, normN=norminf)
+        catch err
+            err isa InterruptException && rethrow()
+            continue     # the estimate stays
+        end
+        solution = _flat_solution(found.u)
+        u, value = solution[1:(end - 1)], solution[end]
+        moved = _step_length([u; value], [sp.x; sp.param])
+        BK.converged(found) && moved < settings.dsmax || continue
+        br.specialpoint[i] = setproperties(
+            sp; x=u, param=value, printsol=recorder(m)(u, value)
+        )
+    end
     return br
 end
 
@@ -449,7 +502,7 @@ function explore(
                     bothside=Val(true),
                     bdlinsolver=MatrixBLS(),
                     normC=norminf,
-                    callback_newton=StaysOnBranch(),
+                    callback_newton=NewtonContracts(; rate=settings.newton_rate),
                     verbosity=settings.verbosity,
                 )
             end
@@ -512,7 +565,7 @@ function explore(
                     o2;
                     detect_codim2_bifurcation=2,
                     normC=norminf,
-                    callback_newton=StaysOnBranch(),
+                    callback_newton=NewtonContracts(; rate=settings.newton_rate),
                     verbosity=settings.verbosity,
                 )
             end
