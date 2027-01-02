@@ -99,7 +99,7 @@ const EXTRA_SETTINGS = Dict(
         ),
         Setting(
             "from",
-            "pattern, cycle, wave, all: continue only from these points, e.g. T1 or H1,T2; wave: or from \"set\", a wave simulated there",
+            "pattern, cycle, wave, all: continue only from these points, e.g. T1 or H1,T2; cycle, all, wave: or from \"set\", a cycle or wave simulated there",
             false,
             false,
         ),
@@ -159,6 +159,18 @@ const EXTRA_SETTINGS = Dict(
         Setting(
             "period_doublings",
             "how many period doublings in a row to follow (default 3; 0: only mark them)",
+            false,
+            false,
+        ),
+        Setting(
+            "search_cycles",
+            "cycle, all: also look for limit cycles by simulation, such as isolas, at this many values of the parameter (default 0)",
+            false,
+            false,
+        ),
+        Setting(
+            "search_starts",
+            "runs at each of those values, from different states (default 6)",
             false,
             false,
         ),

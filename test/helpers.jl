@@ -157,7 +157,9 @@ function check_results(res)
         for key in ("values", "max", "min", "mean"), v in values(get(b, key, Dict()))
             @test length(v) == n
         end
-        @test b["type"] == "steady" || b["from"] == "set" || haskey(d["points"], b["from"])
+        @test b["type"] == "steady" ||
+            b["from"] in ("set", "simulation") ||
+            haskey(d["points"], b["from"])
     end
     @test all(haskey(d["branches"], q["branch"]) for q in values(d["points"]))
     @test all(length(c["param"]) == length(c["param2"]) > 0 for c in values(d["curves"]))

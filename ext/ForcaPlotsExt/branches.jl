@@ -222,8 +222,14 @@ function _onset_marks!(B::_BranchPlot)
     end
 end
 
-# Where limit cycles end with an infinite period, and where their period doubles
+# Where limit cycles end with an infinite period, and where their period doubles; and the
+# names of the branches that were found by simulation, which start at no point with a name
 function _cycle_marks!(B::_BranchPlot, cycles)
+    for q in cycles
+        isnan(q.cycle.found_at) && continue
+        i = argmax(q.cycle.high[:, 1])
+        push!(B.marks, (q.name, q.cycle.values[i], q.cycle.high[i, 1]))
+    end
     for q in cycles, (i, e) in enumerate(q.cycle.events)
         e.type in (:snic, :homoclinic, :pd) || continue
         name, text, marker, colour = if e.type == :pd

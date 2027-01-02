@@ -24,6 +24,7 @@ Each folder holds a model with the settings of every command in one file, `NAME.
 | `predator-prey` | several steady states, and oscillations |
 | `fitzhugh-nagumo`, `morris-lecar`, `wilson-cowan` | neurons and populations of them |
 | `lorenz`, `roessler` | chaos |
+| `neural-mass` | two neural masses with an [isola](../docs/src/continuation.md#isolas) of cycles |
 
 **Delays and space**: [delays](../docs/src/delays.md), [PDEs](../docs/src/space.md)
 

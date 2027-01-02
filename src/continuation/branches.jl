@@ -422,7 +422,9 @@ every bifurcation with what was `followed`. `set` is the parameter's value in th
 `line` the [`ParameterLine`](@ref) if a second parameter moves with it (then `set` is the
 point of the line nearest the set, on it if `set_on_line`), or `nothing`. `waves` holds the
 travelling waves that were followed ([`WaveBranch`](@ref)), each with the name of the point
-it starts from, or `"set"`. `params` are the parameter values of the set.
+it starts from, or `"set"`. `searched` holds the limit cycles found by simulation, named C1,
+C2, …, and `search` what was tried ([`CycleSearch`](@ref)), or `nothing`. `params` are the
+parameter values of the set.
 """
 struct BranchMap
     model::Model
@@ -434,25 +436,33 @@ struct BranchMap
     line::Union{Nothing,ParameterLine}
     set_on_line::Bool
     waves::Vector{Pair{String,WaveBranch}}
+    searched::Vector{Pair{String,CycleBranch}}
+    search::Union{Nothing,CycleSearch}
     params::Parameters                 # the parameter values of the set
 end
 
 # Every branch of limit cycles that was followed, by name
 function named_cycles(found::BranchMap)
-    return named_cycles([
-        f.point.name => f.cycle for f in found.followed if !isnothing(f.cycle)
-    ])
+    from_hopf = [f.point.name => f.cycle for f in found.followed if !isnothing(f.cycle)]
+    return named_cycles([from_hopf; found.searched])
 end
 
 """
     continue_all(level, p, name, range; kinds = (:turing, :hopf), from = String[], choose = identity,
-                 continuous_k = true, settings, max_steps_pattern = 400, n_harmonics = 16, set_on_line = true)
+                 continuous_k = true, settings, max_steps_pattern = 400, n_harmonics = 16, set_on_line = true,
+                 search_at = Float64[], search_starts = 6, search_time = 2000.0,
+                 search_from = nothing)
 
 Find every bifurcation of the steady states over `range` of parameter `name`, name it
 ([`named_points`](@ref)) and follow the static pattern or limit cycle that starts there, for
 the `kinds` asked for and, if given, only for the names in `from`. `choose` picks among
 those that are left. With [`LinkedParameters`](@ref) `p` a second parameter moves with
 `name`. Returns a [`BranchMap`](@ref).
+
+At each of the values `search_at` of the parameter, limit cycles that are on no branch found
+so far are looked for by simulation, from `search_starts` states for `search_time` time units
+each, and followed ([`search_cycles`](@ref)). The state `search_from`, if given, is one of
+those that the runs start from.
 """
 function continue_all(
     L::Level,
@@ -467,6 +477,10 @@ function continue_all(
     max_steps_pattern=400,
     n_harmonics=16,
     set_on_line=true,
+    search_at=Float64[],
+    search_starts=6,
+    search_time=2000.0,
+    search_from=nothing,
 )
     m = L.model
     lo, hi = Float64.(minmax(range...))
@@ -557,6 +571,23 @@ function continue_all(
         end
         result[q.name] = Followed(q, nothing, cycle, note)
     end
+    searched, search = Pair{String,CycleBranch}[], nothing
+    if !isempty(search_at)
+        others, search = search_cycles(
+            bulk_model(m, p),
+            p,
+            name,
+            (lo, hi),
+            [f.cycle for f in values(result) if !isnothing(f.cycle)];
+            values=search_at,
+            n_starts=search_starts,
+            starts=(q, n, seed) -> _bulk_starts(m, q, n, seed, search_from),
+            t_end=search_time,
+            settings,
+            folds,
+        )
+        searched = ["C$i" => c for (i, c) in enumerate(others)]
+    end
     rest(q) = Followed(
         q, nothing, nothing, get(NOT_FOLLOWED, q.onset.type, "not followed in this run")
     )
@@ -572,8 +603,20 @@ function continue_all(
         p isa LinkedParameters ? getfield(p, :line) : nothing,
         set_on_line,
         Pair{String,WaveBranch}[],
+        searched,
+        search,
         p,
     )
+end
+
+# `n` states spread over the ranges of the variables, as states of the bulk model of `m`; the
+# first of them is `own`, if given
+function _bulk_starts(m::Model, p::Parameters, n, seed, own)
+    states = collect.(eachrow(_starting_points(m, n, seed)))
+    if !isnothing(own)
+        states[1] = own
+    end
+    return isempty(m.inputs) ? states : [_bulk_state(m, p, u) for u in states]
 end
 
 # Whether a uniform state is stable at each point of a pattern's branch, whichever steady
@@ -709,23 +752,34 @@ function _describe_pattern(io::IO, br::PatternBranch, m::Model, v0)
 end
 
 # What may be missing from a branch of limit cycles because of where it stopped, or ""
-function _cycle_warning(c::CycleBranch, name, (lo, hi))
+function _cycle_warning(c::CycleBranch, name, range)
     # found by simulation: only stable ones, as far as they go
-    all(iszero, c.multiplier) && return ""
-    !isempty(c.events) && c.events[end].type in (:snic, :homoclinic) && return ""
-    c.shrank && return ""                              # to nothing, at another Hopf point
-    at, near = c.values[end], 0.01 * (hi - lo)
+    (c.closed || all(iszero, c.multiplier)) && return ""
+    # to nothing, at another Hopf point
+    at_end = c.shrank ? "" : _end_warning(c, lastindex(c.values), name, range)
+    isnan(c.found_at) && return at_end
+    # a branch that was entered at a simulated cycle has another end
+    at_start = c.shrank_back ? "" : _end_warning(c, 1, name, range)
+    return join(filter(!isempty, [at_start, at_end]), " Also, ")
+end
+
+# The same for its end at cycle number `i`, the first or the last
+function _end_warning(c::CycleBranch, i, name, (lo, hi))
+    infinite(e) = e.type in (:snic, :homoclinic) && e.low == c.low[i, :]
+    any(infinite, c.events) && return ""
+    at, near = c.values[i], 0.01 * (hi - lo)
     value = @sprintf("%s = %.6g", name, at)
     if min(at - lo, hi - at) <= near
-        is_stable(c)[end] && return ""
+        is_stable(c)[i] && return ""
         return "the limit cycle was still unstable at the edge of the range, $value. It may turn round and become stable outside: try a wider --range."
     end
     swing = c.high[:, 1] .- c.low[:, 1]
-    swing[end] < 0.05 * maximum(swing) && return ""    # it shrank back to a steady state
+    swing[i] < 0.05 * maximum(swing) && return ""      # it shrank back to a steady state
+    shortest = isnan(c.found_at) ? c.period[1] : minimum(c.period)
     return "the limit cycle was followed only to $value, inside the range, so more of the branch may be missing. " *
            (
-        if c.period[end] > 3 * c.period[1]
-            "Its period grew to $(round(c.period[end], sigdigits = 3)), so it may end there, but it fits neither a SNIC nor a homoclinic orbit."
+        if c.period[i] > 3 * shortest
+            "Its period grew to $(round(c.period[i], sigdigits = 3)), so it may end there, but it fits neither a SNIC nor a homoclinic orbit."
         else
             "Raise --max-steps-po."
         end
@@ -766,21 +820,40 @@ function branch_warnings(found::BranchMap)
     for (nm, w) in found.waves
         isempty(w.warning) || push!(out, "$nm: " * w.warning)
     end
+    isnothing(found.search) || append!(out, found.search.notes)
     return out
 end
 
 function _describe_cycle(io::IO, q, m::Model, name)
     c = q.cycle
     i = argmax(c.high[:, 1] .- c.low[:, 1])
-    @printf(
-        io,
-        "  Limit cycles for %s from %.6g to %.6g, period %.4g at the %s and %.4g at the end of the branch.\n",
-        name,
-        extrema(c.values)...,
-        c.period[1],
-        isempty(q.parent) ? "Hopf point" : "period doubling",
-        c.period[end]
-    )
+    if isnan(c.found_at)
+        @printf(
+            io,
+            "  Limit cycles for %s from %.6g to %.6g, period %.4g at the %s and %.4g at the end of the branch.\n",
+            name,
+            extrema(c.values)...,
+            c.period[1],
+            isempty(q.parent) ? "Hopf point" : "period doubling",
+            c.period[end]
+        )
+    else
+        @printf(
+            io,
+            "  Limit cycles for %s from %.6g to %.6g, period from %.4g to %.4g.\n",
+            name,
+            extrema(c.values)...,
+            extrema(c.period)...
+        )
+        println(
+            io,
+            if c.closed
+                "  An isola: the branch is closed, it comes back to where it began."
+            else
+                "  Followed both ways from the simulated cycle. The branch does not close."
+            end,
+        )
+    end
     @printf(
         io,
         "  Largest swing of %s: from %.5g to %.5g, at %s = %.6g.\n",
@@ -910,14 +983,56 @@ function describe_branches(io::IO, found::BranchMap)
     end
     for q in named_cycles(found)
         on = isempty(q.parent) ? "" : ", on the cycles from $(q.parent)"
-        println(io, "\nFrom ", q.name, on, ":")
+        if isnan(q.cycle.found_at)
+            println(io, "\nFrom ", q.name, on, ":")
+        else
+            @printf(
+                io,
+                "\n%s, found by simulation at %s = %.6g:\n",
+                q.name,
+                found.name,
+                q.cycle.found_at
+            )
+        end
         _describe_cycle(io, q, m, found.name)
     end
     for (nm, w) in found.waves
         println(io, "\nFrom ", nm == "set" ? "the wave at the set" : nm, ":")
         _describe_wave(io, w, m, found.set, found.range)
     end
+    isnothing(found.search) || _describe_search(io, found)
     return _print_warnings(io, branch_warnings(found))
+end
+
+# What the search by simulation did and found
+function _describe_search(io::IO, found::BranchMap)
+    s = found.search::CycleSearch
+    ends = [
+        "$(s.cycle) ended on a limit cycle",
+        "$(s.steady) on a steady state",
+        "$(s.unsettled) on neither (chaos, a torus, or a slow approach)",
+        "$(s.lost) ran away",
+    ]
+    shown = [true, true, s.unsettled > 0, s.lost > 0]
+    println(
+        io,
+        "\nSearched for other limit cycles by simulation at ",
+        found.name,
+        " = ",
+        join((@sprintf("%.6g", v) for v in s.values), ", "),
+        ", $(s.n_starts) run$(s.n_starts == 1 ? "" : "s") each: ",
+        join(ends[shown], ", "),
+        ".",
+    )
+    names = join(first.(found.searched), ", ")
+    println(
+        io,
+        "  ",
+        isempty(names) ? "None found" : "Found $names",
+        " apart from the cycles that were followed already.",
+        " There can be more: a run finds only stable cycles, and only those its start leads to.",
+    )
+    return nothing
 end
 
 "The lines `Warning: …` that end a summary; the browser app shows them above the diagram."
@@ -1159,6 +1274,13 @@ nearest the set unless `from` says otherwise, or, where there is none in the ran
 `n_wavelengths` are as for `pattern`. In a PDE model `k` is 2π divided by the length of the
 domain unless given.
 
+`cycle` and `all` can also look for limit cycles that start at no Hopf point, such as an
+isola, by simulation: with `search_cycles = n` at n values spread over the range, from
+`search_starts` (6) states at each, and with `from = "set"` at the value of the set, where the
+`initial` state of `simulate` is one of the starts if it gives one. A run takes `t_end` of
+`simulate` to settle. Those on no other branch are named C1, C2, …
+([`search_cycles`](@ref)).
+
 Saves summary.txt, results.json (everything in one file, [`save_results`](@ref)),
 points.csv, steady.csv, a pattern_<name>.csv, profile_<name>.csv, cycle_<name>.csv or
 wave_<name>.csv for everything followed, and diagram.png and .pdf in
@@ -1169,6 +1291,8 @@ function run_continue(cfg::AbstractDict, what::Symbol)
     if !isnothing(cfg["_model"].space) && what != :wave
         haskey(_section(cfg, "continuation"), "line") &&
             error("--line does not work with PDE models yet")
+        Int(get(_section(cfg, "continuation"), "search_cycles", 0)) > 0 &&
+            error("--search-cycles does not work with PDE models yet")
         return run_space_continuation(cfg)
     end
     e = _section(cfg, "continuation")
@@ -1249,6 +1373,11 @@ function run_continue(cfg::AbstractDict, what::Symbol)
         tests = follow_waves!(found, L, p, u, e; from)
         return _save_continue(cfg, found, what, tests, p)
     end
+    at_set = what in (:cycle, :all) && "set" in from
+    if at_set
+        from = filter(!=("set"), from)
+    end
+    searches = what in (:cycle, :all) ? _search_options(cfg, m, p, v0, range, at_set) : (;)
     found = continue_all(
         L,
         p,
@@ -1262,12 +1391,19 @@ function run_continue(cfg::AbstractDict, what::Symbol)
             (:turing, :hopf)
         end,
         from,
-        choose=what == :pattern && isempty(from) ? nearest : identity,
+        choose=if at_set && isempty(from)
+            empty                        # only the cycles simulated at the set
+        elseif what == :pattern && isempty(from)
+            nearest
+        else
+            identity
+        end,
         continuous_k,
         settings=continuation_settings(cfg),
         max_steps_pattern=Int(get(e, "max_steps_pattern", 400)),
         n_harmonics=Int(get(e, "n_harmonics", 16)),
         set_on_line=on_line,
+        searches...,
     )
     tests = String[]
     if what == :pattern
@@ -1282,6 +1418,31 @@ function run_continue(cfg::AbstractDict, what::Symbol)
         end
     end
     return _save_continue(cfg, found, what, tests, p)
+end
+
+# The options of `continue_all` for the search for limit cycles by simulation: `at_set` at the
+# value `v0` of the set, and at `search_cycles` values spread over the range
+function _search_options(cfg::AbstractDict, m::Model, p::Parameters, v0, range, at_set)
+    e, simulated = _section(cfg, "continuation"), _section(cfg, "simulate")
+    lo, hi = Float64.(minmax(range...))
+    n = Int(get(e, "search_cycles", 0))
+    search_at = [lo + (i - 0.5) / n * (hi - lo) for i in 1:n]
+    if at_set
+        lo <= v0 <= hi ||
+            error("The value of the set, $v0, is outside the range $lo to $hi")
+        pushfirst!(search_at, v0)
+    end
+    isempty(search_at) && return (;)
+    has_delays(m) && error(
+        "Limit cycles cannot be looked for by simulation in a model with delays x(t - tau) yet (search_cycles, from = \"set\")",
+    )
+    given = at_set && initial_setting(simulated) != "steady_state"
+    return (;
+        search_at,
+        search_starts=max(1, Int(get(e, "search_starts", 6))),
+        search_time=Float64(get(simulated, "t_end", 2000.0)),
+        search_from=given ? initial_state(m, p, simulated) : nothing,
+    )
 end
 
 function _save_continue(cfg::AbstractDict, found::BranchMap, what, tests, p::Parameters)

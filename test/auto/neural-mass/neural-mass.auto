@@ -1,0 +1,11 @@
+# What AUTO does: follow the isola of limit cycles in etaI, once round. No Hopf point leads to it,
+# so AUTO starts from a cycle: isola.dat, one period at etaI = 25, from a simulation
+# (start_cycle.jl). (AUTO's own script language, which is Python.)
+
+# IPS=2: limit cycles; ISP=2 and ILP=1: find their bifurcations and folds. Passing etaI = 25 for
+# the second time, AUTO is back where it began: stop there.
+isola = run(e='neural-mass', dat='isola', NDIM=12, IPS=2, ISP=2, ILP=1, ICP=['etaI', 'period'],
+            parnames={1: 'etaI', 11: 'period'}, DS=0.05, DSMIN=1e-5, DSMAX=1.0, NMX=1000, NPR=0,
+            NTST=100, NCOL=4, EPSL=1e-8, EPSU=1e-8, EPSS=1e-6,
+            UZR={'etaI': 25.0}, STOP=['UZ2'])
+save(isola, 'neural-mass')
