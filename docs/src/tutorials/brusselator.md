@@ -19,7 +19,7 @@ oscillation.
 
 ## Files
 
-`examples/models/brusselator.yaml`:
+`examples/brusselator/brusselator.model.yaml`:
 
 ```yaml
 name: brusselator
@@ -35,10 +35,10 @@ equations:
   y: b*x - x^2*y
 ```
 
-`examples/params/brusselator.toml`:
+`examples/brusselator/brusselator.settings.toml`:
 
 ```toml
-model = "../models/brusselator.yaml"
+model = "brusselator.model.yaml"
 
 [continuation]
 param1 = "b"
@@ -58,7 +58,7 @@ wide, so they are not set here.
 ## Continue
 
 ```
-$ make continue PARAMS=examples/params/brusselator.toml
+$ make continue PARAMS=examples/brusselator/brusselator.settings.toml
 == Equilibrium branches: 1
   branch 1: H1 hopf at b = 2.00005  (ω ≈ 1.0)
 == Codim-2 curves in (b, a): 0 fold, 1 Hopf, 0 switched from codim-2 points
@@ -79,12 +79,12 @@ $ make continue PARAMS=examples/params/brusselator.toml
 
 ## Simulate
 
-`make sim` integrates the model at the parameters of the parameter file,
+`make sim` integrates the model at the parameters of the settings file,
 starting from the steady state plus a small kick along its leading
 eigenvector. Past the Hopf point:
 
 ```
-$ make sim PARAMS=examples/params/brusselator.toml SET="b=2.5"
+$ make sim PARAMS=examples/brusselator/brusselator.settings.toml SET="b=2.5"
 Leading eigenvalue λ = 0.25 -0.96825i (predicted growth rate 0.25)
 Final 50 time units: x in [0.4877, 2.506]
 Oscillating: amplitude(x) = 2.018, period ≈ 6.579
@@ -97,7 +97,7 @@ limit cycle. Its range in ``x``, 0.49 to 2.51, and its period, 6.58, match
 the cycle that the continuation computed at ``b = 2.51`` (0.48 to 2.53,
 period 6.59; see `periodic_orbits.csv`), the pair of green dots there in
 the diagram. Because continuation and simulation read the
-same parameter file, the simulation always runs at exactly the parameters
+same settings file, the simulation always runs at exactly the parameters
 of the diagram it checks.
 
 Next: [predator and prey](@ref tutorial_predator_prey), a model with

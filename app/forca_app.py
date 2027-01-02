@@ -1,8 +1,8 @@
-"""Forca in the browser: choose a project, a parameter file and a parameter set,
+"""Forca in the browser: choose a project, a settings file and a parameter set,
 move the parameters, run a forca command and look at what it made.
 
     forca app                      # or: make app
-    forca app ~/my-models          # list the parameter files of another folder too
+    forca app ~/my-models          # list the settings files of another folder too
 
 Every run is an ordinary `forca` command (shown above the Run button, to copy
 into a terminal), run in a Julia that stays loaded, so its results are the same
@@ -43,16 +43,19 @@ CONTINUE_MODES = {
 
 
 def project_dirs() -> dict[str, list[Path]]:
-    """Projects as name -> folders of their parameter files; the root folder of `forca app FOLDER` first."""
+    """Projects as name -> folders of their settings files; the root folder of `forca app FOLDER` first."""
     out = {}
     root = Path(os.environ.get("FORCA_APP_ROOT", FORCA)).resolve()
     if root != FORCA:
         out[f"Folder {root}"] = [root]
-    out[EXAMPLES] = [FORCA / "params", FORCA / "examples" / "params"]
+    out[EXAMPLES] = [FORCA / "params", *sorted(p for p in (FORCA / "examples").iterdir() if p.is_dir())]
     yours = [Path(p).expanduser().resolve() for p in os.environ.get("FORCA_PROJECTS", "").split(os.pathsep) if p]
     for folder in dict.fromkeys([*yours, FORCA / "projects"]):
-        for p in sorted(folder.glob("*/params")):
-            out.setdefault(p.parent.name, [p])
+        for p in sorted(p for p in folder.glob("*") if p.is_dir()):
+            # settings files next to the models, or in params/ as in projects made for Forca 0.1
+            own = ([p] if any(p.glob("*.settings.toml")) else []) + [d for d in [p / "params"] if d.is_dir()]
+            if own:
+                out.setdefault(p.name, own)
     return out
 
 
@@ -103,7 +106,7 @@ def short(path) -> str:
 
 
 def default_range(name: str, value: float, info: forca.ModelInfo) -> tuple[float, float]:
-    """Range to move a parameter over: [sample.ranges] of the parameter file, or the continuation range, or else around the value."""
+    """Range to move a parameter over: [sample.ranges] of the settings file, or the continuation range, or else around the value."""
     r = info.ranges.get(name) or (info.range1 if name == info.param1 else info.range2 if name == info.param2 else None)
     if r:
         lo, hi = r
@@ -142,28 +145,28 @@ project = st.sidebar.selectbox("Project", list(projects), help="projects/ of the
 folders = projects[project]
 files = param_files(tuple(folders), recursive=project.startswith("Folder "))
 if not files:
-    st.sidebar.error("No parameter files (.toml) here.")
+    st.sidebar.error("No settings files (.toml) here.")
     st.stop()
 default_file = str(FORCA / "params" / "default.toml")
-params_file = st.sidebar.selectbox("Parameter file", files, index=files.index(default_file) if default_file in files else 0,
+params_file = st.sidebar.selectbox("Settings file", files, index=files.index(default_file) if default_file in files else 0,
                                    format_func=lambda p: short(p) if project.startswith("Folder ") else Path(p).name)
 
 bank = forca.bank_sets(params_file)
-OWN = "(the parameter file's values)"
+OWN = "(the settings file's values)"
 set_choice = OWN
 if bank:
     set_choice = st.sidebar.selectbox(
         "Parameter set", [OWN, *[f"bank:{n}" for n in bank]],
         format_func=lambda s: s if s == OWN else f"{s}  ({bank[s[5:]].get('label', '')})",
-        help="Saved sets of bank.toml and bank.local.toml next to the parameter file.")
+        help="Saved sets of bank.toml and bank.local.toml next to the settings file.")
 typed_set = st.sidebar.text_input("Sampled set (optional)", placeholder="turing:1",
-                                  help="label:n of the last `forca explore` with this parameter file; it replaces the set above.")
+                                  help="label:n of the last `forca explore` with this settings file; it replaces the set above.")
 set_name = typed_set.strip() or ("" if set_choice == OWN else set_choice)
 if set_name.startswith("bank:") and set_name[5:] in bank and bank[set_name[5:]].get("note"):
     with st.sidebar.expander("About this set"):
         st.caption(bank[set_name[5:]]["note"])
 
-FROM_FILE = "(the model of the parameter file)"
+FROM_FILE = "(the model of the settings file)"
 model_choice = st.sidebar.selectbox("Model", [FROM_FILE, *model_files(folders)], format_func=lambda p: p if p == FROM_FILE else Path(p).name)
 model = None if model_choice == FROM_FILE else model_choice
 
@@ -172,7 +175,7 @@ try:
         stamp = (mtime(params_file), mtime(model or ""), *(mtime(Path(params_file).parent / b) for b in ("bank.toml", "bank.local.toml")))
         info = describe(params_file, model, set_name, stamp)
 except Exception as err:  # noqa: BLE001  (show Julia's message in the page)
-    st.error(f"Could not load this parameter file, set or model:\n\n{err}")
+    st.error(f"Could not load this settings file, set or model:\n\n{err}")
     st.stop()
 
 kind = "neural field" if info.field else "PDE" if info.space else "ODE"
@@ -197,7 +200,7 @@ changed: list[str] = []
 with left:
     head, reset = st.columns([3, 1])
     head.subheader("Parameters")
-    if reset.button("Reset", key=key + "reset", help="Back to the values of the parameter file (or set)."):
+    if reset.button("Reset", key=key + "reset", help="Back to the values of the settings file (or set)."):
         for name in info.parameters:
             st.session_state.pop(key + "p:" + name, None)
         st.rerun()
@@ -282,7 +285,7 @@ with right:
         mode = st.radio("Simulate", modes, horizontal=True, format_func=names.get, key=key + "smode",
                         index=len(modes) - 1 if info.space else 0)
         args.append(mode)
-        t_end = st.text_input("Length of the run (t_end)", placeholder="the parameter file's", key=key + "tend")
+        t_end = st.text_input("Length of the run (t_end)", placeholder="the settings file's", key=key + "tend")
         if t_end.strip():
             options += ["--t-end", t_end.strip()]
         if mode == "space" and info.field and st.checkbox("In 2D", key=key + "s2d"):
@@ -292,7 +295,7 @@ with right:
 
     elif command == "other":
         typed = st.text_input("forca …", placeholder="explore sample --n 200", key=key + "other",
-                              help="Any forca command; the parameter file, set and parameters above are added.")
+                              help="Any forca command; the settings file, set and parameters above are added.")
         args = shlex.split(typed) if typed.strip() else []
 
     extra = st.text_input("More options", placeholder="--max-steps 500", key=key + "extra",
@@ -316,7 +319,7 @@ with right:
             values = [f"{n}={forca.fmt(st.session_state[key + 'p:' + n])}" for n in params]
             save = ["bank", "add", bank_name.strip(), "-p", params_file, "-m", info.model_file, *values] + (["--note", note] if note else [])
             res = forca.run_command(save, tempfile.mktemp(suffix=".log"))
-            (st.success if res.ok else st.error)(f"Saved \"{bank_name}\" in bank.local.toml next to the parameter file" if res.ok else res.message)
+            (st.success if res.ok else st.error)(f"Saved \"{bank_name}\" in bank.local.toml next to the settings file" if res.ok else res.message)
             describe.clear()
 
 
@@ -356,11 +359,11 @@ if last:
         st.code(last["log"] or "(nothing)", language="text")
 
 root = Path(info.results_root)
-stem = Path(params_file).stem      # results/<parameter file>[__<options>]/<command>/
+stem = Path(params_file).name.removesuffix(".toml").removesuffix(".settings")      # results/<settings file>[__<options>]/<command>/
 folders_found = [f for f in (forca.result_folders(root) if root.is_dir() else [])
                  if f.relative_to(root).parts[0].split("__")[0] == stem]
 if not folders_found:
-    st.info("No results yet for this parameter file: press **Run**.")
+    st.info("No results yet for this settings file: press **Run**.")
     st.stop()
 current = st.session_state.get("folder")
 index = folders_found.index(Path(current)) if current and Path(current) in folders_found else 0

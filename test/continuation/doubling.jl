@@ -1,7 +1,7 @@
 # Cycles of twice the period and the Lyapunov exponent, on the Rössler system.
 
 @testset "period doublings are followed" begin
-    m = load_model(joinpath(pkgdir(Forca), "examples", "models", "roessler.yaml"))
+    m = load_model(model_file("roessler"))
     p = model_params(m)
     settings = Forca.ContinuationSettings(;
         n_seeds=5, dsmax=0.1, dsmax_po=0.2, max_steps_po=60, period_doublings=2
@@ -96,7 +96,7 @@ record: [x]
 end
 
 @testset "Lyapunov exponent" begin
-    m = load_model(joinpath(pkgdir(Forca), "examples", "models", "roessler.yaml"))
+    m = load_model(model_file("roessler"))
     p, u0 = model_params(m), [1.0, 1.0, 0.0]
     λ(a; t_end=1000.0) = lyapunov_exponent(m, Forca.set_param(p, "a", a), u0; t_end)
     # the steady state (the eigenvalue of its Jacobian), a cycle, and chaos (the published

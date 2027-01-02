@@ -3,7 +3,7 @@
 @testset "simulate, save and read back a sheet" begin
     # thesis kernels: the fastest mode has k > 0
     cfg = load_config(
-        joinpath(NF, "params", "neural-field-shunting.toml");
+        settings_file("neural-field-shunting");
         results_root=mktempdir(),
         overrides=[
             "field.dimension=2",

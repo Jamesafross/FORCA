@@ -1,5 +1,5 @@
 # simulate.jl
-# Time simulation of the point model with the SAME parameter file as the
+# Time simulation of the point model with the SAME settings file as the
 # bifurcation runs, e.g. `make sim SET="b=2.5"` to check a point of a
 # diagram.
 

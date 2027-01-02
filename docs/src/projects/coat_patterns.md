@@ -28,7 +28,7 @@ does this.
 
 ## The model file
 
-`projects/example-coat-patterns/models/coat-patterns.yaml`:
+`projects/example-coat-patterns/coat-patterns.model.yaml`:
 
 ```yaml
 name: coat-patterns
@@ -59,12 +59,12 @@ record: [u]           # the one to draw
 Only `dimensions: 2` and `record` are new. `record` lists the variables to
 draw and print.
 
-## The parameter file
+## The settings file
 
-`projects/example-coat-patterns/params/coat-patterns.toml`:
+`projects/example-coat-patterns/coat-patterns.settings.toml`:
 
 ```toml
-model = "../models/coat-patterns.yaml"
+model = "coat-patterns.model.yaml"
 
 [parameters]             # replace the defaults of the model file
 b = 1.0

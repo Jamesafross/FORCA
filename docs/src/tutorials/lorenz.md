@@ -16,7 +16,7 @@ as the bifurcation parameter. The equations are unchanged under
 
 ## Files: choosing what to plot with `record`
 
-`examples/models/lorenz.yaml`:
+`examples/lorenz/lorenz.model.yaml`:
 
 ```yaml
 name: lorenz
@@ -40,10 +40,10 @@ equations:
 (default: the first two). The diagram shows the first one, here ``x``;
 `make diagram ... SET="diagram.y=z"` shows ``z`` instead.
 
-`examples/params/lorenz.toml`:
+`examples/lorenz/lorenz.settings.toml`:
 
 ```toml
-model = "../models/lorenz.yaml"
+model = "lorenz.model.yaml"
 
 [continuation]
 param1 = "rho"
@@ -63,7 +63,7 @@ save_every = 0.01
 ## Continue
 
 ```
-$ make check PARAMS=examples/params/lorenz.toml
+$ make check PARAMS=examples/lorenz/lorenz.settings.toml
 3 steady state(s):
   1:  x = -8.4853  z = 27   growth = +0.09396  UNSTABLE (hopf, ω = 10.19)
   2:  x = 2.4128e-12  z = -9.8669e-12   growth = +11.83  UNSTABLE (real)
@@ -73,7 +73,7 @@ $ make check PARAMS=examples/params/lorenz.toml
 At ``\rho = 28`` every steady state is unstable. To see how that happened:
 
 ```
-$ make continue PARAMS=examples/params/lorenz.toml
+$ make continue PARAMS=examples/lorenz/lorenz.settings.toml
 == Equilibrium branches: 2
   branch 1: B1 bp at rho = 1.0
   branch 2: H2 hopf at rho = 24.7369  (ω ≈ 9.625)
@@ -108,7 +108,7 @@ Past ``\rho = 24.74`` there is no stable steady state and no stable cycle
 nearby: the system goes to the **Lorenz attractor**.
 
 ```
-$ make sim PARAMS=examples/params/lorenz.toml
+$ make sim PARAMS=examples/lorenz/lorenz.settings.toml
 ```
 
 ![Lorenz attractor](../assets/tutorials/lorenz_sim.png)
@@ -124,7 +124,7 @@ them is stable.
 - [The Rössler system](@ref tutorial_roessler) follows a cycle through one period doubling after
   another into chaos.
 - [Model files](../model_files.md) has the full format of a model file.
-- [The parameter file](../parameters.md) lists every setting.
+- [The settings file](../parameters.md) lists every setting.
 - [Continuation](../continuation.md) explains the method and every option of the diagram.
 - [From a sweep to bifurcations](@ref tutorial_sweep) starts from a large model and rough
   bounds, and finds the interesting sets first.

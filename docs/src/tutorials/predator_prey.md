@@ -31,7 +31,7 @@ With ``b = 1`` and ``d = 0.4``: ``x^* = 0.667`` and the Hopf point is at
 
 ## Files
 
-`examples/models/predator-prey.yaml`:
+`examples/predator-prey/predator-prey.model.yaml`:
 
 ```yaml
 name: predator-prey
@@ -53,11 +53,11 @@ equations:
 The expression `feeding` (prey eaten per unit time) appears in both
 equations, so it is written once.
 
-`examples/params/predator-prey.toml` continues in ``K``, follows the Hopf
+`examples/predator-prey/predator-prey.settings.toml` continues in ``K``, follows the Hopf
 point in ``d``, and draws the predator ``y``:
 
 ```toml
-model = "../models/predator-prey.yaml"
+model = "predator-prey.model.yaml"
 
 [continuation]
 param1 = "K"
@@ -73,7 +73,7 @@ y = "y"
 ## Several steady states
 
 ```
-$ make check PARAMS=examples/params/predator-prey.toml
+$ make check PARAMS=examples/predator-prey/predator-prey.settings.toml
 3 steady state(s):
   1:  x = -1.3545e-19  y = -2.4756e-19   growth = +1  UNSTABLE (real)
   2:  x = 0.66667  y = 0.92593   growth = -0.1111  stable
@@ -86,7 +86,7 @@ All three are found (the tiny numbers are zeros to rounding). At
 ## Continue
 
 ```
-$ make continue PARAMS=examples/params/predator-prey.toml
+$ make continue PARAMS=examples/predator-prey/predator-prey.settings.toml
 == Equilibrium branches: 3
   branch 2: B2 bp at K = 0.666677
   branch 3: B1 bp at K = 0.666672

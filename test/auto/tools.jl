@@ -32,11 +32,11 @@ end
     run_forca(params, overrides...)
 
 What `forca continue PARAMS` finds, as a dictionary ([`results_dict`](@ref)), for the
-parameter file examples/params/PARAMS.toml. `overrides` change settings, such as
+settings file PARAMS of examples/. `overrides` change settings, such as
 `"continuation.dsmax=0.5"`.
 """
 function run_forca(params, overrides...)
-    file = joinpath(Forca.EXAMPLES_DIR, "params", params * ".toml")
+    file = Forca.CLI.find_params(params)
     cfg = load_config(file; overrides=collect(String, overrides), results_root=mktempdir())
     return results_dict(redirect_stdout(() -> run_continuation(cfg), devnull))
 end

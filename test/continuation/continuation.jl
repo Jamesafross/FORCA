@@ -13,7 +13,7 @@
     sps = [sp for br in res.equilibria for sp in br.specialpoint if sp.type in (:fold, :bp)]
     @test !isempty(sps) && all(sp -> sp.type == :fold && abs(sp.param) < 1e-3, sps)
     # ... while a pitchfork stays a branch point
-    m = load_model(joinpath(MODELS, "pitchfork.yaml"))
+    m = model("pitchfork")
     res = explore(
         m,
         model_params(m);
@@ -40,7 +40,7 @@
 end
 
 @testset "XPP-style diagram data" begin
-    m = load_model(joinpath(MODELS, "hopf.yaml"))
+    m = model("hopf")
     res = explore(
         m,
         model_params(m);

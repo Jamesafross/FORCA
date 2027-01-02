@@ -10,7 +10,7 @@ of length L, with none surviving outside it:
 ```
 
 ```
-forca use rabbits-foxes-space   # work with params/rabbits-foxes-space.toml from now on
+forca use rabbits-foxes-space   # work with rabbits-foxes-space.settings.toml from now on
 forca check                     # can a few animals settle in this wood?
 forca continue                  # rabbits need L > 3.14, foxes L > 4.95
 forca sim space L=4             # large enough for rabbits, too small for foxes

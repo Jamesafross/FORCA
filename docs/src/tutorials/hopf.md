@@ -21,7 +21,7 @@ the pitchfork of tutorial 2 reappears in the amplitude.
 
 ## Model file: `expressions`
 
-`examples/models/hopf.yaml`:
+`examples/hopf/hopf.model.yaml`:
 
 ```yaml
 name: hopf
@@ -44,12 +44,12 @@ equations:
 can use. They are substituted before Forca differentiates, so the Jacobian
 stays exact.
 
-## Parameter file: a second parameter
+## Settings file: a second parameter
 
-`examples/params/hopf.toml`:
+`examples/hopf/hopf.settings.toml`:
 
 ```toml
-model = "../models/hopf.yaml"
+model = "hopf.model.yaml"
 
 [continuation]
 param1 = "mu"
@@ -75,7 +75,7 @@ Two things are new:
 ## Continue
 
 ```
-$ make continue PARAMS=examples/params/hopf.toml
+$ make continue PARAMS=examples/hopf/hopf.settings.toml
 == Equilibrium branches: 1
   branch 1: H1 hopf at mu = 2.15536e-7  (ω ≈ 1.0)
 == Codim-2 curves in (mu, l1): 0 fold, 1 Hopf, 0 switched from codim-2 points
@@ -96,7 +96,7 @@ multipliers, which Forca computes along the branch. This is a
 To show the amplitude (max − min) instead:
 
 ```
-$ make diagram PARAMS=examples/params/hopf.toml SET="diagram.orbits=amplitude"
+$ make diagram PARAMS=examples/hopf/hopf.settings.toml SET="diagram.orbits=amplitude"
 ```
 
 `make diagram` only redraws from the saved results, so it takes seconds.
@@ -109,7 +109,7 @@ subcritical.
 ## Subcritical
 
 ```
-$ make continue PARAMS=examples/params/hopf.toml SET="l1=1.0"
+$ make continue PARAMS=examples/hopf/hopf.settings.toml SET="l1=1.0"
 ```
 
 ![Subcritical Hopf bifurcation](../assets/tutorials/hopf_subcritical.png)

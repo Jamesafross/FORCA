@@ -25,7 +25,7 @@
 end
 
 @testset "Turing–Hopf (shunting.toml)" begin
-    cfg = load_config(joinpath(NF, "params", "neural-field-shunting.toml"))
+    cfg = load_config(settings_file("neural-field-shunting"))
     m, p = cfg["_model"], model_params(cfg)
     evs = locate_events(field_level(m, field_settings(cfg)), p, "etaE", (0.0, 0.6); n=30)
     @test !isempty(evs)

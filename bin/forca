@@ -12,7 +12,7 @@ fi
 case "$1" in
     setup|app-setup|test|docs)
         exec make --no-print-directory -C "$root" "$1" JULIA="$julia" ;;
-    app)    # forca app [folder whose models and parameter files to list]
+    app)    # forca app [folder whose models and settings files to list]
         folder=$(cd "${2:-$root}" && pwd) || exit 1
         exec make --no-print-directory -C "$root" app ROOT="$folder" JULIA="$julia" ;;
 esac

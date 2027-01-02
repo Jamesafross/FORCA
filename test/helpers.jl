@@ -5,15 +5,13 @@
 using Forca, Test, LinearAlgebra
 
 const ROOT = pkgdir(Forca)
-const MODELS = joinpath(ROOT, "examples", "models")
+# a model or settings file that comes with Forca, by name
+model_file(name) = Forca.resolve_model_path(name, pwd())
+settings_file(name) = Forca.CLI.find_params(name)
 const NF = joinpath(ROOT, "projects", "example-neural-field")
 # the neural field setup of these tests
-const GAP_II = joinpath(NF, "params", "neural-field.toml")
-# a model by name: examples/models or projects/*/models
-model(name; kw...) = load_model(Forca.resolve_model_path(name, pwd()); kw...)
-
-# the files of a folder; a project can do without models/ or params/
-files_in(dir) = isdir(dir) ? readdir(dir; join=true) : String[]
+const GAP_II = settings_file("neural-field")
+model(name; kw...) = load_model(model_file(name); kw...)
 
 # A model file written on the fly
 function tmp_model(text)
@@ -26,7 +24,7 @@ end
 # drives, and A
 const SLOW_MODEL = tmp_model(
     replace(
-        read(joinpath(NF, "models", "gap-ii.yaml"), String),
+        read(model_file("gap-ii"), String),
         "name: gap-ii\n" => "name: slow-field\n",
         "\nparameters:\n" => "\nparameters:\n  tauK: 100.0\n  tauA: 200.0\n  gK: 1.0\n  DK: 1.0\n  DA: 0.5\n",
         "\nexpressions:\n" => "  K:\n    range: [1.0, 100.0]\n    positive: true\n  A: [0.0, 10.0]\n\nexpressions:\n",

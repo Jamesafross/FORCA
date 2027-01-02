@@ -56,7 +56,7 @@ end
 @testset "limit cycles that end with an infinite period" begin
     # Morris–Lecar, class I: the cycles end on the fold of the steady states at I = 39.96
     # when potassium is slow, on a saddle when it is fast
-    file = joinpath(ROOT, "examples", "params", "morris-lecar.toml")
+    file = settings_file("morris-lecar")
     function last_event(phi)
         change = ["gCa=4.0", "V3=12.0", "V4=17.4", "phi=$phi"]
         cfg = load_config(
@@ -260,8 +260,7 @@ end
     # the Hopf of the field at k = 0 and the one of the ordinary model with extra delay
     # variables are the same
     cfg = load_config(
-        joinpath(NF, "params", "neural-field-turing.toml");
-        overrides=["continuation.set=bank:stripes"],
+        settings_file("neural-field-turing"); overrides=["continuation.set=bank:stripes"]
     )
     m, p, L, u = Forca.load_set(cfg, "continuation")
     o = only(filter(o -> o.type == :hopf, find_onsets(L, p, "etaE", u, (0.5, 5.0))))
@@ -287,7 +286,7 @@ end
 @testset "limit cycles on the lower side of a Hopf point (Wilson–Cowan)" begin
     # Small cycles there: started towards the Hopf point the branch fell back onto the
     # steady state
-    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    cfg = load_config(settings_file("wilson-cowan"))
     e = cfg["continuation"]
     res = explore(
         cfg["_model"],
@@ -309,9 +308,7 @@ end
 
 @testset "cycles between two Hopf points are followed from one to the other" begin
     # They used to jump onto the steady state some way before the second Hopf point
-    cfg = load_config(
-        joinpath(ROOT, "examples", "params", "wilson-cowan.toml"); overrides=["c1=15"]
-    )
+    cfg = load_config(settings_file("wilson-cowan"); overrides=["c1=15"])
     settings = Forca.continuation_settings(cfg)
     r = explore(cfg["_model"], model_params(cfg); param1="P", range1=(0.0, 2.5), settings)
     hopfs = sort([o.from.param for o in r.orbits])

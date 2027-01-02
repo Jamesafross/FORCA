@@ -1,6 +1,6 @@
 # command_table.jl
 # Every command with its modes: the summary shown by --help, and the sections of the
-# parameter file whose settings are its options. A setting in two sections of a
+# settings file whose settings are its options. A setting in two sections of a
 # mode belongs to the first one.
 
 """
@@ -154,7 +154,7 @@ const COMMANDS = [
             ) for (m, s) in (
                 "all" => "all three stages",
                 "select" => "sample and save interesting sets",
-                "events" => "steady states and bifurcations near the parameter file",
+                "events" => "steady states and bifurcations near the settings file",
                 "simpast" => "simulate just past each bifurcation",
             )
         ],

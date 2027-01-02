@@ -1,0 +1,22 @@
+# Settings for the model in vegetation-stripes.model.yaml: what the forca commands do with it.
+#
+# Stripes of plants that climb a dry hillside (advection).
+#   forca check vegetation-stripes
+#   forca sim space vegetation-stripes
+#   forca continue wave vegetation-stripes
+model = "vegetation-stripes.model.yaml"
+
+[parameters]
+a = 2.0
+
+[continuation]
+vary = "a"             # the rain
+range = [0.5, 4.0]
+k = 0.377              # six stripes on the hillside: 6 * 2π/L
+
+[simulate]
+which_state = "highest"   # the even cover with more plants
+t_end = 100.0
+save_every = 0.5
+perturb = "random"
+amplitude = 0.01

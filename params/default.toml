@@ -1,4 +1,4 @@
-# Shared parameter file: every command (continuation AND simulation, field
+# Shared settings file: every command (continuation AND simulation, field
 # analysis, sampling, pipeline) reads the model and its parameters from here,
 # so a simulation always uses exactly the parameters of the diagram it checks.
 #
@@ -11,7 +11,7 @@
 # Override single values on the command line, e.g.
 #   make sim SET="b=2.5"
 #   make continue SET="continuation.range1=[1.0,3.0]"
-#   make instabilities PARAMS=examples/params/delayed-neural-field.toml SET="field.kernel=gaussian c=inf"
+#   make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml SET="field.kernel=gaussian c=inf"
 
 model = "brusselator"  # an example model name (make models) or a path to a .yaml file
 
@@ -139,7 +139,7 @@ keep = ["turing", "turing_hopf"]   # screen with the dispersion relation first a
                                    # with these linear labels (exact match; e.g. "hopf" and "local"
                                    # are dropped). keep = [] simulates every random set
 n_screen = 1000      # sets screened first (default 10 × n)
-# good bounds: projects/example-neural-field/params/neural-field-turing.toml (turing)
+# good bounds: projects/example-neural-field/neural-field-turing.settings.toml (turing)
 # ring settings (n_x, domain_length, n_wavelengths, k, which_state) come from [simulate_space]
 
 [sim_sample.ranges]  # any model parameter: name = [lo, hi]  (default: [sample.ranges])

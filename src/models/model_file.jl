@@ -55,6 +55,7 @@ the kernel of field inputs (`Dict("PsiEE" => "gaussian")`, or
 Returns a [`Model`](@ref).
 """
 function load_model(path::AbstractString; kernels=Dict{String,String}())
+    path = CLI.moved_file(path)
     isfile(path) || error("Model file not found: $path")
     y = YAML.load_file(path; dicttype=_YAMLDict)
     y isa AbstractDict || error(
@@ -66,7 +67,7 @@ function load_model(path::AbstractString; kernels=Dict{String,String}())
             y[k] = _YAMLDict()
         end
     end
-    name = String(get(y, "name", splitext(basename(path))[1]))
+    name = String(get(y, "name", CLI.short_name(path)))
     description = String(get(y, "description", ""))
 
     raw_parameters = get(y, "parameters", _YAMLDict())

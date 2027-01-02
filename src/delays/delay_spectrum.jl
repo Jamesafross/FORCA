@@ -30,7 +30,7 @@ Settings of [`delay_eigen`](@ref): number of Chebyshev collocation
 intervals `n_nodes` per maximal delay (more nodes resolve faster
 oscillating modes; 24 is plenty for modes with |λ| τ_max ≲ 40) and the
 number of rightmost eigenvalues polished by Newton's method. Set in the
-`[delays]` section of the parameter file.
+`[delays]` section of the settings file.
 """
 Base.@kwdef struct DelaySpectrumSettings
     n_nodes::Int = 24

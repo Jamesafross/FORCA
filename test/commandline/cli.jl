@@ -44,12 +44,11 @@ using Forca: CLI
         @test parse("sim", "--delays.n-polish", "3").overrides == ["delays.n_polish=3"]
         @test parse("instabilities", "--kernel_PsiEI", "gaussian").overrides ==
             ["field.kernel_PsiEI=gaussian"]
-        # shortcuts, parameter files by name, models
+        # shortcuts, settings files by name, models
         r = parse("regroup", "-p", "neural-field-turing")
         @test (r.command, r.mode, r.params) ==
-            ("explore", "regroup", joinpath(NF, "params", "neural-field-turing.toml"))
-        @test parse("continue", "morris-lecar").params ==
-            joinpath(ROOT, "examples", "params", "morris-lecar.toml")
+            ("explore", "regroup", settings_file("neural-field-turing"))
+        @test parse("continue", "morris-lecar").params == settings_file("morris-lecar")
         @test parse("check", "-m", "gap-all").overrides == ["model=gap-all"]
         @test parse("onset", "turing:1", "--vary", "etaI,etaE").overrides ==
             ["onset.set=turing:1", "onset.vary=etaI,etaE"]
@@ -134,7 +133,7 @@ using Forca: CLI
         @test occursin("replot", message("sim", "replto"))
         @test occursin("parameter set", message("check", "turing:1"))
         @test occursin("forca sim space", message("sim", "MODE=space"))
-        @test occursin("No parameter file", message("sim", "missing.toml"))
+        @test occursin("No settings file", message("sim", "missing.toml"))
         @test occursin("name", message("bank", "add"))
         @test occursin("Two parameter sets", message("sim", "turing:1", "turing:2"))
         r = parse("sim", "t_end=20")
@@ -236,10 +235,7 @@ end
     dir = mktempdir()
     pf = joinpath(dir, "shunting.toml")
     write_param_file(
-        load_config(
-            joinpath(NF, "params", "neural-field-shunting.toml"); overrides=["etaE=0.4"]
-        ),
-        pf,
+        load_config(settings_file("neural-field-shunting"); overrides=["etaE=0.4"]), pf
     )
     sets = joinpath(dir, "sets_by_regime.toml")
     write(sets, "[[turing_hopf]]\netaE = 0.4\nkappavI = 0.5\n")

@@ -19,7 +19,7 @@ The question is how large the wood has to be.
 
 ## The model file
 
-`projects/example-rabbits-foxes-space/models/rabbits-foxes-space.yaml`:
+`projects/example-rabbits-foxes-space/rabbits-foxes-space.model.yaml`:
 
 ```yaml
 name: rabbits-foxes-space
@@ -56,12 +56,12 @@ The equations are the same as before. Two new sections make it a PDE:
 
 The length is a parameter like any other, so it can be varied.
 
-## The parameter file
+## The settings file
 
-`projects/example-rabbits-foxes-space/params/rabbits-foxes-space.toml`:
+`projects/example-rabbits-foxes-space/rabbits-foxes-space.settings.toml`:
 
 ```toml
-model = "../models/rabbits-foxes-space.yaml"
+model = "rabbits-foxes-space.model.yaml"
 
 [parameters]             # replace the defaults of the model file
 L = 7.0

@@ -40,9 +40,8 @@ using SparseArrays: nnz
 end
 
 @testset "squirrels" begin
-    params(name) = joinpath(ROOT, "projects", "example-squirrels", "params", name * ".toml")
     # one wood: the reds disappear where c_G passes K_R/K_G
-    cfg = load_config(params("squirrels"))
+    cfg = load_config(settings_file("squirrels"))
     m, p = cfg["_model"], model_params(cfg)
     e = cfg["continuation"]
     res = explore(

@@ -1,7 +1,7 @@
 # Example projects
 
 Each example is a small, complete project from biology: a folder in
-`projects/` with one model file and one parameter file, and a tutorial here
+`projects/` with one model file and one settings file, and a tutorial here
 that goes through it with the `forca` command. Start with the first one.
 
 | | example | question | what it shows |
@@ -20,7 +20,19 @@ For single kinds of bifurcation, one at a time, see the
 
 ## Your own projects
 
-A project is a folder with `models/` and `params/`. It can be anywhere: put your projects in one folder, say
+A project is a folder with these files:
+
+| file | what it holds |
+|---|---|
+| `NAME.model.yaml` | a model: its equations, and the default values of its parameters |
+| `NAME.settings.toml` | what to do with a model: `model = "NAME.model.yaml"`, parameter values that differ, and the settings of each command |
+| `bank.toml` | saved parameter sets, if you have any ([`forca bank`](../command.md)) |
+
+A model can have several settings files, such as `morris-lecar.settings.toml` and
+`morris-lecar-class1.settings.toml` in `examples/morris-lecar`, and a project can have several
+models. The name before the ending is what you type: `forca continue morris-lecar-class1`.
+
+The folder can be anywhere: put your projects in one folder, say
 `~/my-projects`, and add this line to `~/.bashrc` (or `~/.zshrc`):
 
 ```
@@ -31,11 +43,18 @@ export FORCA_PROJECTS=~/my-projects
 same name). Several folders are separated by `:`. Results go to `results/` in the Forca folder, or to the folder you
 set as `FORCA_RESULTS` in the same way.
 
+### Projects made for Forca 0.1
+
+They keep working as they are, with plain names in two folders, `models/NAME.yaml` and `params/NAME.toml`. To
+change one to the new layout, move the files up into the project's folder, give them the new endings, and change
+`model = "../models/NAME.yaml"` to `model = "NAME.model.yaml"` in the settings files. In `bank.toml` the old
+`model` lines may stay: a model that has moved is found by its name.
+
 ## Adding an example to Forca
 
 1. Copy `projects/example-rabbits-foxes` (or `-space`) to
-   `projects/example-<name>`, and name the two files `<name>.yaml` and
-   `<name>.toml`. `forca use <name>` then finds it. The test suite loads every
+   `projects/example-<name>`, and name the two files `<name>.model.yaml` and
+   `<name>.settings.toml`. `forca use <name>` then finds it. The test suite loads every
    project's files, so nothing has to be registered.
 2. Write its page, `docs/src/projects/<name>.md`, and add it to the list in
    `docs/make.jl` and to the table above.

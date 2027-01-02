@@ -66,13 +66,18 @@ Print the models shipped with Forca (usable as `MODEL=name`): the examples,
 then each project's models under its name.
 """
 function list_models(io=stdout)
-    for dir in model_dirs()
-        dir == first(model_dirs()) ||
-            println(io, "\n", relpath(dirname(dir), dirname(EXAMPLES_DIR)), ":")
-        for f in sort(filter(endswith(".yaml"), readdir(dir)))
-            y = YAML.load_file(joinpath(dir, f))
-            println(io, rpad(splitext(f)[1], 26), get(y, "description", ""))
+    examples = joinpath(EXAMPLES_DIR, "")
+    project = ""
+    for (name, file) in CLI.model_files()
+        folder = dirname(file)
+        if basename(folder) == "models"
+            folder = dirname(folder)
         end
+        if !startswith(file, examples) && folder != project
+            println(io, "\n", relpath(folder, dirname(EXAMPLES_DIR)), ":")
+            project = folder
+        end
+        println(io, rpad(name, 26), get(YAML.load_file(file), "description", ""))
     end
 end
 
@@ -189,8 +194,7 @@ const COMMANDS = Dict(
                 run_pipeline,
                 "select → events → simpast for every selected set, with summary",
             ),
-            "select" =>
-                (run_select, "sample; save interesting sets as parameter files"),
+            "select" => (run_select, "sample; save interesting sets as settings files"),
             "events" =>
                 (run_events, "steady states + bifurcations near PARAMS → events.csv"),
             "simpast" =>
@@ -202,7 +206,7 @@ const COMMANDS = Dict(
         Dict(
             "list" => (
                 run_bank_list,
-                "the saved parameter sets of this parameter file's bank",
+                "the saved parameter sets of this settings file's bank",
             ),
             "import" => (
                 run_bank_import,
@@ -261,7 +265,7 @@ end
     config_from_args(args; default_params, results_root)
 
 Turn command-line arguments into a config. An argument ending in `.toml`
-with no `=` is the parameter file, and so is an existing file (the results
+with no `=` is the settings file, and so is an existing file (the results
 folder `rabbits-foxes__m=1.2` has a `=` in its name); every other argument (so also
 `simulate_space.sets_file=path.toml`) is an override `key=value`,
 `section.key=value` or `model=...` (see [`load_config`](@ref)).

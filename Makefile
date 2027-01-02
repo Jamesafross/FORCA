@@ -1,6 +1,6 @@
 # Forca: every command runs scripts/run.jl; `make help` lists commands and modes.
 #
-#   PARAMS=file.toml     the shared parameter file (default params/default.toml)
+#   PARAMS=file.toml     the shared settings file (default params/default.toml)
 #   MODEL=name|path      a model: an example name (make models) or a .yaml file
 #   SET="k=v k2=v2"      override parameters (b=2.5) or settings (continuation.range1=[1.0,3.0])
 #   MODE=...             mode of sim / explore / bank;  STAGE=... stage of pipeline
@@ -9,7 +9,7 @@
 #   NAME=, FROM=, NOTE=  make bank MODE=add: the set's name, the sampled set to save (label:n), a note
 #   FROM=, VARY=         make onset / continue: the set (label:n or bank:name) and the parameter(s) to move (a,b or all)
 #   THREADS=auto         Julia threads (sampling runs in parallel)
-#   ROOT=folder          make app: the folder whose model and parameter files the app lists
+#   ROOT=folder          make app: the folder whose model and settings files the app lists
 PARAMS ?= params/default.toml
 MODEL ?=
 SET ?=

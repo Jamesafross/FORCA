@@ -3,11 +3,11 @@
 # one reads; `make pipeline` chains them.
 #
 #   select   sample parameter space ([sample]) and save the interesting sets
-#            (nearest onset first) as complete parameter files
-#   events   for one parameter file: steady states + every bifurcation along
+#            (nearest onset first) as complete settings files
+#   events   for one settings file: steady states + every bifurcation along
 #            param1 near it, saved as events.csv (optionally the full
 #            continuation too)
-#   simpast  for one parameter file: step just past each bifurcation, kick the
+#   simpast  for one settings file: step just past each bifurcation, kick the
 #            state that lost stability along the critical mode, and simulate
 #            with the matching mode (field on a ring at the field level,
 #            point model at the mass level)
@@ -77,13 +77,13 @@ end
     run_select(cfg)
 
 Stage `select` (`make pipeline STAGE=select`): sample parameter space and
-save each selected set as a parameter file `<name>_setNN_<label>.toml` plus
+save each selected set as a settings file `<name>_setNN_<label>.toml` plus
 sets.csv in results/<name>/select/. Returns the file paths.
 """
 function run_select(cfg::AbstractDict)
     sets = pipeline_sets(cfg)
     dir = results_dir(cfg, "select")
-    base = splitext(basename(cfg["_source"]))[1]
+    base = CLI.short_name(cfg["_source"])
     names = isempty(sets) ? String[] : sort(collect(keys(sets[1].values)))
     paths = map(enumerate(sets)) do (i, s)
         path = joinpath(dir, @sprintf("%s_set%02d_%s.toml", base, i, s.label))
@@ -98,7 +98,7 @@ function run_select(cfg::AbstractDict)
             (path, s) in zip(paths, sets)
         ),
     )
-    println("\nSaved $(length(paths)) parameter file(s) in ", dir)
+    println("\nSaved $(length(paths)) settings file(s) in ", dir)
     return paths
 end
 
@@ -276,7 +276,7 @@ end
 # The events that the stage `events` saved: `pipeline.events_file`, else those of the same
 # overrides, else those of the plain file
 function _saved_events(cfg::AbstractDict)
-    base = splitext(basename(cfg["_source"]))[1]
+    base = CLI.short_name(cfg["_source"])
     given = String(get(_section(cfg, "pipeline"), "events_file", ""))
     candidates = [
         joinpath(dirname(results_dir(cfg, "events")), "events", "events.csv"),
@@ -341,7 +341,7 @@ end
 
 `make pipeline`: [`run_select`](@ref) (if `pipeline.source = "sample"`),
 then [`run_events`](@ref) and [`run_simpast`](@ref) for every selected
-parameter file (or just this one with `source = "current"`). summary.csv
+settings file (or just this one with `source = "current"`). summary.csv
 and summary.txt over all simulations go in results/<name>/pipeline/.
 """
 function run_pipeline(cfg::AbstractDict)
@@ -357,7 +357,7 @@ function run_pipeline(cfg::AbstractDict)
     s1 = cfg["continuation"]["param1"]
     allrows = NamedTuple[]
     for (i, c) in enumerate(cfgs)
-        name = splitext(basename(c["_source"]))[1]
+        name = CLI.short_name(c["_source"])
         println("\n=== Set $i of $(length(cfgs)): $name")
         evs = run_events(c)
         for r in run_simpast(c; events=evs)

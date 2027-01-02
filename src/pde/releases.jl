@@ -28,7 +28,7 @@ function Release(variable, at, t; radius=0.0, amount=nothing, value=nothing, nam
     )
 end
 
-# One [[simulate_space.releases]] table of a parameter file
+# One [[simulate_space.releases]] table of a settings file
 function Release(d::AbstractDict)
     known = ("variable", "at", "t", "radius", "amount", "value", "name")
     for k in keys(d)
@@ -117,7 +117,7 @@ end
     SpaceRunSettings
 
 Settings of a PDE simulation from the `[simulate_space]` section of the
-parameter file: `t_start = 0`, `releases` (a list of [`Release`](@ref)s),
+settings file: `t_start = 0`, `releases` (a list of [`Release`](@ref)s),
 `gif = false`, `gif_frames = 150`, `gif_fps = 15`, `show` (the variables to
 draw, default the first two of `record`) and `colors` (a colour gradient for
 each of them).
@@ -146,7 +146,7 @@ const PDE_SIM_KEYS = (
 )
 
 # [simulate_space] for a model that reads the settings `known`; `others` are those that only
-# `other_kind` of model reads. A parameter file may hold both, for use with several models:
+# `other_kind` of model reads. A settings file may hold both, for use with several models:
 # what this model does not read is left out. Typed for this run, it is an error, as is a
 # setting that no model has.
 function space_sim_section(cfg::AbstractDict, known, others, other_kind)
