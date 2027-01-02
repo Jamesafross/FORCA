@@ -53,7 +53,10 @@ the branch ends there with an infinite period ([`cycle_end`](@ref)).
 doubling, and `notes[i]` says why there is none ([`cycles_from_doubling`](@ref)).
 [`named_cycles`](@ref) lists a branch with all that branch off it.
 
-`abrupt` lists where the cycles grow abruptly ([`AbruptGrowth`](@ref)).
+`abrupt` lists where the cycles grow abruptly ([`AbruptGrowth`](@ref)). `refined` is the
+number of mesh intervals if the branch was solved again on more than `po_mesh` has, otherwise
+0, and `coarse` says whether the mesh is still too coarse for some of the cycles
+([`cycles_from_hopf`](@ref)).
 """
 struct CycleBranch
     values::Vector{Float64}
@@ -68,8 +71,12 @@ struct CycleBranch
     doubled::Dict{Int,CycleBranch}
     notes::Dict{Int,String}
     abrupt::Vector{AbruptGrowth}
+    refined::Int
+    coarse::Bool
 end
-function CycleBranch(values, period, low, high, multiplier, events, shrank=false)
+function CycleBranch(
+    values, period, low, high, multiplier, events, shrank=false; refined=0, coarse=false
+)
     return CycleBranch(
         values,
         period,
@@ -81,6 +88,8 @@ function CycleBranch(values, period, low, high, multiplier, events, shrank=false
         Dict{Int,CycleBranch}(),
         Dict{Int,String}(),
         AbruptGrowth[],
+        refined,
+        coarse,
     )
 end
 
@@ -160,8 +169,12 @@ orbit only, which leaves the 1 out from the start, and the product is kept as an
 matrix times a triangular one.
 """
 function floquet_multipliers(m::Model, p::Parameters, times, states; substeps=2)
-    n = n_variables(m)
-    steps = _steps_across(m, p, times, states; substeps)
+    return _multipliers(_steps_across(m, p, times, states; substeps))
+end
+
+# The Floquet multipliers from the `steps` of `_steps_across`
+function _multipliers(steps)
+    n = size(steps[1], 1) + 1
     # Each time round, the directions Q come closer to those that grow most, second most and
     # so on, and Q'PQ to a triangular matrix, which keeps small multipliers exact too
     one_ = Matrix{Float64}(I, n - 1, n - 1)
@@ -192,9 +205,8 @@ function _steps_across(m::Model, p::Parameters, times, states; substeps=2)
 end
 
 # The most that a small perturbation across an orbit grows within a period, from any of 20
-# points of it to any later one
-function _largest_growth(m::Model, p::Parameters, times, states)
-    steps = _steps_across(m, p, times, states)
+# points of it to any later one, from the `steps` of `_steps_across`
+function _largest_growth(steps)
     n, largest = length(steps), 0.0
     for start in unique(round.(Int, range(1, n, 20)))
         P, size_ = Matrix{Float64}(I, size(steps[1])...), 0.0        # size_ is a logarithm
@@ -257,19 +269,40 @@ BifurcationKit follows the cycles by collocation (`po_mesh`); their stability is
 where the cycles may end ([`cycle_end`](@ref)). With `settings.period_doublings` above 0 the
 cycles of twice the period are followed from each period doubling
 ([`cycles_from_doubling`](@ref)).
+
+Where small perturbations of a cycle grow a millionfold or more before they shrink again, as
+next to a canard explosion, a small error of the mesh is enough for the solver to turn back
+or to find bifurcations that are not there. If the error there is above `MESH_ERROR`, the
+whole branch is solved again on twice as many intervals, up to `settings.po_mesh_max`. If
+that is not enough the branch is marked `coarse`.
 """
 function cycles_from_hopf(
-    m::Model, p::Parameters, name, br, i, range; settings=ContinuationSettings(), folds=[]
+    m::Model,
+    p::Parameters,
+    name,
+    br,
+    i,
+    range;
+    settings=ContinuationSettings(),
+    folds=[],
+    refined=0,
 )
     # COPBLS eliminates each mesh interval first: ten times faster than the default dense
     # solve
     options = opts_po(range, settings, n_variables(m))
+    intervals, degree = settings.po_mesh
+    unknowns = n_variables(m) * (2 * intervals * degree + 1) + 1
+    can_refine = 2 * intervals <= settings.po_mesh_max && unknowns <= MAX_CYCLE_UNKNOWNS
     po = with_logger(WithoutStiffWarning(current_logger())) do
         return continuation(
             br,
             i,
             ContinuationPar(options; ds=_side_of_cycles(br, i) * options.ds),
             Collocation(settings.po_mesh...; meshadapt=true);
+            # the direction along the branch from the equations. By default it is the
+            # difference of the last two cycles, which are on different meshes: with long
+            # steps the solver could turn round and come back
+            alg=PALC(; tangent=Bordered()),
             linear_algo=BK.COPBLS(),
             normC=norminf,
             verbosity=settings.verbosity,
@@ -279,7 +312,18 @@ function cycles_from_hopf(
             finalise_solution=_until_shrunk(),
         )
     end
-    return _cycle_branch(m, p, name, range, po; settings, folds)
+    c = _cycle_branch(m, p, name, range, po; settings, folds, refined, can_refine)
+    isnothing(c) || return c
+    finer = _with_mesh(settings, (2 * intervals, degree))
+    return cycles_from_hopf(
+        m, p, name, br, i, range; settings=finer, folds, refined=2 * intervals
+    )
+end
+
+# The same settings with another `po_mesh`
+function _with_mesh(s, po_mesh)
+    same = (k => getfield(s, k) for k in fieldnames(ContinuationSettings))
+    return ContinuationSettings(; same..., po_mesh)
 end
 
 # Passes on all messages but BifurcationKit's "Very stiff bifurcation" at a Hopf point. That
@@ -317,8 +361,20 @@ _swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
 
 # The CycleBranch of a BifurcationKit branch of cycles `po`, with those that branch off it at
 # period doublings. `level` counts the doublings so far: above 0 its cycles have twice the
-# period of others.
-function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds, level=0)
+# period of others. `nothing` if the mesh is too coarse for some of them and the caller
+# `can_refine` it.
+function _cycle_branch(
+    m::Model,
+    p::Parameters,
+    name,
+    range,
+    po;
+    settings,
+    folds,
+    level=0,
+    refined=0,
+    can_refine=false,
+)
     values, idx = Float64[s.p for s in po.sol], [variable_index(m, r) for r in m.record]
     orbits = [get_periodic_orbit(po, j) for j in eachindex(values)]
     states = [Matrix(o.u) for o in orbits]
@@ -342,14 +398,24 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
     shrank = last_cycle < length(good)
     good = good[1:last_cycle]
     values, orbits, states = values[good], orbits[good], states[good]
-    μ = [
-        floquet_multipliers(m, set_param(p, name, v), o.t, x) for
+    steps = [
+        _steps_across(m, set_param(p, name, v), o.t, x) for
         (v, o, x) in zip(values, orbits, states)
     ]
+    μ = _multipliers.(steps)
     extreme(f) = [f(x[j, :]) for x in states, j in idx]
     low, high, period = extreme(minimum),
     extreme(maximum),
     [o.t[end] - o.t[1] for o in orbits]
+    coarse =
+        level == 0 && any(eachindex(values)) do j
+            # towards an infinite period perturbations grow along the saddle, which is harmless
+            return period[j] < 3 * minimum(period) &&
+                   _largest_growth(steps[j]) > DELICATE_GROWTH &&
+                   _mesh_error(m, set_param(p, name, values[j]), orbits[j].t, states[j]) >
+                   MESH_ERROR
+        end
+    coarse && can_refine && return nothing
     ending = if length(values) > 5
         cycle_end(m, p, name, values, period, orbits[end].t, states[end], folds)
     else
@@ -374,17 +440,33 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
         apart .< min(2 * apart[1], maximum(apart) / 4)
     end
     at, events = _cycle_events(values, period, low, high, μ, small)
-    isnothing(ending) || push!(events, CycleEvent(ending..., low[end, :], high[end, :]))
-    c = CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
+    uncertain = ""
+    if !isnothing(ending)
+        type, value, error_ = ending
+        push!(events, CycleEvent(type, value, low[end, :], high[end, :]))
+        # say so if not all of the six digits that are printed are certain
+        if error_ > 5e-6 * max(abs(value), maximum(values) - minimum(values))
+            uncertain = @sprintf(
+                "warning: %s is uncertain by about %.1g, because the last cycle is still at %.6g. More steps (max_steps_po) may get closer.",
+                name,
+                error_,
+                values[end]
+            )
+        end
+    end
+    size_ = [abs(x[1]) for x in μ]
+    c = CycleBranch(values, period, low, high, size_, events, shrank; refined, coarse)
+    if !isempty(uncertain)
+        c.notes[length(events)] = uncertain
+    end
     # the cycle nearest to a period doubling
     near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
     swing = vec(maximum(high .- low; dims=2))
     for growing in _abrupt_stretches(values, swing)
         j = (first(growing) + last(growing)) ÷ 2
-        q = set_param(p, name, values[j])
         canard =
             maximum(period[growing]) < 3 * minimum(period[growing]) &&
-            _largest_growth(m, q, orbits[j].t, states[j]) > CANARD_GROWTH
+            any(k -> _largest_growth(steps[k]) > CANARD_GROWTH, growing)
         push!(c.abrupt, AbruptGrowth(values[j], first(growing), last(growing), canard))
     end
     for i in eachindex(at)
@@ -505,6 +587,18 @@ function describe_abrupt(a::AbruptGrowth, c::CycleBranch, name, record)
     )
 end
 
+# What is said of the mesh of the cycles `c` if it was made finer or is too coarse, else ""
+function _describe_mesh(c::CycleBranch)
+    c.coarse && return "warning: the mesh " *
+           (c.refined > 0 ? "of $(c.refined) intervals, already refined, " : "") *
+           "is too coarse for some of these cycles, where small perturbations grow a millionfold or more. " *
+           "The branch may turn back, miss a canard explosion or have bifurcations that are not there: " *
+           "compare it with a finer one (po_mesh, po_mesh_max)."
+    c.refined > 0 &&
+        return "solved again on $(c.refined) mesh intervals, because small perturbations of some of these cycles grow a millionfold or more"
+    return ""
+end
+
 function _not_doubled(err)
     return "the cycles of twice the period could not be followed: " *
            first(sprint(showerror, err), 100)
@@ -527,6 +621,8 @@ function _with_doubling(d::CycleBranch, e::CycleEvent, period, μ; first)
         d.notes,
         # the numbers of the cycles are one higher if one is put in front
         [AbruptGrowth(a.value, a.from + first, a.to + first, a.canard) for a in d.abrupt],
+        d.refined,
+        d.coarse,
     )
 end
 
@@ -593,8 +689,9 @@ end
     cycle_end(m, p, name, values, period, times, states, folds)
 
 How a branch of limit cycles of `m` ends, if its period grows without bound: `(:snic,
-value)`, `(:homoclinic, value)`, or `nothing` if it does not grow (less than three times the
-shortest) or fits neither. `values` and `period` are those along the branch, `times` and
+value, error)`, `(:homoclinic, value, error)`, or `nothing` if it does not grow (less than
+three times the shortest) or fits neither. `value` is the parameter at the end, where the
+period is infinite, and `error` about how uncertain that is. `values` and `period` are those along the branch, `times` and
 `states` (columns) the last cycle, and `folds` the folds of the steady states, `(value,
 state)`.
 
@@ -603,7 +700,8 @@ state)`.
   1/√distance to the fold.
 - Homoclinic: where it is slowest it passes a saddle, and the period grows like
   −log(distance)/λ, with λ the rate of the saddle that
-  sets it (the slower of leaving and coming back).
+  sets it (the slower of leaving and coming back). The last cycle is a little before the
+  end, which is worked out from this law.
 """
 function cycle_end(m::Model, p::Parameters, name, values, period, times, states, folds)
     T, at = period[end], values[end]
@@ -618,29 +716,65 @@ function cycle_end(m::Model, p::Parameters, name, values, period, times, states,
     n = length(values)
     start = findlast(j -> period[j] < T / 2 || period[j] >= period[j + 1], 1:(n - 1))
     i = (something(start, 0) + 1):n
-    length(i) >= 4 || return nothing
     for (v, u) in sort(collect(folds); by=f -> abs(f[1] - at))
-        near(u) || continue
+        near(u) && length(i) >= 4 || continue
         all(j -> (values[j] - v) * (at - v) > 0, i) || continue
         d = abs.(values[i] .- v)
         A, wrong = _straight(1 ./ sqrt.(d), period[i])
         A > 0 &&
             wrong < 0.03 &&
             wrong < _straight(log.(d), period[i])[2] &&
-            return (:snic, Float64(v))
+            return :snic, Float64(v), 0.0
     end
-    u, ok = newton(m, q, slow)
-    ok && near(u) || return nothing
-    λ = real.(eigvals(jacobian(u, m, q)))
-    any(>(0), λ) && any(<(0), λ) || return nothing
-    rate = min(minimum(filter(>(0), λ)), -maximum(filter(<(0), λ)))
-    # value = end + C exp(-rate * period), so its slope falls off at the same rate
+    # with long steps the period can double within two or three cycles: take at least four
+    i = min(first(i), n - 3):n
+    all(>(0), diff(period[i])) || return nothing
+    rate = _saddle_rate(m, q, slow, near)
+    isnothing(rate) && return nothing
+    # value = end + C exp(-rate * period), so its slope falls off at the same rate. That is
+    # the slope between two cycles at the middle of their periods, apart from the factor
+    # `wide`, which is not 1 if the periods are far apart.
     j = i[2:end]
+    step = period[j] .- period[j .- 1]
+    change = abs.(values[j] .- values[j .- 1])
+    sure = change .> 1e-9 * (maximum(values) - minimum(values))         # not rounding
+    count(sure) >= 2 || return nothing
+    wide = sinh.(rate .* step ./ 2) ./ (rate .* step ./ 2)
     slope, wrong = _straight(
-        (period[j] .+ period[j .- 1]) ./ 2,
-        log.(abs.((values[j] .- values[j .- 1]) ./ (period[j] .- period[j .- 1]))),
+        ((period[j] .+ period[j .- 1]) ./ 2)[sure], log.(change ./ step ./ wide)[sure]
     )
-    return wrong < 0.1 && 0.7 < -slope / rate < 1.4 ? (:homoclinic, Float64(at)) : nothing
+    wrong < 0.1 && 0.7 < -slope / rate < 1.4 || return nothing
+    limit, error_ = _limit_of_values(values[i], period[i], rate)
+    # the saddle may have another rate there
+    rate = something(_saddle_rate(m, set_param(p, name, limit), slow, near), rate)
+    limit, error_ = _limit_of_values(values[i], period[i], rate)
+    abs(limit - at) < 0.1 * (maximum(values) - minimum(values)) || return nothing
+    return :homoclinic, limit, error_
+end
+
+# The rate at which cycles come close to a homoclinic orbit of the saddle next to state
+# `slow`: the slower of leaving the saddle and coming back to it. `nothing` if there is no
+# saddle `near` it.
+function _saddle_rate(m::Model, p::Parameters, slow, near)
+    u, ok = newton(m, p, slow)
+    ok && near(u) || return nothing
+    λ = real.(eigvals(jacobian(u, m, p)))
+    any(>(0), λ) && any(<(0), λ) || return nothing
+    return min(minimum(filter(>(0), λ)), -maximum(filter(<(0), λ)))
+end
+
+# Where `values` of the parameter go as the period grows without bound, if they are
+# end + C exp(-rate * period), from the last two cycles; and how uncertain that is: the
+# larger of the differences from what the two pairs of cycles before those give. That of the
+# earlier pair counts for less the further the period has grown since.
+function _limit_of_values(values, period, rate)
+    function from_two(j)
+        r = exp(-rate * (period[j] - period[j - 1]))
+        return (values[j] - r * values[j - 1]) / (1 - r)
+    end
+    n = length(values)
+    limit, since = from_two(n), exp(-rate * (period[n] - period[n - 2]))
+    return limit, max(abs(limit - from_two(n - 1)), since * abs(limit - from_two(n - 2)))
 end
 
 # The slope of the straight line through (x, y), and its largest error as a fraction of the
@@ -715,6 +849,35 @@ function _turning_point(s, values, i, skip)
         end
     end
     return near, (left + right) / 2
+end
+
+# From how large a growth of small perturbations within a period on the mesh of a cycle is
+# checked, and the largest error that is then accepted (see `_mesh_error`). Measured on
+# Morris–Lecar and FitzHugh–Nagumo with canard explosions: below this error the branches come
+# out the same on finer meshes, above it they can turn back or have false bifurcations.
+const DELICATE_GROWTH = 1e6
+const MESH_ERROR = 3e-8
+
+# The error of the mesh of a cycle: how far the equations, solved from each of the times to
+# the next, end from the state there, as a fraction of the swing of each variable. The
+# largest of all.
+function _mesh_error(m::Model, p::Parameters, times, states)
+    swing = max.(vec(maximum(states; dims=2) .- minimum(states; dims=2)), 1e-12)
+    f(x) = rhs(x, m, p)
+    return maximum(1:(length(times) - 1)) do i
+        x, h = states[:, i], times[i + 1] - times[i]
+        # Runge–Kutta steps short enough for the fastest decay
+        n = clamp(ceil(Int, 2 * h * opnorm(jacobian(x, m, p), 1)), 4, 200)
+        dt = h / n
+        for _ in 1:n
+            a = f(x)
+            b = f(x .+ dt / 2 .* a)
+            c = f(x .+ dt / 2 .* b)
+            d = f(x .+ dt .* c)
+            x = x .+ dt / 6 .* (a .+ 2 .* b .+ 2 .* c .+ d)
+        end
+        return maximum(abs.(x .- states[:, i + 1]) ./ swing)
+    end
 end
 
 # From how large a growth of small perturbations within a period on abrupt growth of the

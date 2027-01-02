@@ -1,6 +1,6 @@
 # What AUTO does: follow the rest state in the applied current I, then the cycles from the
 # first Hopf point. (AUTO's own script language, which is Python.)
-names = dict(unames={1: 'V', 2: 'w'}, parnames={1: 'I', 11: 'period'})
+names = dict(unames={1: 'V', 2: 'w'}, parnames={1: 'I', 2: 'gCa', 3: 'V3', 4: 'V4', 5: 'phi', 11: 'period'})
 accuracy = dict(EPSL=1e-9, EPSU=1e-9, EPSS=1e-7, NTST=50, NCOL=4)
 
 # IPS=1: steady states; ISP=2 and ILP=1: find Hopf points and folds; stop at I = 300
@@ -13,4 +13,27 @@ steady = run(e='morris-lecar', NDIM=2, IPS=1, ISP=2, ILP=1, ICP=['I'],
 cycles = run(steady('HB1'), IPS=2, ICP=['I', 'period'], DS=0.1, DSMAX=2.0, NMX=2000,
              UZR={'I': 150.0}, UZSTOP={}, STOP=['LP3'])
 
-save(steady + cycles, 'morris-lecar')
+# Class I: with these values the steady states turn round at a fold, and where the cycles end
+# depends on phi. IRS=0 starts again from STPNT, here with the rest state at I = 0. `number`
+# tells the branches apart in reference.toml: that of the steady states, and one more for the cycles.
+def class1(number, phi, hopf, **settings):
+    rest = run(e='morris-lecar', NDIM=2, IRS=0, IPS=1, ISP=2, ILP=1, ICP=['I'], IBR=number,
+               U={'V': -59.473997866788714, 'w': 2.7038262491296816e-4},
+               PAR={'gCa': 4.0, 'V3': 12.0, 'V4': 17.4, 'phi': phi},
+               DS=0.1, DSMIN=1e-5, DSMAX=1.0, NMX=3000, NPR=0, UZSTOP={'I': 150.0},
+               **names, **accuracy)
+    return rest + run(rest(hopf), IPS=2, ICP=['I', 'period'], IBR=number + 1, DS=0.1,
+                      DSMAX=2.0, NMX=3000, **settings)
+
+# phi = 0.06667: the cycles end at a SNIC, on the fold; the period grows slowly, like
+# 1/sqrt(distance), so mark I at a period of 500
+snic = class1(11, 0.06667, 'HB1', UZR={'period': 500.0}, UZSTOP={'period': 2000.0})
+# phi = 0.23: they end at a homoclinic orbit, where I settles fast as the period grows
+homoclinic = class1(21, 0.23, 'HB1', UZR={}, UZSTOP={'period': 250.0})
+# phi = 0.005: a canard explosion next to the second Hopf point. A period of 250 is in the
+# middle of it (I changes by less than 1e-6 of itself from a period of 200 to 275, and is the
+# same on a mesh of 400); the folds of cycles
+# there depend on the mesh. Once it is over, stop at I = 100.
+canard = class1(31, 0.005, 'HB2', UZR={'period': 250.0}, UZSTOP={'I': 100.0})
+
+save(steady + cycles + snic + homoclinic + canard, 'morris-lecar')

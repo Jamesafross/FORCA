@@ -80,16 +80,19 @@ end
     e = cycles[1].events[end]
     @test e.type == :snic && e.value in folds && isapprox(e.value, 39.96; atol=0.02)
     @test isempty(Forca.branch_warnings(found))
-    # the period grows without bound, so it is no canard explosion
-    @test !any(a -> a.canard, cycles[1].abrupt)
+    # at a SNIC and at a homoclinic orbit the period grows without bound, but not the size of
+    # the cycles: that is no canard explosion, and no abrupt growth of any other kind
+    @test isempty(cycles[1].abrupt)
     # subcritical: unstable from the very first cycle on
     @test !any(Forca.is_stable(cycles[1])[1:5])
+    # ordinary cycles: the mesh stays as it is
+    @test cycles[1].refined == 0 && !cycles[1].coarse
     found, folds, cycles = last_event(0.23)
     e = cycles[1].events[end]
     @test e.type == :homoclinic &&
         [q.type for q in cycles[1].events] == [:fold, :homoclinic] &&
         Forca.is_stable(cycles[1])[end]
-    @test !any(a -> a.canard, cycles[1].abrupt)
+    @test isempty(cycles[1].abrupt)
     @test minimum(abs.(folds .- e.value)) > 1
 end
 
@@ -314,9 +317,54 @@ end
     hopfs = sort([o.from.param for o in r.orbits])
     @test length(hopfs) == 2
     for o in r.orbits
-        ends = extrema(o.branch.values)
-        @test ends[1] ≈ hopfs[1] atol = 2e-3
-        @test ends[2] ≈ hopfs[2] atol = 2e-3
+        c, other = o.branch, only(filter(!=(o.from.param), hopfs))
+        @test c.values[1] ≈ o.from.param atol = 2e-3
+        # the last step can go over the second Hopf point, so the branch ends a little before
+        # it, still with a small cycle: where its size² goes to 0 linearly is the Hopf point
+        @test c.shrank
+        (v, w), (a, b) = c.values[(end - 1):end], (c.high .- c.low)[(end - 1):end, 1] .^ 2
+        @test w + b * (w - v) / (a - b) ≈ other atol = 5e-4
         @test isempty(o.branch.events)
     end
+end
+
+@testset "a mesh too coarse for a canard explosion" begin
+    # Morris–Lecar, class I, with very slow potassium: on 30 intervals the solver turns back
+    # in the explosion next to the Hopf point at I = 125.3
+    file = settings_file("morris-lecar-class1")
+    function last_cycles(most)
+        change = [
+            "parameters.phi=0.005",
+            "continuation.vary=I",
+            "continuation.range=[110, 150]",
+            "continuation.dsmax_po=0.3",
+            "continuation.max_steps_po=200",
+            "continuation.po_mesh_max=$most",
+        ]
+        cfg = load_config(file; overrides=change, results_root=mktempdir())
+        found = run_continue(cfg, :all)
+        return found, only(f.cycle for f in found.followed if !isnothing(f.cycle))
+    end
+    found, c = last_cycles(0)
+    @test c.coarse && c.refined == 0
+    @test !any(a -> a.canard, c.abrupt)
+    @test any(occursin("too coarse", w) for w in Forca.branch_warnings(found))
+    @test occursin("too coarse", results_dict(found)["branches"]["cycle_H1"]["note"])
+
+    found, c = last_cycles(160)
+    @test !c.coarse && c.refined > 30
+    @test only(c.abrupt).canard && isapprox(only(c.abrupt).value, 127.74506; rtol=1e-6)
+    @test [e.type for e in c.events] == [:fold]
+    @test !any(occursin("too coarse", w) for w in Forca.branch_warnings(found))
+    @test results_dict(found)["branches"]["cycle_H1"]["mesh_intervals"] == c.refined
+end
+
+@testset "long steps do not turn the solver round" begin
+    # Morris–Lecar, class I, with slow potassium. With the direction from the last two cycles,
+    # which are on different meshes, the solver came back from I = 41.7 to the Hopf point.
+    file = settings_file("morris-lecar-class1")
+    change = ["parameters.phi=0.02", "continuation.vary=I", "continuation.po_mesh_max=0"]
+    cfg = load_config(file; overrides=change, results_root=mktempdir())
+    c = only(f.cycle for f in run_continue(cfg, :all).followed if !isnothing(f.cycle))
+    @test [e.type for e in c.events] == [:fold, :snic]
 end
