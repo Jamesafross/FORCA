@@ -35,6 +35,12 @@ using Forca: CLI
             ["continuation.periodic_orbits=false", "continuation.range1=[-20,0]"]
         @test parse("diagram", "--no-periodic-orbits").overrides ==
             parse("continue", "--no-periodic-orbits").overrides
+        # the diagrams of `continue all` have the colours of `diagram`, and only those
+        for mode in ("steady-state", "all", "cycle", "pattern", "wave")
+            @test parse("continue", mode, "--colors", "forca").overrides ==
+                ["diagram.colors=forca"]
+        end
+        @test_throws Forca.CLI.UsageError parse("continue", "all", "--orbits", "none")
         @test parse("explore", "--keep", "turing").overrides == ["sample.keep=[turing]"]
         @test parse("explore", "--2d", "--static", "--n", "20").overrides ==
             ["field.dimension=2", "sample.n=20", "sample.static=true"]

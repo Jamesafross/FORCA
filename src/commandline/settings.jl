@@ -266,6 +266,8 @@ function known_settings()::Dict{String,Vector{Setting}}
         names = Set(s.name for s in list)
         append!(list, filter(s -> !(s.name in names), extra))
     end
+    # the one setting of `diagram` that the diagrams of `continue all`, ... have too
+    all["diagram.colors"] = filter(s -> s.name == "colors", all["diagram"])
     return all
 end
 
@@ -273,7 +275,7 @@ end
 # setting.
 function find_setting(settings, spec::ModeSpec, name)
     for section in spec.sections, s in get(settings, section, Setting[])
-        s.name == name && return (section, s)
+        s.name == name && return (String(first(split(section, '.'))), s)
     end
     if startswith(name, "kernel_") && "field" in spec.sections
         return ("field", Setting(name, "", false, false))

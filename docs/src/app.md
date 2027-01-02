@@ -119,11 +119,12 @@ a run it shows the folder that run wrote. For a continuation the diagram is
 drawn interactively (zoom, pan, hover for values), in the XPP/AUTO style of
 Forca's own `diagram.png`:
 
-- steady states: stable thick solid, unstable thin dashed
+- steady states: stable thick solid in red, unstable thin dashed in black
 - limit cycles: maximum and minimum over the orbit (or the amplitude), stable
-  filled circles, unstable open circles, the period on hover
+  filled green circles, unstable open blue circles, the period on hover
 - static patterns (`continue all` and `pattern`) and travelling waves (`continue wave`): maximum and minimum, stable
   solid, unstable dotted
+- *Colours* switches between those of XPP, the black and red of Forca, and a colour-blind-safe set
 - labelled points: HB, LP, BP, LPC, PD, NS, or T1, H1, F1 … of `continue all`
 - with a second parameter, the two-parameter diagram beside it: fold (LP) and
   Hopf (HB) curves and the codim-2 points BT, CP, GH, ZH, HH

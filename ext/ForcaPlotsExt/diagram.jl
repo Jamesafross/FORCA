@@ -5,15 +5,7 @@
 #   steady states: stable thick solid, unstable thin dashed
 #   limit cycles: max and min (or amplitude), stable filled circles, unstable open circles
 #   2-parameter panel: LP (fold) curves, HB (Hopf) curves, curves from codim-2 points
-const EQ_COLOR, PO_STABLE, PO_UNSTABLE = :black, :green3, :royalblue
-const POINT_COLORS = Dict(
-    "hopf" => :red,
-    "fold" => :darkorange,
-    "bp" => :purple,
-    "fold_po" => :darkorange,
-    "pd" => :magenta,
-    "ns" => :brown,
-)
+#   colours: DIAGRAM_COLORS (src/continuation/colors.jl)
 
 # Draw labelled special points inside the current axis limits. Annotations are not clipped
 # by Plots, so points outside the limits are skipped, and a label is dropped when another
@@ -37,7 +29,7 @@ function _draw_points!(pl, points, labels; colors, ms)
 end
 
 function figure(::Val{:diagram}, d)
-    s = d.settings
+    s, colors = d.settings, d.settings.colors
     panels = Any[]
     if s.panels in ("1", "both")
         ylab = s.orbits == "amplitude" ? "$(d.y)   (cycles: max − min)" : d.y
@@ -54,19 +46,25 @@ function figure(::Val{:diagram}, d)
                 pl,
                 seg.x,
                 seg.y;
-                color=EQ_COLOR,
+                color=colors.steady[seg.stable ? 1 : 2],
                 lw=seg.stable ? 2.5 : 1.0,
                 ls=seg.stable ? :solid : :dash,
                 label="",
             )
         end
-        any(seg -> seg.stable, d.segments) &&
-            plot!(pl, [NaN], [NaN]; color=EQ_COLOR, lw=2.5, label="stable steady state")
+        any(seg -> seg.stable, d.segments) && plot!(
+            pl,
+            [NaN],
+            [NaN];
+            color=colors.steady[1],
+            lw=2.5,
+            label="stable steady state",
+        )
         any(seg -> !seg.stable, d.segments) && plot!(
             pl,
             [NaN],
             [NaN];
-            color=EQ_COLOR,
+            color=colors.steady[2],
             lw=1.0,
             ls=:dash,
             label="unstable steady state",
@@ -79,7 +77,7 @@ function figure(::Val{:diagram}, d)
                 o.y[st];
                 ms=2.5,
                 msw=0,
-                color=PO_STABLE,
+                color=colors.cycle[1],
                 label="stable limit cycle",
             )
             any(.!st) && scatter!(
@@ -89,14 +87,14 @@ function figure(::Val{:diagram}, d)
                 ms=2.5,
                 msw=0.8,
                 mc=:white,
-                msc=PO_UNSTABLE,
+                msc=colors.cycle[2],
                 label="unstable limit cycle",
             )
         end
         isnothing(s.xlims) || xlims!(pl, s.xlims...)
         isnothing(s.ylims) || ylims!(pl, s.ylims...)
         _draw_points!(
-            pl, d.points, s.labels; colors=q -> get(POINT_COLORS, q.kind, :black), ms=5
+            pl, d.points, s.labels; colors=q -> Forca.point_color(colors, q.kind), ms=5
         )
         push!(panels, pl)
     end
@@ -112,9 +110,9 @@ function figure(::Val{:diagram}, d)
         seen = Set{String}()
         for c in d.curves
             col, ls, lab = if c.kind == "fold"
-                (:darkorange, :solid, "LP (fold)")
+                (Forca.point_color(colors, "fold"), :solid, "LP (fold)")
             elseif c.kind == "hopf"
-                (:red, :solid, "HB (Hopf)")
+                (Forca.point_color(colors, "hopf"), :solid, "HB (Hopf)")
             else
                 (:purple, :dash, "from codim-2 point")
             end

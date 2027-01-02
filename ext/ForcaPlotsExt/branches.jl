@@ -31,6 +31,8 @@ end
 struct _BranchPlot
     plot::Plots.Plot
     found::Forca.BranchMap
+    # one of Forca.DIAGRAM_COLORS
+    colors::NamedTuple
     # the variable drawn, by number
     r::Int
     # what the legend has already
@@ -49,7 +51,7 @@ function _line!(
     x,
     y,
     stable,
-    colour,
+    (colour, unstable_colour),
     name;
     solid=:solid,
     broken=:dot,
@@ -63,7 +65,7 @@ function _line!(
             B.plot,
             x,
             [s ? v : NaN for (v, s) in zip(y, show)];
-            color=colour,
+            color=ok ? colour : unstable_colour,
             ls=ls,
             lw=ok ? 2 : 1.4,
             label=_legend!(B, "$name, $word"),
@@ -103,7 +105,7 @@ function _steady_lines!(B::_BranchPlot)
             x,
             y,
             st,
-            :black,
+            B.colors.steady,
             isempty(B.found.model.inputs) ? "steady state" : "uniform state";
             broken=:dash,
         )
@@ -122,25 +124,35 @@ function _pattern_lines!(B::_BranchPlot, patterns)
                 [br.onset; [q.param for q in pts]],
                 [onset; [extreme(q.U[:, B.r]) for q in pts]],
                 [stable[1]; stable],
-                "#2a78d6",
+                (B.colors.pattern, B.colors.pattern),
                 "pattern",
             )
         end
     end
 end
 
+# Does the stability of a branch change at the event `e` between its points `i` and `i + 1`? A
+# fold lies just beyond both, or between them.
+function _changes_at(e, x, stable, i)
+    stable[i] == stable[i + 1] && return false
+    a, b = minmax(x[i], x[i + 1])
+    a <= e.value <= b && return true
+    near = x[max(i - 1, 1):min(i + 2, end)]
+    return e.type == :fold &&
+           min(abs(a - e.value), abs(b - e.value)) <= maximum(abs, diff(near))
+end
+
 # Limit cycles are tested only against changes that are the same everywhere in space
 function _cycle_lines!(B::_BranchPlot, cycles)
     for q in cycles, extreme in (q.cycle.high, q.cycle.low)
-        doubled = !isempty(q.parent)
+        # with a name of their own only where they have colours of their own
+        doubled = !isempty(q.parent) && B.colors.doubled != B.colors.cycle
         x, y, st = copy(q.cycle.values), extreme[:, 1], Forca.is_stable(q.cycle)
-        # the exact period doublings as points of the line, so that its style changes there
+        # the exact period doublings and folds as points of the line, so that its style
+        # changes there
         for e in q.cycle.events
-            e.type == :pd || continue
-            i = findfirst(1:(length(x) - 1)) do i
-                a, b = minmax(x[i], x[i + 1])
-                return st[i] != st[i + 1] && a <= e.value <= b
-            end
+            e.type in (:pd, :fold) || continue
+            i = findfirst(i -> _changes_at(e, x, st, i), 1:(length(x) - 1))
             isnothing(i) && continue
             insert!(x, i + 1, e.value)
             insert!(y, i + 1, extreme === q.cycle.high ? e.high[1] : e.low[1])
@@ -151,7 +163,7 @@ function _cycle_lines!(B::_BranchPlot, cycles)
             x,
             y,
             st,
-            doubled ? DOUBLED_COLOR : "#d1495b",
+            doubled ? B.colors.doubled : B.colors.cycle,
             doubled ? "period-doubled cycle" : "limit cycle";
             stable_word=if isempty(B.found.model.inputs)
                 "stable"
@@ -174,7 +186,9 @@ function _wave_lines!(B::_BranchPlot)
             )].point.onset.state[B.r]
             x, ys, st = [w.onset; x], [[u0; y] for y in ys], [st[1]; st]
         end
-        foreach(y -> _line!(B, x, y, st, WAVE_COLOR, "travelling wave"), ys)
+        foreach(
+            y -> _line!(B, x, y, st, (B.colors.wave, B.colors.wave), "travelling wave"), ys
+        )
     end
 end
 
@@ -206,7 +220,7 @@ function _onset_marks!(B::_BranchPlot)
             B.plot,
             [o.param],
             [o.state[B.r]];
-            color=get(TYPE_COLORS, o.type, :black),
+            color=Forca.point_color(B.colors, o.type),
             ms=5,
             msc=:white,
             label=_legend!(
@@ -232,19 +246,19 @@ function _cycle_marks!(B::_BranchPlot, cycles)
     end
     for q in cycles, (i, e) in enumerate(q.cycle.events)
         e.type in (:snic, :homoclinic, :pd) || continue
-        name, text, marker, colour = if e.type == :pd
-            "period doubling", q.points[i], :rect, DOUBLED_COLOR
+        name, text, marker = if e.type == :pd
+            "period doubling", q.points[i], :rect
         elseif e.type == :snic
-            "SNIC", "SNIC", :diamond, "#d1495b"
+            "SNIC", "SNIC", :diamond
         else
-            "homoclinic orbit", "HOM", :diamond, "#d1495b"
+            "homoclinic orbit", "HOM", :diamond
         end
         scatter!(
             B.plot,
             [e.value],
             [e.high[1]];
             marker,
-            color=colour,
+            color=Forca.point_color(B.colors, e.type),
             ms=e.type == :pd ? 4 : 6,
             msc=:white,
             label=_legend!(B, name),
@@ -264,7 +278,7 @@ function _wave_marks!(B::_BranchPlot)
             [c.param],
             [Forca._wave_extrema(q, a)[2]];
             marker=c.kind == :unlock ? :utriangle : :rect,
-            color=WAVE_COLOR,
+            color=B.colors.wave,
             ms=6,
             msc=:white,
             label=_legend!(
@@ -309,7 +323,7 @@ function _with_pattern_panel(B::_BranchPlot, br, near)
     pp = plot(
         vcat(0:H, (H + 1):2H) .* (π / H / br.k),
         near.U[vcat(1:(H + 1), H:-1:1), B.r];
-        color="#2a78d6",
+        color=B.colors.pattern,
         lw=2,
         label="",
         xlabel="\$x\$, one wavelength",
@@ -337,7 +351,8 @@ end
 
 # All branches along one parameter, with the named bifurcations, and the stable pattern or
 # the wave nearest the set if just one was followed
-function figure(::Val{:branches}, found)
+function figure(::Val{:branches}, d)
+    found, colors = d.found, d.colors
     m = found.model
     patterns = [f.pattern for f in found.followed if !isnothing(f.pattern)]
     cycles = Forca.named_cycles(found)
@@ -358,7 +373,9 @@ function figure(::Val{:branches}, found)
         foreground_color_legend=nothing,
         margin=5Plots.mm,
     )
-    B = _BranchPlot(pb, found, variable_index(m, m.record[1]), Set{String}(), [], [])
+    B = _BranchPlot(
+        pb, found, colors, variable_index(m, m.record[1]), Set{String}(), [], []
+    )
     _steady_lines!(B)
     _pattern_lines!(B, patterns)
     _cycle_lines!(B, cycles)
@@ -378,7 +395,7 @@ function figure(::Val{:branches}, found)
     _wave_marks!(B)
     _name_marks!(B)
     if length(found.waves) == 1 && !isempty(found.waves[1].second.points)
-        return _with_wave_panels(pb, found)
+        return _with_wave_panels(B)
     end
     near =
         length(patterns) == 1 ? Forca._stable_pattern_near(patterns[1], found.set) : nothing
@@ -386,13 +403,12 @@ function figure(::Val{:branches}, found)
     return plot(pb; size=(800, 560), dpi=200)
 end
 
-const WAVE_COLOR = "#7a4fb5"
-const DOUBLED_COLOR = "#e0822d"
 _recorded(w, m) = findfirst(==(variable_index(m, m.record[1])), w.split.core)
 
 # Beside the diagram: the speed along the branch, and the recorded variables over one
 # wavelength of the wave nearest the set
-function _with_wave_panels(pb, found)
+function _with_wave_panels(B::_BranchPlot)
+    pb, found = B.plot, B.found
     m, w = found.model, found.waves[1].second
     look = (;
         framestyle=:box,
@@ -415,7 +431,7 @@ function _with_wave_panels(pb, found)
             ps,
             x,
             [a ? v : NaN for (v, a) in zip(s, show)];
-            color=WAVE_COLOR,
+            color=B.colors.wave,
             ls,
             lw,
             label="",
@@ -428,7 +444,7 @@ function _with_wave_panels(pb, found)
             [c.param],
             [c.speed];
             marker=c.kind == :unlock ? :utriangle : :rect,
-            color=WAVE_COLOR,
+            color=B.colors.wave,
             ms=6,
             msc=:white,
             label="",

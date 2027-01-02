@@ -7,7 +7,7 @@
     ModeSpec(summary, sections; set = "")
 
 One mode of a command: `sections` are the parameter-file sections it reads,
-whose settings become `--options`, and `set` is the setting that a
+whose settings become `--options` (`section.name`: only that one), and `set` is the setting that a
 parameter set such as `turing:1` or `bank:name` goes to ("" = takes none).
 """
 struct ModeSpec
@@ -41,22 +41,22 @@ const COMMANDS = [
             ),
             "pattern" => ModeSpec(
                 "the static pattern from a Turing onset, round its folds, with its stability",
-                ["continuation", "field", "steady_states"];
+                ["continuation", "field", "steady_states", "diagram.colors"];
                 set="continuation.set",
             ),
             "cycle" => ModeSpec(
                 "the limit cycle from every bulk Hopf point",
-                ["continuation", "field", "steady_states"];
+                ["continuation", "field", "steady_states", "diagram.colors"];
                 set="continuation.set",
             ),
             "wave" => ModeSpec(
                 "the travelling wave from a Turing–Hopf onset, or from the set: shape, speed and stability, round its folds (ring only)",
-                ["continuation", "field", "steady_states"];
+                ["continuation", "field", "steady_states", "diagram.colors"];
                 set="continuation.set",
             ),
             "all" => ModeSpec(
                 "name every bifurcation along one parameter (T1, H1, F1, …) and follow all that can be",
-                ["continuation", "field", "steady_states"];
+                ["continuation", "field", "steady_states", "diagram.colors"];
                 set="continuation.set",
             ),
             "two-par" => ModeSpec(

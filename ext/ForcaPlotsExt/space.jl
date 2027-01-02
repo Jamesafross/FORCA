@@ -3,15 +3,21 @@
 
 # PDE continuation: homogeneous and pattern branches, and the patterns
 function figure(::Val{:space_atlas}, res)
-    m, G = res.model, res.G
+    m, G, colors = res.model, res.G, res.colors
+    hue(i) = colors.patterns[mod1(i, length(colors.patterns))]
     # thick solid where stable, thin dashed where unstable, as in the diagram of a point
     # model
-    function draw_branch!(pl, br, y, color)
+    function draw_branch!(pl, br, y, (color, unstable_color))
         # so the two meet
         near(ok) = [any(ok[max(i - 1, 1):min(i + 1, end)]) for i in eachindex(ok)]
         plot!(pl, br.param, ifelse.(br.stable, y, NaN); color=color, lw=2.5)
         return plot!(
-            pl, br.param, ifelse.(near(.!br.stable), y, NaN); color=color, lw=1, ls=:dash
+            pl,
+            br.param,
+            ifelse.(near(.!br.stable), y, NaN);
+            color=unstable_color,
+            lw=1,
+            ls=:dash,
         )
     end
     # then the states are profiles, and the minimum is just the edge
@@ -21,12 +27,12 @@ function figure(::Val{:space_atlas}, res)
     pb = plot(;
         xlabel=string(res.param1),
         ylabel=fixed_ends ? "$r (max over the domain)" : "$r (max / min over the domain)",
-        title=fixed_ends ? "Steady states" : "Homogeneous states (black) and patterns",
+        title=fixed_ends ? "Steady states" : "Homogeneous states and patterns",
         legend=false,
     )
     for br in res.homogeneous
         y = getproperty(br, kmax)
-        draw_branch!(pb, br, y, :black)
+        draw_branch!(pb, br, y, colors.steady)
         for sp in br.specialpoint
             sp.type in (:bp, :nd, :hopf, :fold) || continue
             scatter!(
@@ -34,21 +40,14 @@ function figure(::Val{:space_atlas}, res)
                 [sp.param],
                 [getproperty(sp.printsol, kmax)];
                 ms=5,
-                color=if sp.type in (:bp, :nd)
-                    :blue
-                elseif sp.type == :hopf
-                    :red
-                else
-                    :green
-                end,
+                color=Forca.point_color(colors, sp.type == :nd ? "bp" : sp.type),
             )
         end
     end
     for (i, pt) in enumerate(res.patterns)
         br = pt.branch
-        c = PALETTE[mod1(i + 1, length(PALETTE))]
         for key in (fixed_ends ? (kmax,) : (kmax, kmin))
-            draw_branch!(pb, br, getproperty(br, key), c)
+            draw_branch!(pb, br, getproperty(br, key), (hue(i), hue(i)))
         end
     end
     isnothing(res.ylims) || ylims!(pb, Tuple(Float64.(res.ylims)))
@@ -70,7 +69,7 @@ function figure(::Val{:space_atlas}, res)
                 pp,
                 G.grid.x .* L,
                 v;
-                color=PALETTE[mod1(i + 1, length(PALETTE))],
+                color=hue(i),
                 label=@sprintf("%s = %.4g", res.param1, sol.p),
             )
         else

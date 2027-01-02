@@ -27,14 +27,29 @@ from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 
-# the colours of the saved figures (ext/ForcaPlotsExt/): patterns blue, limit cycles red, Turing points blue
-EQ_COLOR, PO_STABLE, PO_UNSTABLE, PATTERN_COLOR, WAVE_COLOR = "black", "#d1495b", "#d1495b", "#2a78d6", "#7a4fb5"
-POINT_COLORS = {"hopf": "red", "fold": "darkorange", "bp": "purple", "fold_po": "darkorange",
-                "pd": "magenta", "ns": "brown", "snic": "crimson", "homoclinic": "crimson", "turing": "blue", "turing_hopf": "purple"}
+# The sets of colours to choose from, each pair stable and unstable: a copy of DIAGRAM_COLORS in src/continuation/colors.jl
+# (test/continuation/continuation.jl checks that they agree)
+DIAGRAM_COLORS = {
+    "xpp": {
+        "steady": ["#dd2c2c", "#000000"], "cycle": ["#00a62b", "#2f5fe0"], "pattern": "#e0822d", "wave": "#7a4fb5",
+        "points": {"hopf": "#c2188f", "fold": "#e6a700", "bp": "#6b6b6b", "turing": "#a8480a", "turing_hopf": "#5b2d91",
+                   "short_wave": "#9a9a9a", "local": "#795548", "fold_po": "#e6a700", "pd": "#00a3a3", "ns": "#795548", "snic": "#c2188f", "homoclinic": "#c2188f"},
+    },
+    "forca": {
+        "steady": ["#000000", "#000000"], "cycle": ["#d1495b", "#d1495b"], "pattern": "#2a78d6", "wave": "#7a4fb5",
+        "points": {"hopf": "#ff0000", "fold": "#008000", "bp": "#ffa500", "turing": "#0000ff", "turing_hopf": "#800080",
+                   "short_wave": "#808080", "local": "#a52a2a", "fold_po": "#008000", "pd": "#e0822d", "ns": "#a52a2a", "snic": "#d1495b", "homoclinic": "#d1495b"},
+    },
+    "colour-blind": {
+        "steady": ["#000000", "#767676"], "cycle": ["#0072b2", "#d55e00"], "pattern": "#009e73", "wave": "#cc79a7",
+        "points": {"hopf": "#e69f00", "fold": "#56b4e9", "bp": "#767676", "turing": "#006b4e", "turing_hopf": "#a3447a",
+                   "short_wave": "#9a9a9a", "local": "#767676", "fold_po": "#56b4e9", "pd": "#e69f00", "ns": "#767676", "snic": "#e69f00", "homoclinic": "#e69f00"},
+    },
+}
 POINT_LABELS = {"hopf": "HB", "fold": "LP", "bp": "BP", "fold_po": "LPC", "pd": "PD", "ns": "NS", "snic": "SNIC", "homoclinic": "HOM",
                 "bt": "BT", "cusp": "CP", "gh": "GH", "zh": "ZH", "hh": "HH"}
-CURVE_STYLE = {"fold": ("darkorange", "solid", "LP (fold)"), "hopf": ("red", "solid", "HB (Hopf)"),
-               "switched": ("purple", "dash", "from codim-2 point")}
+CURVE_STYLE = {"fold": ("solid", "LP (fold)"), "hopf": ("solid", "HB (Hopf)"),
+               "switched": ("dash", "from codim-2 point")}
 STABLE_TOL = 1e-6   # growth rates below this count as stable (sliding a pattern has growth ~0)
 
 
@@ -157,8 +172,9 @@ def _line(fig, x, y, name, color, width, dash, shown, hover):
     shown.add(name)
 
 
-def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = True) -> go.Figure:
-    """The 1-parameter diagram of variable `y`; orbits = "maxmin", "amplitude" or "none"."""
+def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = True, colors: str = "xpp") -> go.Figure:
+    """The 1-parameter diagram of variable `y`; orbits = "maxmin", "amplitude" or "none"; `colors` of DIAGRAM_COLORS."""
+    look = DIAGRAM_COLORS[colors]
     p1 = d.param1
     hover = f"{p1}=%{{x:.5g}}<br>{y}=%{{y:.5g}}"
     fig, shown = go.Figure(), set()
@@ -166,7 +182,7 @@ def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = Tru
         x, v, st = br[p1].to_numpy(), br[y].to_numpy(), br["stable"].to_numpy()
         for a, b, stable in _runs(st):
             _line(fig, x[a:b + 1], v[a:b + 1], "stable steady state" if stable else "unstable steady state",
-                  EQ_COLOR, 3 if stable else 1.2, "solid" if stable else "dash", shown, hover)
+                  look["steady"][0 if stable else 1], 3 if stable else 1.2, "solid" if stable else "dash", shown, hover)
 
     if orbits != "none":
         for c in d.cycles:
@@ -174,7 +190,7 @@ def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = Tru
                 continue
             ys = ([(c[f"{y}_max"], "max"), (c[f"{y}_min"], "min")] if orbits == "maxmin"
                   else [(c[f"{y}_max"] - c[f"{y}_min"], "max − min")])
-            for stable, color in ((True, PO_STABLE), (False, PO_UNSTABLE)):
+            for stable, color in zip((True, False), look["cycle"]):
                 mask = c["stable"] == stable
                 if not mask.any():
                     continue
@@ -187,7 +203,7 @@ def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = Tru
                         customdata=c.loc[mask, "period"],
                         hovertemplate=f"{p1}=%{{x:.5g}}<br>{y} {what}=%{{y:.5g}}<br>period=%{{customdata:.5g}}<extra>{name}</extra>"))
                     shown.add(name)
-        for point, pt, name, color in [(*q, "pattern", PATTERN_COLOR) for q in d.patterns] + [(*q, "travelling wave", WAVE_COLOR) for q in d.waves]:
+        for point, pt, name, color in [(*q, "pattern", look["pattern"]) for q in d.patterns] + [(*q, "travelling wave", look["wave"]) for q in d.waves]:
             if f"{y}_max" not in pt:
                 continue
             x = pt[p1].to_numpy()
@@ -205,7 +221,7 @@ def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = Tru
             if y in vals:
                 hi, lo = vals[y]
                 pts.append((lab, kind, x, hi if orbits == "maxmin" else hi - lo))
-    _add_points(fig, pts, labels, p1, y)
+    _add_points(fig, pts, labels, p1, y, look["points"])
     ylab = f"{y}   (cycles and patterns: max − min)" if orbits == "amplitude" else y
     xlab = p1
     if d.line is not None and len(d.line) == 2:
@@ -220,7 +236,7 @@ def one_parameter(d: Diagram, y: str, orbits: str = "maxmin", labels: bool = Tru
     return _layout(fig, xlab, ylab, "Bifurcation diagram")
 
 
-def two_parameter(d: Diagram, labels: bool = True) -> go.Figure | None:
+def two_parameter(d: Diagram, labels: bool = True, colors: str = "xpp") -> go.Figure | None:
     """The 2-parameter diagram (fold and Hopf curves), or None without a second parameter."""
     if d.param2 is None:
         return None
@@ -229,22 +245,23 @@ def two_parameter(d: Diagram, labels: bool = True) -> go.Figure | None:
     c2 = d.codim2_curves
     if c2 is not None and len(c2):
         for (kind, _), cv in c2.groupby(["kind", "curve"], sort=False):
-            color, dash, name = CURVE_STYLE.get(kind, ("gray", "dot", kind))
+            dash, name = CURVE_STYLE.get(kind, ("dot", kind))
+            color = DIAGRAM_COLORS[colors]["points"].get(kind, "purple" if kind == "switched" else "gray")
             _line(fig, cv[p1], cv[p2], name, color, 2, dash, shown, f"{p1}=%{{x:.5g}}<br>{p2}=%{{y:.5g}}")
     cp = d.codim2_points
     pts = [] if cp is None or not len(cp) else [(label(t), t, a, b) for t, a, b in zip(cp["type"], cp[p1], cp[p2])]
-    _add_points(fig, pts, labels, p1, p2, color="black")
+    _add_points(fig, pts, labels, p1, p2)
     return _layout(fig, p1, p2, "Two-parameter diagram")
 
 
-def _add_points(fig, points, labels, xname, yname, color=None):
+def _add_points(fig, points, labels, xname, yname, colors={}):
     if not points:
         return
     texts, kinds, xs, ys = zip(*points)
     fig.add_trace(go.Scatter(
         x=xs, y=ys, mode="markers+text" if labels else "markers", name="special points",
         text=texts, textposition="top right",
-        marker=dict(size=9, color=[color or POINT_COLORS.get(k, "black") for k in kinds]),
+        marker=dict(size=9, color=[colors.get("bp" if k == "real" else k, "black") for k in kinds]),
         hovertemplate=f"%{{text}}<br>{xname}=%{{x:.6g}}<br>{yname}=%{{y:.6g}}<extra></extra>"))
 
 
