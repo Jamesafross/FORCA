@@ -443,8 +443,9 @@ The kernel of a field input at the parameters `p`, for [`kernel_transfer`](@ref)
 like: the name of a built-in one, or an [`OwnKernel`](@ref).
 """
 function input_kernel(inp, p::Parameters)
-    isnothing(inp.formula) && return inp.kernel
-    return own_kernel(inp.formula, getproperty(p, inp.scale), inp.dimension, p)
+    f = inp.formula
+    isnothing(f) && return inp.kernel
+    return own_kernel(f, getproperty(p, inp.scale), inp.dimension, p)
 end
 
 "Total weight ∫w of the kernel of a field input at the parameters `p`."

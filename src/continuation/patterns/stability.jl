@@ -181,7 +181,12 @@ end
 
 "Parameters `p` with every conduction speed infinite. Static patterns are the same."
 function without_delays(m::Model, p::Parameters)
-    return merge(p, [inp.speed => Inf for inp in m.inputs if !isnothing(inp.speed)])
+    changes = Pair{Symbol,Float64}[]
+    for inp in m.inputs
+        speed = inp.speed
+        isnothing(speed) || push!(changes, speed => Inf)
+    end
+    return merge(p, changes)
 end
 
 """
