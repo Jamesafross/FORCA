@@ -21,7 +21,7 @@ the bifurcation diagram automatically:
    zero-Hopf and Hopf–Hopf points are detected. Leave `param2` out for a
    1-parameter diagram only.
 4. **Periodic orbits** are continued from every Hopf point by orthogonal
-   collocation (`po_mesh = [intervals, degree]`), detecting folds of cycles,
+   collocation (`po_mesh: [intervals, degree]`), detecting folds of cycles,
    period doublings and Neimark–Sacker points. From each period doubling
    the cycles of twice the period are followed too, see
    [Period doubling](@ref period_doubling).
@@ -35,14 +35,14 @@ Output in `results/<name>/continuation/`: `summary.txt` (the table printed
 on screen), `results.json` (every branch and bifurcation in one file, see
 [Using a diagram elsewhere](@ref using_results)), the same as CSV files (`equilibria.csv`,
 `special_points.csv`, `periodic_orbits.csv`, `orbit_points.csv`,
-`codim2_curves.csv`, `codim2_points.csv`), `params_used.toml` and, with
+`codim2_curves.csv`, `codim2_points.csv`), `params_used.yaml` and, with
 Plots, the XPP-style `diagram.png`.
 
 ## [Period doubling](@id period_doubling)
 
 At a period doubling (PD1, PD2, …) a cycle loses or gains stability, and cycles that close only after two
 turns branch off. Every mode of `forca continue` that follows limit cycles follows these as well, and then the ones that branch
-off them, up to `period_doublings = 3` in a row (periods 2, 4 and 8). `--period-doublings 0` only marks the points.
+off them, up to `period_doublings: 3` in a row (periods 2, 4 and 8). `--period-doublings 0` only marks the points.
 
 - Each branch is named after the point where it starts: `cycle_PD1` in `results.json`, and `cycle_PD1.csv` from
   `continue all` and `cycle`.
@@ -79,7 +79,7 @@ branch of cycles.
 
 Such cycles need a fine mesh: where small perturbations grow a millionfold or more, a small error is enough for the solver to
 turn back before the explosion, or to find branch points that are not there. Forca therefore checks the error of the mesh on
-those cycles. If it is too large, the whole branch is solved again on twice as many intervals, up to `po_mesh_max = 160`, and the
+those cycles. If it is too large, the whole branch is solved again on twice as many intervals, up to `po_mesh_max: 160`, and the
 summary says so. If that is still not enough there is a warning. `--po-mesh-max 0` keeps the mesh you gave.
 
 ## XPP-style diagrams: `make diagram`
@@ -98,7 +98,7 @@ The diagram is drawn the way XPP/AUTO draws it:
 
 `make diagram` redraws it in seconds from the saved CSV files, with the same
 `PARAMS` and `SET` as the `make continue` it belongs to plus any
-`[diagram]` options, which never change the results folder:
+`diagram` options, which never change the results folder:
 
 ```
 make continue
@@ -107,7 +107,7 @@ make diagram SET="diagram.orbits=amplitude"           # cycle amplitude
 make diagram SET="diagram.xlims=[1.0,3.0] diagram.panels=1 diagram.format=pdf"
 ```
 
-| `[diagram]` key | meaning |
+| `diagram` key | meaning |
 |---|---|
 | `y` | variable on the vertical axis (any of the model's `record` variables) |
 | `orbits` | `"maxmin"`, `"amplitude"` or `"none"` |

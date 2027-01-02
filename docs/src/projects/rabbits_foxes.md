@@ -1,7 +1,6 @@
 # [An example project: rabbits and foxes](@id project_rabbits_foxes)
 
-This page goes through a complete, small Forca project: one model file and one
-settings file, for two animals. At the end you copy it and turn it into your
+This page goes through a complete, small Forca project: one file, for two animals. At the end you copy it and turn it into your
 own. It needs Forca installed with `make setup` and `make install`
 ([Getting started](../getting_started.md)).
 
@@ -23,11 +22,10 @@ at the rate ``m``. The question is when the foxes die out.
 ```
 examples/rabbits-foxes/
   README.md
-  rabbits-foxes.model.yaml        the equations
-  rabbits-foxes.settings.toml     parameter values, and what to do with them
+  rabbits-foxes.yaml     the equations, and what to do with them
 ```
 
-`rabbits-foxes.model.yaml` is the model:
+`rabbits-foxes.yaml` starts with the model:
 
 ```yaml
 name: rabbits-foxes
@@ -48,35 +46,29 @@ equations:
 
 `[0.0, 1.5]` is where Forca looks for steady states.
 
-`rabbits-foxes.settings.toml` says which model to use and holds the settings of
-each command, one section per command:
+Below it are the settings, one section for each command:
 
-```toml
-model = "rabbits-foxes.model.yaml"
+```yaml
+continuation:            # forca continue
+  param1: m              # horizontal axis of the diagram
+  range1: [0.1, 1.5]
+  dsmax: 0.02            # small steps: the range is only 1.4 wide
 
-[parameters]             # replace the defaults of the model file
-m = 0.2
+diagram:
+  y: F                   # vertical axis: the foxes
+  ylims: [-0.05, 0.5]    # hide F < 0, which means nothing for foxes
 
-[continuation]           # forca continue
-param1 = "m"             # horizontal axis of the diagram
-range1 = [0.1, 1.5]
-dsmax = 0.02             # small steps: the range is only 1.4 wide
-
-[diagram]
-y = "F"                  # vertical axis: the foxes
-ylims = [-0.05, 0.5]     # hide F < 0, which means nothing for foxes
-
-[simulate]               # forca sim
-initial = [0.5, 0.1]     # rabbits and foxes at the start
-t_end = 150.0
-t_plot = 150.0
+simulate:                # forca sim
+  initial: [0.5, 0.1]    # rabbits and foxes at the start
+  t_end: 150.0
+  t_plot: 150.0
 ```
 
 ## Step 1: choose the project
 
 ```
 $ forca use rabbits-foxes
-Settings file: …/examples/rabbits-foxes/rabbits-foxes.settings.toml
+Settings file: …/examples/rabbits-foxes/rabbits-foxes.yaml
 Results go to:  …/results
 ```
 
@@ -174,38 +166,36 @@ results/
   rabbits-foxes__m=1.2/simulate/
 ```
 
-Each also holds `params_used.toml`, the complete settings of that run. It is a
-settings file itself, so `forca sim -p …/params_used.toml` repeats the run.
+Each also holds `params_used.yaml`, the complete settings of that run. It is a
+settings file itself, so `forca sim -p …/params_used.yaml` repeats the run.
 
 ## Make it your own
 
-Copy the folder to wherever you keep your work, and rename the two files:
+Copy the folder to wherever you keep your work, and rename the file:
 
 ```
 cp -r examples/rabbits-foxes ~/lake
 cd ~/lake
-mv rabbits-foxes.model.yaml lake.model.yaml
-mv rabbits-foxes.settings.toml lake.settings.toml
+mv rabbits-foxes.yaml lake.yaml
 ```
 
-1. In `lake.model.yaml`, write your own `parameters`, `variables` and
+1. In `lake.yaml`, write your own `parameters`, `variables` and
    `equations`.
-2. In `lake.settings.toml`, change the `model` line to `"lake.model.yaml"`,
-   and set `param1` and `range1` to the parameter you want to vary. Remove the
-   `[diagram]` section and the `initial` line, or change them to fit your
+2. Below them, set `param1` and `range1` to the parameter you want to vary. Remove the
+   `diagram` section and the `initial` line, or change them to fit your
    variables. Without `initial`, a simulation starts next to a steady state.
 3. Choose it and check it:
 
 ```
-forca use ~/lake/lake.settings.toml
+forca use ~/lake/lake.yaml
 forca check
 ```
 
-The results of a project outside the Forca folder go next to its settings
+The results of a project outside the Forca folder go next to its
 file, here `~/lake/results/`.
 
-[Model files](../model_files.md) and [The settings file](../parameters.md)
-list everything the two files can hold.
+[Model files](../model_files.md) and [Settings](../parameters.md)
+list everything the file can hold.
 
 Next: [rabbits and foxes in space](@ref project_rabbits_foxes_space). In this
 model the swings always die away. The tutorial

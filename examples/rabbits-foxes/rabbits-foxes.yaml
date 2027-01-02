@@ -1,0 +1,46 @@
+# The model, and below it the settings of the forca commands.
+#
+# Rabbits R (the prey) and foxes F (the predator):
+#
+#   dR/dt = r R (1 - R/K) - a R F
+#   dF/dt = b a R F - m F
+#
+# Exact results, to check Forca against:
+#   both live on at      R = m/(a b),  F = (r/a) (1 - R/K)
+#   the foxes die out    when m > a b K
+#
+#   forca use rabbits-foxes
+#   forca check
+#   forca continue
+#   forca sim m=1.2
+name: rabbits-foxes
+description: "rabbits and foxes (prey and predator): when do the foxes die out?"
+parameters:
+  r: 1.0       # growth rate of the rabbits
+  K: 1.0       # rabbits that the grass can feed
+  a: 2.0       # how fast foxes catch rabbits
+  b: 0.5       # new foxes for each rabbit eaten
+  m: 0.2       # death rate of the foxes
+variables:
+  R: [0.0, 1.5]
+  F: [0.0, 1.5]
+equations:
+  R: r*R*(1 - R/K) - a*R*F
+  F: b*a*R*F - m*F
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+
+continuation:            # forca continue
+  param1: m              # horizontal axis of the diagram
+  range1: [0.1, 1.5]
+  dsmax: 0.02            # small steps: the range is only 1.4 wide
+
+diagram:
+  y: F                   # vertical axis: the foxes
+  ylims: [-0.05, 0.5]    # hide F < 0, which means nothing for foxes
+
+simulate:                # forca sim
+  initial: [0.5, 0.1]    # rabbits and foxes at the start
+  t_end: 150.0
+  t_plot: 150.0

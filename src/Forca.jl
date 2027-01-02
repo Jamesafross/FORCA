@@ -5,7 +5,7 @@ A modern XPP/AUTO equivalent in Julia: define a model in a YAML file and get
 automatic bifurcation exploration on top of BifurcationKit.jl.
 
 - [`load_model`](@ref): read and compile a YAML model (exact Jacobians via Symbolics)
-- [`load_config`](@ref): read the shared TOML settings file that drives every command
+- [`load_config`](@ref): read the settings that drive every command
 - [`find_steady_states`](@ref): all steady states, without a starting guess
 - [`explore`](@ref) / [`run_continuation`](@ref): 1- and 2-parameter continuation
   (folds, Hopfs, codim-2 points, periodic orbits)
@@ -74,9 +74,11 @@ include("models/own_kernels.jl")
 include("pde/outline.jl")
 include("models/model.jl")
 include("models/expressions.jl")
+include("models/yaml_files.jl")
 include("models/model_file.jl")
 include("models/compile.jl")
 include("models/inputs.jl")
+include("models/settings_file.jl")
 include("models/config.jl")
 
 # steady states and their stability

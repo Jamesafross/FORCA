@@ -46,7 +46,7 @@ Every command takes the same options:
 
 | option | meaning |
 |---|---|
-| `PARAMS=file.toml` | the settings file (default `params/default.toml`) |
+| `PARAMS=file.yaml` | the settings file (default `params/default.settings.yaml`) |
 | `MODEL=name` or `MODEL=path.yaml` | the model: an example name (`make models`) or your own file |
 | `SET="a=1 section.b=2"` | one-off changes: a model parameter (`b=2.5`) or a setting (`continuation.range1=[1.0,3.0]`) |
 | `MODE=…` | the mode of `sim` and `explore` |
@@ -70,10 +70,10 @@ make docs                           # build this site in docs/build
 make help                           # everything above
 ```
 
-Without make: `julia --project=cli -t auto scripts/run.jl <command> [mode] [file.toml] [name=value ...]`.
+Without make: `julia --project=cli -t auto scripts/run.jl <command> [mode] [file.yaml] [name=value ...]`.
 
 Results go to `results/<settings file>[__<overrides>]/<command>/` in the
-working directory, always with a `params_used.toml` that you can pass back as
+working directory, always with a `params_used.yaml` that you can pass back as
 `PARAMS=` to reproduce the run.
 
 ## A typical session
@@ -83,14 +83,14 @@ make check                                   # what steady states are there?
 make continue                                # where do they change stability?
 make sim SET="b=2.5"                         # what happens just past that Hopf?
 make explore MODE=sensitivity                # which parameters matter?
-make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml   # spatial instabilities of a neural field
+make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.yaml   # spatial instabilities of a neural field
 ```
 
 ## From Julia
 
 ```julia
 using Forca, Plots          # Plots is optional: figures are drawn when it is loaded
-m = load_model("examples/brusselator/brusselator.model.yaml")
+m = load_model("examples/brusselator/brusselator.yaml")
 p = model_params(m; a = 1.2)
 states = find_steady_states(m, p)
 res = explore(m, p; param1 = "b", range1 = (1.0, 3.5),
@@ -98,7 +98,7 @@ res = explore(m, p; param1 = "b", range1 = (1.0, 3.5),
 summarize(res)
 save_results(res, "brusselator.json")   # every branch and bifurcation; results_dict(res) for a dictionary
 
-cfg = load_config("params/default.toml"; overrides = ["b=2.5"])
+cfg = load_config("params/default.settings.yaml"; overrides = ["b=2.5"])
 run_simulation(cfg)          # what `make sim` does
 ```
 

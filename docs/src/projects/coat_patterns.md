@@ -26,9 +26,9 @@ the ``v`` around it, so there can be no second spot close by. That sets the
 distance between spots. This is Schnakenberg's model, one of the simplest that
 does this.
 
-## The model file
+## The model
 
-`examples/coat-patterns/coat-patterns.model.yaml`:
+`examples/coat-patterns/coat-patterns.yaml`:
 
 ```yaml
 name: coat-patterns
@@ -59,31 +59,26 @@ record: [u]           # the one to draw
 Only `dimensions: 2` and `record` are new. `record` lists the variables to
 draw and print.
 
-## The settings file
+## The settings
 
-`examples/coat-patterns/coat-patterns.settings.toml`:
+Below the model, in the same file:
 
-```toml
-model = "coat-patterns.model.yaml"
+```yaml
+continuation:            # forca instabilities: the parameter to vary, and its range
+  param1: b
+  range1: [0.5, 2.0]
 
-[parameters]             # replace the defaults of the model file
-b = 1.0
+field:
+  k_max: 2.0             # finest pattern to test: a wavelength of 2 pi/k_max
 
-[continuation]           # forca instabilities: the parameter to vary, and its range
-param1 = "b"
-range1 = [0.5, 2.0]
+instabilities:
+  n2: 0                  # vary one parameter only
 
-[field]
-k_max = 2.0              # finest pattern to test: a wavelength of 2 pi/k_max
-
-[instabilities]
-n2 = 0                   # vary one parameter only
-
-[simulate]               # forca sim space
-t_end = 500.0
-save_every = 5.0
-perturb = "random"       # start without a pattern, plus a little noise
-amplitude = 0.01
+simulate:                # forca sim space
+  t_end: 500.0
+  save_every: 5.0
+  perturb: random        # start without a pattern, plus a little noise
+  amplitude: 0.01
 ```
 
 ## Step 1: can a pattern grow?

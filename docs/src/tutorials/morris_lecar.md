@@ -18,9 +18,9 @@ fire through a **subcritical** Hopf bifurcation. This tutorial shows what
 that means, and how to set the continuation steps for a parameter that
 spans hundreds of units.
 
-## Model file: many parameters, several expressions
+## The model: many parameters, several expressions
 
-`examples/morris-lecar/morris-lecar.model.yaml`:
+`examples/morris-lecar/morris-lecar.yaml`:
 
 ```yaml
 name: morris-lecar
@@ -54,42 +54,40 @@ equations:
 Expressions can use earlier expressions and any function from the list in
 [Model files](../model_files.md) (`tanh`, `cosh`, `exp`, …).
 
-## Settings file: step sizes
+## The settings: step sizes
 
-`examples/morris-lecar/morris-lecar.settings.toml`:
+Below the model, in the same file:
 
-```toml
-model = "morris-lecar.model.yaml"
+```yaml
+continuation:
+  param1: I
+  range1: [0.0, 300.0]
+  param2: gCa
+  range2: [3.0, 6.0]
+  n_seeds: 5
+  dsmax: 1.0         # I spans hundreds of units: allow longer steps
+  dsmax_po: 0.3
 
-[continuation]
-param1 = "I"
-range1 = [0.0, 300.0]
-param2 = "gCa"
-range2 = [3.0, 6.0]
-n_seeds = 5
-dsmax = 1.0          # I spans hundreds of units: allow longer steps
-dsmax_po = 0.3
+diagram:
+  y: V
 
-[diagram]
-y = "V"
-
-[simulate]
-t_end = 2000.0
-t_plot = 500.0
+simulate:
+  t_end: 2000.0
+  t_plot: 500.0
 ```
 
-The default largest step, `dsmax = 0.1`, suits ranges a few units wide
+The default largest step, `dsmax: 0.1`, suits ranges a few units wide
 (tutorials 1 to 6). Across 300 µA/cm² it would need thousands of steps, so
 it is raised to 1. Along the cycles, `dsmax_po` (default 0.05) is raised to
-0.3 so that the branch can cross the whole range in `max_steps_po = 300`
-steps. Larger is not always better: with `dsmax_po = 1` the Newton
+0.3 so that the branch can cross the whole range in `max_steps_po: 300`
+steps. Larger is not always better: with `dsmax_po: 1` the Newton
 iterations along the cycles diverge. If a branch of cycles stops short,
 raise `max_steps_po` or `dsmax_po` a little at a time.
 
 ## Continue
 
 ```
-$ make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml
+$ make continue PARAMS=examples/morris-lecar/morris-lecar.yaml
 == Equilibrium branches: 1
   branch 1: H1 hopf at I = 93.8576  (ω ≈ 0.07978)
   branch 1: H2 hopf at I = 212.019  (ω ≈ 0.1486)
@@ -123,7 +121,7 @@ This is the classic picture of a class II neuron:
 ## Simulate repetitive firing
 
 ```
-$ make sim PARAMS=examples/morris-lecar/morris-lecar.settings.toml SET="I=150.0"
+$ make sim PARAMS=examples/morris-lecar/morris-lecar.yaml SET="I=150.0"
 Leading eigenvalue λ = 0.26387 +0i (predicted growth rate 0.2639)
 Final 500 time units: V in [-42.54, 35.26]
 Oscillating: amplitude(V) = 77.8, period ≈ 66.17

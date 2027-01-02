@@ -1,6 +1,6 @@
 # Example project: rabbits and foxes
 
-A small, complete Forca project: one model file and one settings file, for a
+A small, complete Forca project: one file, for a
 prey and its predator. Rabbits `R` grow logistically and foxes `F` eat them:
 
 ```
@@ -9,7 +9,7 @@ dF/dt = b a R F - m F
 ```
 
 ```
-forca use rabbits-foxes   # work with rabbits-foxes.settings.toml from now on
+forca use rabbits-foxes   # work with rabbits-foxes.yaml from now on
 forca check               # steady states: nothing, rabbits only, both
 forca continue            # the foxes die out when their death rate m passes 1
 forca sim                 # foxes and rabbits chase each other, then settle

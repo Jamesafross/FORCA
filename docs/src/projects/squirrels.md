@@ -19,9 +19,9 @@ food from the other:
 One grey takes the food of ``c_G`` reds, and one red that of ``c_R`` greys. The
 question is when the two can share a wood.
 
-## The two files
+## The file
 
-`examples/squirrels/squirrels.model.yaml`:
+`examples/squirrels/squirrels.yaml`:
 
 ```yaml
 name: squirrels
@@ -45,28 +45,25 @@ The values are those of table 1 of
 [arXiv:2304.10383](https://arxiv.org/abs/2304.10383), a model of the squirrels
 of Scotland, which took them from field studies.
 
-`examples/squirrels/squirrels.settings.toml`:
+Below the model are the settings of each command:
 
-```toml
-model = "squirrels.model.yaml"
+```yaml
+continuation:            # forca continue
+  param1: c_G            # horizontal axis of the diagram
+  range1: [0.2, 2.0]
+  ds: 0.005
+  dsmax: 0.05
+  periodic_orbits: false  # two competitors cannot oscillate
 
-[parameters]             # replace the defaults of the model file
-c_G = 1.65
+diagram:
+  ylims: [-0.1, 2.6]     # hide R < 0, which means nothing for squirrels
 
-[continuation]           # forca continue
-param1 = "c_G"           # horizontal axis of the diagram
-range1 = [0.2, 2.0]
-ds = 0.005
-dsmax = 0.05
-periodic_orbits = false  # two competitors cannot oscillate
-
-[diagram]
-ylims = [-0.1, 2.6]      # hide R < 0, which means nothing for squirrels
-
-[simulate]               # forca sim
-initial = { red = 2.4, grey = 0.01 }   # a wood full of reds, and a few greys
-t_end = 60.0
-t_plot = 60.0
+simulate:                # forca sim
+  initial:               # a wood full of reds, and a few greys
+    red: 2.4
+    grey: 0.01
+  t_end: 60.0
+  t_plot: 60.0
 ```
 
 ## Step 1: who wins?

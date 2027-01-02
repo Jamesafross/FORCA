@@ -29,9 +29,9 @@ coexistence at ``x^* = d/(b - d)``. Making the environment richer
 With ``b = 1`` and ``d = 0.4``: ``x^* = 0.667`` and the Hopf point is at
 ``K = 2.333``.
 
-## Files
+## The file
 
-`examples/predator-prey/predator-prey.model.yaml`:
+`examples/predator-prey/predator-prey.yaml`:
 
 ```yaml
 name: predator-prey
@@ -53,27 +53,25 @@ equations:
 The expression `feeding` (prey eaten per unit time) appears in both
 equations, so it is written once.
 
-`examples/predator-prey/predator-prey.settings.toml` continues in ``K``, follows the Hopf
-point in ``d``, and draws the predator ``y``:
+Below the model are the settings: continue in ``K``, follow the Hopf
+point in ``d``, and draw the predator ``y``:
 
-```toml
-model = "predator-prey.model.yaml"
+```yaml
+continuation:
+  param1: K
+  range1: [0.2, 5.0]
+  param2: d
+  range2: [0.1, 0.9]
+  n_seeds: 5
 
-[continuation]
-param1 = "K"
-range1 = [0.2, 5.0]
-param2 = "d"
-range2 = [0.1, 0.9]
-n_seeds = 5
-
-[diagram]
-y = "y"
+diagram:
+  y: y
 ```
 
 ## Several steady states
 
 ```
-$ make check PARAMS=examples/predator-prey/predator-prey.settings.toml
+$ make check PARAMS=examples/predator-prey/predator-prey.yaml
 3 steady state(s):
   1:  x = -1.3545e-19  y = -2.4756e-19   growth = +1  UNSTABLE (real)
   2:  x = 0.66667  y = 0.92593   growth = -0.1111  stable
@@ -86,7 +84,7 @@ All three are found (the tiny numbers are zeros to rounding). At
 ## Continue
 
 ```
-$ make continue PARAMS=examples/predator-prey/predator-prey.settings.toml
+$ make continue PARAMS=examples/predator-prey/predator-prey.yaml
 == Equilibrium branches: 3
   branch 2: B2 bp at K = 0.666677
   branch 3: B1 bp at K = 0.666672

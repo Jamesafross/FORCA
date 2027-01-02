@@ -166,7 +166,7 @@ function run_two_par(cfg::AbstractDict)
         vary = [String(get(e, "param1", "")), String(get(e, "param2", ""))]
     end
     length(vary) == 2 && all(!isempty, vary) && vary[1] != vary[2] || error(
-        "Which two parameters? Give --vary a,b (or param1 and param2 in [continuation])"
+        "Which two parameters? Give --vary a,b (or param1 and param2 in continuation)"
     )
     both = Bool(get(e, "both", false))
     step = Float64(get(e, "curve_step", 0.02))

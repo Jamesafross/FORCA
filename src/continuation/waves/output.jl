@@ -277,7 +277,7 @@ to `found.waves`, with their stability: from the Turing–Hopf points named in `
 default the one nearest the set. With `from = ["set"]`, or if the range has no such point,
 the wave is simulated at the set from its steady state `u` ([`simulated_wave`](@ref)) and
 followed both ways. `settings`: `k`, `n_wavelengths`, `n_harmonics`, `max_harmonics` and
-`max_steps_pattern` of `[continuation]`. Returns lines that say whether the wave nearest the
+`max_steps_pattern` of `continuation`. Returns lines that say whether the wave nearest the
 set is stable on a ring of `n_wavelengths` wavelengths and, in a PDE, as straight crests in
 2D ([`ripple_growths`](@ref)).
 """

@@ -73,7 +73,7 @@ end
 """
     DiagramSettings
 
-Options of the XPP-style diagram, from the `[diagram]` section:
+Options of the XPP-style diagram, from the `diagram` section:
 
 - `y`: variable on the vertical axis of the 1-parameter panel (default: the
   first record variable)
@@ -100,8 +100,8 @@ end
 _lims(v) = isnothing(v) ? nothing : (Float64(v[1]), Float64(v[2]))
 
 """
-Build [`DiagramSettings`](@ref) from the `[diagram]` section (and default 2-parameter limits
-from `[continuation]`).
+Build [`DiagramSettings`](@ref) from the `diagram` section (and default 2-parameter limits
+from `continuation`).
 """
 function diagram_settings(cfg::AbstractDict)
     d = _section(cfg, "diagram")
@@ -267,7 +267,7 @@ end
 
 `make diagram`: redraw the bifurcation diagram of the last `make continue`
 with the same PARAMS / SET (results/<name>/continuation/), with the
-`[diagram]` options (see [`DiagramSettings`](@ref)), e.g.
+`diagram` options (see [`DiagramSettings`](@ref)), e.g.
 `make diagram SET="diagram.y=x diagram.orbits=amplitude"`. Options in the
 `diagram` section never change the results folder, so they can be varied freely.
 """

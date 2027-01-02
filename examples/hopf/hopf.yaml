@@ -1,0 +1,41 @@
+# The model, and below it the settings of the forca commands.
+#
+# The Hopf normal form in Cartesian coordinates: a stable focus for mu < 0,
+# a stable limit cycle of radius √mu for mu > 0 (supercritical; set l1 = 1
+# for the subcritical case).
+#
+#   forca continue hopf
+name: hopf
+description: "Hopf normal form (supercritical for l1 < 0)"
+parameters:
+  mu: -0.5      # distance from the bifurcation
+  omega: 1.0    # frequency
+  l1: -1.0      # first Lyapunov coefficient (sign)
+variables:
+  x: [-2.0, 2.0]
+  y: [-2.0, 2.0]
+expressions:
+  r2: x^2 + y^2
+equations:
+  x: mu*x - omega*y + l1*x*r2
+  y: omega*x + mu*y + l1*y*r2
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Continuation of the Hopf normal form: one Hopf point at mu = 0 and a branch
+# of periodic orbits of radius √mu.
+
+continuation:
+  param1: mu
+  range1: [-1.0, 1.0]
+  param2: l1
+  range2: [-1.0, 1.0]
+  n_seeds: 3
+  ds: 0.005
+  dsmax: 0.02       # small steps: the whole range is only a few units wide
+  po_mesh: [20, 4]
+
+simulate:
+  t_end: 200.0
+  t_plot: 50.0

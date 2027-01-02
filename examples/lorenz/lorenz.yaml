@@ -1,0 +1,43 @@
+# The model, and below it the settings of the forca commands.
+#
+# The Lorenz system (convection rolls). At rho = 1 the origin loses stability
+# at a pitchfork bifurcation, creating two symmetric steady states C±. These
+# lose stability at a subcritical Hopf bifurcation at rho ≈ 24.74, where
+# unstable periodic orbits (born at a homoclinic bifurcation at rho ≈ 13.93)
+# shrink onto them. Beyond it lies the Lorenz attractor (try make sim).
+#
+#   forca continue lorenz
+name: lorenz
+description: "Lorenz system: pitchfork at rho = 1, subcritical Hopf at rho ≈ 24.74"
+parameters:
+  rho: 28.0      # Rayleigh number (scaled)
+  sigma: 10.0    # Prandtl number
+  beta: 2.6666666666666665   # 8/3, aspect ratio
+variables:
+  x: [-20.0, 20.0]
+  y: [-20.0, 20.0]
+  z: [0.0, 50.0]
+record: [x, z]
+equations:
+  x: sigma*(y - x)
+  y: x*(rho - z) - y
+  z: x*y - beta*z
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Lorenz: continue in rho, then follow the Hopf curve in (rho, sigma).
+
+continuation:
+  param1: rho
+  range1: [0.0, 30.0]
+  param2: sigma
+  range2: [5.0, 20.0]
+  n_seeds: 5
+  max_steps_po: 150
+
+simulate:
+  t_end: 100.0
+  t_plot: 50.0
+  initial: [1.0, 1.0, 1.0]
+  save_every: 0.01

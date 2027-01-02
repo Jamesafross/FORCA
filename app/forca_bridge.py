@@ -1,7 +1,7 @@
 """Bridge between the Streamlit app and Forca.jl, through juliacall.
 
 The app runs the same commands as the `forca` command line: it builds the
-arguments (`["continue", "all", "bank:name", "-p", "file.toml", "--vary", "b"]`),
+arguments (`["continue", "all", "bank:name", "-p", "file.yaml", "--vary", "b"]`),
 Forca's own argument parser (Forca.CLI) reads them, and `Forca.main` runs them
 in a Julia that stays loaded between runs.
 
@@ -12,7 +12,7 @@ several Python threads, and Streamlit runs each page refresh on a new one.
 Nothing here knows about Streamlit, so it can be used from plain Python:
 
     import forca_bridge as forca
-    info = forca.describe("examples/rabbits-foxes/rabbits-foxes.settings.toml")
+    info = forca.describe("examples/rabbits-foxes/rabbits-foxes.yaml")
     run = forca.run_command(["continue", "-p", info.params_file], "/tmp/log.txt")
     print(run.results, run.new_files)
 """
@@ -20,10 +20,10 @@ Nothing here knows about Streamlit, so it can be used from plain Python:
 from __future__ import annotations
 
 import atexit
+import json
 import os
 import shutil
 import time
-import tomllib
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,6 +62,23 @@ function forca_app_describe(path::String, overrides::Vector{String}, set::String
         param2 = String(get(cont, "param2", "")), range2 = pair(get(cont, "range2", nothing)),
         results_root = Forca.CLI.results_root(abspath(path)),
     )
+end
+
+# The settings in a file, and the saved sets next to it, as JSON: Forca reads its files itself,
+# so the app knows nothing of their format. JSON has no infinity: it goes as text.
+forca_app_json(x) = x
+forca_app_json(x::AbstractFloat) = isfinite(x) ? x : string(x)
+forca_app_json(x::AbstractVector) = forca_app_json.(x)
+forca_app_json(x::AbstractDict) = Dict(string(k) => forca_app_json(v) for (k, v) in x)
+
+forca_app_settings(path::String) =
+    Forca.JSON.json(forca_app_json(Forca.read_settings_file(path)))
+
+function forca_app_bank(path::String)
+    cfg = Forca.read_settings_file(path)
+    cfg["_source"] = abspath(path)
+    sets = Dict(name => set for (name, (set, _)) in Forca._all_bank_entries(cfg))
+    return Forca.JSON.json(forca_app_json(sets))
 end
 
 # Run a forca command line; everything it prints goes to `log`.
@@ -227,7 +244,7 @@ def result_folders(root: Path) -> list[Path]:
     """Folders under root that hold results, newest first."""
     folders = {}
     for dirpath, _, files in os.walk(root):
-        shown = [f for f in files if not f.endswith(".toml")]
+        shown = [f for f in files if not f.endswith((".yaml", ".toml"))]
         if shown:
             folders[Path(dirpath)] = max((Path(dirpath) / f).stat().st_mtime for f in shown)
     return sorted(folders, key=folders.get, reverse=True)
@@ -237,38 +254,47 @@ def result_folders(root: Path) -> list[Path]:
 
 
 def bank_files(params_file: str) -> list[Path]:
-    """The banks of a settings file: bank.local.toml (yours), then bank.toml, next to it. Yours may still be
-    where an earlier Forca had the settings file (`old_folders` in src/commandline/files.jl)."""
+    """The files that can hold the saved sets of a settings file, yours and the shared ones, by the names of
+    this Forca and of earlier ones (`load_bank` in src/explore/bank.jl)."""
     folder = Path(params_file).resolve().parent
     old = [folder / "params"]
     if folder.parent == FORCA_DIR / "examples":
         project = FORCA_DIR / "projects" / f"example-{folder.name}"
         old = [project, project / "params"]
-    yours = [d / "bank.local.toml" for d in (folder, *old)]
-    return [next((f for f in yours if f.is_file()), yours[0]), folder / "bank.toml"]
+    names = ("bank.local.yaml", "bank.local.toml", "bank.yaml", "bank.toml")
+    return [d / name for d in (folder, *old) for name in names]
 
 
 def bank_sets(params_file: str) -> dict[str, dict]:
-    """Saved parameter sets next to a settings file: bank.local.toml (yours) first, then bank.toml."""
-    out = {}
-    for f in bank_files(params_file):
-        if f.is_file():
-            try:
-                bank = tomllib.loads(f.read_text())
-            except (tomllib.TOMLDecodeError, OSError):
-                continue
-            for k, v in bank.items():
-                if isinstance(v, dict):
-                    # your copy of a set that was renamed since: only the new name is listed
-                    for old in v.get("old_names", []):
-                        if out.get(old, {}).get("parameters") == v.get("parameters"):
-                            out.pop(old, None)
-                    out.setdefault(k, v)
-    return out
+    """Saved parameter sets next to a settings file, name -> set; {} if they cannot be read."""
+    if not any(f.is_file() for f in bank_files(params_file)):
+        return {}
+    return _read_with_forca("forca_app_bank", params_file)
+
+
+def settings(path: str) -> dict:
+    """The settings in a model or settings file, section -> {name: value}; {} if they cannot be read."""
+    return _read_with_forca("forca_app_settings", path) if Path(path).is_file() else {}
+
+
+def saved_settings(folder: Path) -> dict:
+    """All the settings of the run whose results are in `folder`."""
+    file = folder / "params_used.yaml"
+    return settings(str(file if file.is_file() else folder / "params_used.toml"))
+
+
+def _read_with_forca(function: str, path: str) -> dict:
+    def work():
+        return str(getattr(_start_julia(), function)(str(path)))
+
+    try:
+        return json.loads(_on_julia_thread(work).result())
+    except Exception:  # noqa: BLE001  (an error in the file: `describe` shows what it is)
+        return {}
 
 
 def fmt(v: float) -> str:
-    """A number as TOML, short and always a float (so 3 -> 3.0)."""
+    """A number as the command line takes it, short and always a float (so 3 -> 3.0)."""
     s = f"{float(v):.6g}"
     if s in ("inf", "-inf"):
         return s

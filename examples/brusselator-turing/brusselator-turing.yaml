@@ -1,0 +1,68 @@
+# The model, and below it the settings of the forca commands.
+#
+# The Brusselator reaction–diffusion system: the textbook Turing pattern.
+#
+#   ∂u/∂t = a - (b + 1) u + u² v + Du ∂²u/∂x²
+#   ∂v/∂t = b u - u² v           + Dv ∂²v/∂x²
+#
+# The homogeneous state (a, b/a) has a Turing instability at
+# b = (1 + a √(Du/Dv))² (≈ 2.91 here), with wavenumber k² = a/√(Du Dv),
+# and a Hopf instability at b = 1 + a² = 5.
+#
+#   forca continue brusselator-turing
+#   forca sim space brusselator-turing
+#   forca check brusselator-turing
+name: brusselator-turing
+description: "Brusselator with diffusion (PDE; Turing patterns)"
+
+parameters:
+  a: 2.0
+  b: 2.5
+  Du: 1.0
+  Dv: 8.0
+  L: 20.0      # domain length
+
+variables:
+  u:
+    range: [0.01, 10.0]
+    positive: true
+  v:
+    range: [0.01, 10.0]
+    positive: true
+
+equations:
+  u: a - (b + 1)*u + u^2*v
+  v: b*u - u^2*v
+
+diffusion:
+  u: Du
+  v: Dv
+
+space:
+  length: L
+  points: 80
+  boundary: neumann
+  # settings of the forca commands
+  max_patterns: 2
+  max_steps_pattern: 150
+
+record: [u, v]
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Brusselator: Turing bifurcation of the homogeneous state at b ≈ 2.91 and
+# the branches of patterns that start there.
+
+continuation:
+  param1: b
+  range1: [2.5, 3.4]
+  ds: 0.002
+  dsmax: 0.005
+  max_steps: 600
+
+simulate:
+  t_end: 300.0
+  save_every: 1.0
+  perturb: random
+  amplitude: 0.01

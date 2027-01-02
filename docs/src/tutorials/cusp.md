@@ -10,9 +10,9 @@ increase ``h`` and ``x`` stays on the lower branch until the upper fold,
 then jumps up; decrease ``h`` and it stays up until the lower fold. As ``r``
 decreases the two folds move together and vanish at a **cusp point**.
 
-## Files
+## The file
 
-`examples/cusp/cusp.model.yaml`:
+`examples/cusp/cusp.yaml`:
 
 ```yaml
 name: cusp
@@ -26,26 +26,24 @@ equations:
   x: h + r*x - x^3
 ```
 
-`examples/cusp/cusp.settings.toml` continues in `h` and follows the folds in `r`:
+Its settings continue in `h` and follows the folds in `r`:
 
-```toml
-model = "cusp.model.yaml"
-
-[continuation]
-param1 = "h"
-range1 = [-2.0, 2.0]
-param2 = "r"
-range2 = [-1.0, 2.0]
-n_seeds = 5
-ds = 0.005
-dsmax = 0.02
-periodic_orbits = false
+```yaml
+continuation:
+  param1: h
+  range1: [-2.0, 2.0]
+  param2: r
+  range2: [-1.0, 2.0]
+  n_seeds: 5
+  ds: 0.005
+  dsmax: 0.02
+  periodic_orbits: false
 ```
 
 ## Continue
 
 ```
-$ make continue PARAMS=examples/cusp/cusp.settings.toml
+$ make continue PARAMS=examples/cusp/cusp.yaml
 == Equilibrium branches: 1
   branch 1: F2 fold at h = 0.3849
   branch 1: F1 fold at h = -0.3849

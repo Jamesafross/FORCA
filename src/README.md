@@ -23,10 +23,10 @@ tests in `test/` (the same folders as here, with `test/exact/` and `test/auto/` 
 
 ## What happens in `forca continue morris-lecar`
 
-1. `bin/forca` starts Julia. `parse_args` in `commandline/cli.jl` works out the command, the settings file and
+1. `bin/forca` starts Julia. `parse_args` in `commandline/cli.jl` works out the command, the file with the settings and
    the options.
 2. `main` in `commandline/commands.jl` looks the command up in the table `COMMANDS` and finds `run_continuation`.
-3. `load_config` in `models/config.jl` reads the settings file, and `load_model` in `models/model_file.jl`
+3. `load_config` in `models/config.jl` reads the settings (`models/settings_file.jl`), and `load_model` in `models/model_file.jl`
    compiles the equations.
 4. `run_continuation` in `continuation/continuation.jl` calls `explore`: `find_steady_states`
    (`stability/steady_states.jl`) gives the starting points, BifurcationKit follows them, and
@@ -72,7 +72,7 @@ each kind of curve in `two_par/`), stability, and what is printed and saved (`ou
 | `m` | the [`Model`](models/model.jl) |
 | `p` | its parameter values, a named tuple |
 | `u` | a state: one number for each variable, in the order of the model file |
-| `cfg` | the settings file as a dictionary, with the loaded model in `cfg["_model"]` |
+| `cfg` | the settings as a dictionary, with the loaded model in `cfg["_model"]` |
 | `fs` | `FieldSettings`: the wavenumbers `ks` that are looked at |
 | `L` | a `Level` (point model or field) in `stability/` and `continuation/`; the length of the domain in `simulation/` and `pde/` |
 | `k`, `λ` | a wavenumber, and the growth rate (complex) at it |

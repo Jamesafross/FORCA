@@ -51,12 +51,13 @@
         @test model_file(name) == file
     end
     @test allunique(first.(models)) && allunique(first.(Forca.CLI.param_files()))
-    @test joinpath(ROOT, "examples", "fold", "fold.model.yaml") in last.(models)
+    @test joinpath(ROOT, "examples", "fold", "fold.yaml") in last.(models)
     @test NF in Forca.model_dirs()
     # projects in a folder of your own: found by name, results where those of Forca's
     # own projects go. With the files side by side, or in models/ and params/ with plain
     # names, as in Forca 0.1
     for (model, settings) in (
+        ("my-fold.yaml", "my-params.settings.yaml"),
         ("my-fold.model.yaml", "my-params.settings.toml"),
         (joinpath("models", "my-fold.yaml"), joinpath("params", "my-params.toml")),
     )
@@ -64,17 +65,25 @@
             model, params = joinpath.(dir, "mine", (model, settings))
             mkpath.(dirname.((model, params)))
             write(model, FOLD_MODEL)
-            write(params, "model = \"$(relpath(model, dirname(params)))\"\n")
+            named = relpath(model, dirname(params))
+            write(
+                params,
+                endswith(params, ".yaml") ? "model: $named\n" : "model = \"$named\"\n",
+            )
             # not settings of Forca
             write(joinpath(dir, "mine", "Project.toml"), "")
             write(joinpath(dir, "mine", "bank.toml"), "")
+            write(joinpath(dir, "mine", "bank.yaml"), "")
+            write(joinpath(dir, "mine", "notes.yaml"), "a: 1\n")
             @test isnothing(Forca.CLI.find_params("my-params"))
             @test Forca.CLI.results_root(params) == joinpath(dirname(params), "results")
             withenv("FORCA_PROJECTS" => dir) do
                 names = first.(Forca.CLI.param_files())
-                @test "my-params" in names && !any(in(names), ("Project", "bank"))
+                @test "my-params" in names && !any(in(names), ("Project", "bank", "notes"))
                 @test Forca.CLI.find_params("my-params") == params
                 @test model_file("my-fold") == model
+                # a model is a file with settings too, whether it has any or not
+                @test Forca.CLI.find_params("my-fold") == model
                 cfg = load_config(params)
                 @test cfg["_model"].file == model
                 @test basename(dirname(Forca._results_path(cfg, "check"))) == "my-params"
@@ -111,6 +120,11 @@ end
     ) == settings_file("epidemic-2d")
     @test model_file(old("projects", "example-neural-field", "gap-ii.model.yaml")) ==
         model_file("gap-ii")
+    # before the settings were in the model file
+    @test model_file(old("examples", "fold", "fold.model.yaml")) == model_file("fold")
+    @test Forca.CLI.find_params(old("examples", "fold", "fold.settings.toml")) ==
+        model_file("fold")
+    @test Forca.CLI.moved_file(old("params", "default.toml")) == settings_file("default")
     # a file remembered by `forca use`, also one whose name has changed since
     @test Forca.CLI.current_params(
         Dict(
@@ -123,10 +137,8 @@ end
     # your bank, left behind in params/
     mktempdir() do dir
         file = mkpath(joinpath(dir, "params")) * "/bank.local.toml"
-        cfg = Dict{String,Any}("_source" => joinpath(dir, "a.settings.toml"))
-        @test bank_file(cfg) == joinpath(dir, "bank.local.toml")
-        write(file, "")
-        @test bank_file(cfg) == file
+        write(file, "[x]\nmodel = \"gap-ii.yaml\"\n")
+        @test haskey(load_bank(joinpath(dir, "bank.local.yaml")), "x")
     end
     @test Forca.CLI.old_folders(NF) == [
         old("projects", "example-neural-field"),

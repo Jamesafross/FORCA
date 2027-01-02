@@ -119,9 +119,9 @@ For a spatially homogeneous state an input equals `∫w × source` (1 for the
 exponential and gaussian kernels, 0 for the balanced wizard hat), which is
 what the point (mass) model uses: `make check`, `make continue` and
 `make sim` work on that point model, and `make instabilities`, `make sim MODE=space`
-and `level = "space"` options use the full spatial structure. The kernel of
-every input can be changed from the settings file (`[field] kernel = ...`,
-or `kernel_PsiEI = ...` for one input) without editing the model. See
+and `level: space` options use the full spatial structure. The kernel of
+every input can be changed in the settings (`field.kernel: ...`,
+or `kernel_PsiEI: ...` for one input) without editing the model. See
 [Field instabilities](@ref) for how delays become extra linear states.
 
 ### Your own kernel
@@ -183,18 +183,18 @@ built-in one cannot. There are four limits:
 - With a finite conduction speed it must be smooth for `r > 0`. A corner, as in
   `max(0, 1 - r/scale)`, is refused; with `c: inf` it works.
 - A 2D simulation with a finite speed stores the past
-  (`delays = "history"`): the faster `"waves"` are for the built-in kernels, and
+  (`delays: history`): the faster `"waves"` are for the built-in kernels, and
   such a run cannot have diffusion as well.
 - Limit cycles with a finite speed can be followed along every parameter except
   one that changes the shape of a kernel (here `a` or `wide`). Its scale, its
   speed and the parameters outside the formula are fine, and with `c: inf` all are.
 
-`examples/own-kernel/own-kernel.model.yaml` is a complete model, with a kernel that
+`examples/own-kernel/own-kernel.yaml` is a complete model, with a kernel that
 oscillates:
 
 ```
-forca instabilities examples/own-kernel/own-kernel.settings.toml
-forca sim space examples/own-kernel/own-kernel.settings.toml theta=0.8
+forca instabilities examples/own-kernel/own-kernel.yaml
+forca sim space examples/own-kernel/own-kernel.yaml theta=0.8
 ```
 
 ## Delays and space

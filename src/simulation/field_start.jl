@@ -2,7 +2,7 @@
 # The settings of a field simulation, and the state it starts from: which steady state, the
 # size of the domain, and the small perturbation or patch added to it.
 
-"Settings that `[simulate_space]` accepts for a neural field."
+"Settings that `simulate_space` accepts for a neural field."
 const FIELD_SIM_KEYS = (
     "which_state",
     "t_end",
@@ -37,8 +37,8 @@ const FIELD_SIM_KEYS = (
 """
     field_sim_settings(cfg)
 
-`[simulate_space]` settings of a neural field, with `which_state` falling back to
-`[simulate]` and `domain_length` to `[field]`. An unknown setting is an error, so a typo (or
+`simulate_space` settings of a neural field, with `which_state` falling back to
+`simulate` and `domain_length` to `field`. An unknown setting is an error, so a typo (or
 a setting this version does not have) is not silently ignored.
 """
 function field_sim_settings(cfg::AbstractDict)
@@ -220,7 +220,7 @@ function describe_patch(m::Model, sc::AbstractDict, s, shape)
 end
 
 """
-The `noise_length` of a `[simulate_space]` section: 0 (the default) gives every grid point
+The `noise_length` of a `simulate_space` section: 0 (the default) gives every grid point
 its own random number.
 """
 function noise_length(sc::AbstractDict)

@@ -35,7 +35,7 @@ as well, so the same method applies and nothing else changes. In 2D
 
 ## Two space dimensions
 
-`dimension = 2` in `[field]` makes the field two-dimensional.
+`field.dimension: 2` makes the field two-dimensional.
 Everything that uses the dispersion relation (`check`, `field`,
 `explore MODE=sample`) then uses the 2D kernels. x becomes the distance r,
 and each kernel keeps its shape and total weight:

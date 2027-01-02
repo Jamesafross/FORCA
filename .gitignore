@@ -8,7 +8,8 @@ __pycache__/
 app/julia/lock.pid
 app/julia/pyjuliapkg/
 app/.venv/
-# your own bank sets and run records (make bank); bank.toml holds the shared examples
+# your own bank sets and run records (make bank); bank.yaml holds the shared examples
+bank.local.yaml
 bank.local.toml
 test/auto/auto-07p/
 # your own projects

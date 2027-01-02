@@ -1,0 +1,55 @@
+# The model, and below it the settings of the forca commands.
+#
+# The diffusive delayed logistic equation on an interval with hostile
+# (Dirichlet) boundaries: a spatially extended DDE.
+#
+#   ∂u/∂t = D ∂²u/∂x² + r u (1 - u(t - tau)),   u = 0 at x = 0, L
+#
+# For r above the first Dirichlet eigenvalue D π²/L² a positive,
+# non-homogeneous steady state exists; as the delay grows it loses
+# stability in a Hopf bifurcation (Busenberg & Huang, J. Differential
+# Equations 124, 1996): the population oscillates in time while keeping
+# its spatial profile.
+#
+#   forca continue diffusive-logistic-delay
+name: diffusive-logistic-delay
+description: "delayed logistic growth with diffusion (spatial DDE)"
+
+parameters:
+  r: 1.0
+  D: 0.1
+  tau: 1.0
+  L: 3.0
+
+variables:
+  u:
+    range: [0.01, 2.0]
+    positive: true
+
+equations:
+  u: r*u*(1 - u(t - tau))
+
+diffusion:
+  u: D
+
+space:
+  length: L
+  points: 30
+  boundary: dirichlet
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Diffusive delayed logistic equation with Dirichlet boundaries: the
+# positive steady profile loses stability in a Hopf bifurcation as tau grows.
+
+continuation:
+  param1: tau
+  range1: [0.5, 3.0]
+  n_seeds: 1
+  periodic_orbits: false
+  dsmax: 0.05
+
+simulate:
+  t_end: 200.0
+  save_every: 0.5

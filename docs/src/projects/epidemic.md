@@ -30,7 +30,7 @@ a real disease.
 
 ## The files
 
-`examples/epidemic/epidemic.model.yaml`:
+`examples/epidemic/epidemic.yaml` holds the model:
 
 ```yaml
 parameters:
@@ -58,21 +58,23 @@ space:
 record: [I, S]
 ```
 
-The settings file starts with nobody infected and nobody immune, and lets a few
+and the settings. A simulation starts with nobody infected and nobody immune, and lets a few
 cases in at the left border:
 
-```toml
-[simulate]               # forca sim space
-initial = [1.0, 0.0]     # nobody infected, nobody immune
-t_end = 4.0              # years
-save_every = 0.02
+```yaml
+simulate:                # forca sim space
+  initial: [1.0, 0.0]    # nobody infected, nobody immune
+  t_end: 4.0             # years
+  save_every: 0.02
 
-[[simulate_space.releases]]   # a few cases arrive at the left border
-variable = "I"
-t = 0.0
-at = 0.0
-radius = 0.2
-value = 0.01
+simulate_space:
+  releases:
+    # a few cases arrive at the left border
+    - variable: I
+      t: 0.0
+      at: 0.0
+      radius: 0.2
+      value: 0.01
 ```
 
 ## Step 1: a front
@@ -133,7 +135,8 @@ the variables diffuse equally fast. **With equal diffusion, a straight front or
 wave that is stable in 1D is stable in 2D as well.** Buckling needs
 variables that spread at different speeds.
 
-`epidemic-2d.settings.toml` uses the same model file. `[space] dimensions = 2` makes the
+`epidemic-2d.settings.yaml` is a second study of the same model: it names it (`model: epidemic`) and holds only what
+differs from the settings in `epidemic.yaml`. `space.dimensions: 2` makes the
 domain a square.
 
 ## Step 2: an epidemic that comes back
@@ -141,7 +144,7 @@ domain a square.
 ``R/T`` says that everybody loses their immunity at the same rate, however long ago
 they were ill: some after a week, some after years. Suppose it lasts about
 equally long for everybody instead. A simple way to write that is to let people pass
-through several immune stages, one after the other. `epidemic-waves.model.yaml` has eight,
+through several immune stages, one after the other. `epidemic-waves.yaml` has eight,
 each lasting ``T/8`` on average:
 
 ```yaml
@@ -213,7 +216,7 @@ Only ``L/\sqrt{D}`` matters, the length of the wave against how far people move.
 at a given ``D`` **a wave is stable if it is longer than about** ``91\sqrt{D}``: 2900 km at ``D = 0.1``.
 Short waves are unstable, long ones are stable.
 
-The last two lines of the output test the wave nearest the settings file's ``D = 0.1`` further. One is
+The last two lines of the output test the wave nearest the file's ``D = 0.1`` further. One is
 a ring with room for 6 waves, where neighbouring waves could bunch up. The other is a square, where the crests could buckle; as
 in step 1, they do not.
 
@@ -223,7 +226,7 @@ place next to it, like a wave in a stadium.
 
 ## Step 4: a wave with a loose end
 
-On a square a wave can break. `epidemic-spiral.settings.toml` starts with an epidemic that ends in the
+On a square a wave can break. `epidemic-spiral.settings.yaml` starts with an epidemic that ends in the
 middle of the country: on one side people are still immune, on the other they are not.
 
 ```

@@ -1,0 +1,47 @@
+# The model, and below it the settings of the forca commands.
+#
+# Hutchinson's delayed logistic equation: population growth whose
+# crowding feedback acts with a maturation delay tau.
+#
+#   dx/dt = r x(t) (1 - x(t - tau) / K)
+#
+# The steady state x = K loses stability in a Hopf bifurcation at
+# r·tau = π/2, with frequency ω = π/(2 tau); beyond it the population
+# oscillates. A test of the DDE machinery against an exact result.
+#
+#   forca continue hutchinson
+#   forca check hutchinson
+#   forca sim hutchinson tau=2.0
+name: hutchinson
+description: "delayed logistic growth (DDE; Hopf at r·tau = π/2)"
+
+parameters:
+  r: 1.0      # growth rate
+  K: 1.0      # carrying capacity
+  tau: 1.0    # maturation delay
+
+variables:
+  x:
+    range: [0.01, 5.0]
+    positive: true
+
+equations:
+  x: r*x*(1 - x(t - tau)/K)
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Hutchinson's delayed logistic equation: one Hopf point at r·tau = π/2.
+
+continuation:
+  param1: tau
+  range1: [0.5, 3.0]
+  param2: r
+  range2: [0.2, 3.0]
+  n_seeds: 1
+  po_mesh: [30, 4]
+  max_steps_po: 60
+
+simulate:
+  t_end: 300.0
+  t_plot: 40.0

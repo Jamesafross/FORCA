@@ -173,9 +173,9 @@ function compared_parameters(m::Model, p::Parameters, vary)
     end
     for name in names
         is_parameter(m, name) ||
-            error("[compare] vary: '$name' is not a parameter of model \"$(m.name)\"")
+            error("compare.vary: '$name' is not a parameter of model \"$(m.name)\"")
     end
-    allunique(names) || error("[compare] vary: the same parameter is listed twice")
+    allunique(names) || error("compare.vary: the same parameter is listed twice")
     return names
 end
 
@@ -184,7 +184,7 @@ _numbers(x) = Float64.(x isa AbstractVector ? x : [x])
 """
     compared_values(c, name, own; several = false)
 
-The values of parameter `name`, which is `own` in the set, that the `[compare]`
+The values of parameter `name`, which is `own` in the set, that the `compare`
 section `c` asks for: its list in `values_for`, else `values`, else `own` times
 each of `factors` (in increasing order). The set's own value is added to a list in
 `values_for`, and always with `several` parameters, for which `values` is an error.
@@ -197,7 +197,7 @@ function compared_values(c, name, own; several=false)
     add_own = several || !isnothing(listed)
     if isnothing(listed) && haskey(c, "values")
         several && error(
-            "[compare] values are for one parameter. For several, give factors (forca compare --factors 0.5,1,1.5) " *
+            "compare.values is for one parameter. For several, give factors (forca compare --factors 0.5,1,1.5) " *
             "or a list for each (compare.values_for.$name=[1,2,3])",
         )
         listed = c["values"]
@@ -220,8 +220,8 @@ function compared_values(c, name, own; several=false)
     else
         values = _numbers(listed)
     end
-    isempty(values) && error("[compare] no values for $name")
-    allunique(values) || error("[compare] values: the same value is listed twice")
+    isempty(values) && error("compare: no values for $name")
+    allunique(values) || error("compare.values: the same value is listed twice")
     add_own && !(own in values) && sort!(push!(values, own))
     return values
 end
@@ -289,7 +289,7 @@ end
 
 `make sim MODE=compare`: simulate one set (`simulate_space.set`, or the
 settings file's own values) at a few values of the parameter `vary` in
-`[compare]` with [`compare_field`](@ref). The values are `values`, or the set's
+`compare` with [`compare_field`](@ref). The values are `values`, or the set's
 own value times each of `factors`. Saves in results/<name>/compare/:
 compare.csv (end state, size of the pattern and range of each variable, by
 value), compare.png and, with `gif = true`, compare.gif: one column per value,
@@ -308,7 +308,7 @@ function run_compare(cfg::AbstractDict)
         k -> !(k in COMPARE_KEYS) && !startswith(k, "values_for."), collect(keys(c))
     )
     isempty(bad) || error(
-        "Unknown [compare] setting(s): $(join(sort(bad), ", ")). Known: $(join(COMPARE_KEYS, ", "))",
+        "Unknown compare setting(s): $(join(sort(bad), ", ")). Known: $(join(COMPARE_KEYS, ", "))",
     )
     isempty(cfg["_model"].inputs) &&
         error("make sim MODE=compare needs a neural field model (inputs with kernels)")

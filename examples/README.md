@@ -1,8 +1,8 @@
 # Examples
 
-Each folder holds a model (`NAME.model.yaml`), its settings (`NAME.settings.toml`) and sometimes
-several of either. Type the name to use one: `forca continue fold`. `forca use` and
-`forca models` list them all.
+Each folder holds a model with the settings of every command in one file, `NAME.yaml`. A file
+`NAME.settings.yaml` holds other settings for a model next to it. Type the name to use one:
+`forca continue fold`. `forca use` and `forca models` list them all.
 
 **Start here**: small studies, each with a [tutorial](../docs/src/projects/index.md)
 

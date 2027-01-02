@@ -67,7 +67,7 @@ end
     @test any(o -> o.type == :turing_hopf && isapprox(o.param, 0.3126; atol=5e-3), os)
     out = joinpath(results_dir(cfg, "onset"))
     @test length(readlines(joinpath(out, "onsets.csv"))) == length(os) + 1
-    @test model_params(load_config(joinpath(out, "onset_etaE.toml"))).etaE == os[1].param
+    @test model_params(load_config(joinpath(out, "onset_etaE.yaml"))).etaE == os[1].param
     @test_throws ErrorException Forca.onset_settings(
         load_config(pf; overrides=["onset.varry=etaE"])
     )

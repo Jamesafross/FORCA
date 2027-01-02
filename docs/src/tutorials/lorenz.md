@@ -14,9 +14,9 @@ with the classic ``\sigma = 10``, ``\beta = 8/3`` and the heating ``\rho``
 as the bifurcation parameter. The equations are unchanged under
 ``(x, y) \to (-x, -y)``, and this symmetry shapes the whole diagram.
 
-## Files: choosing what to plot with `record`
+## The file: choosing what to plot with `record`
 
-`examples/lorenz/lorenz.model.yaml`:
+`examples/lorenz/lorenz.yaml`:
 
 ```yaml
 name: lorenz
@@ -40,30 +40,28 @@ equations:
 (default: the first two). The diagram shows the first one, here ``x``;
 `make diagram ... SET="diagram.y=z"` shows ``z`` instead.
 
-`examples/lorenz/lorenz.settings.toml`:
+The settings, below the model:
 
-```toml
-model = "lorenz.model.yaml"
+```yaml
+continuation:
+  param1: rho
+  range1: [0.0, 30.0]
+  param2: sigma
+  range2: [5.0, 20.0]
+  n_seeds: 5
+  max_steps_po: 150
 
-[continuation]
-param1 = "rho"
-range1 = [0.0, 30.0]
-param2 = "sigma"
-range2 = [5.0, 20.0]
-n_seeds = 5
-max_steps_po = 150
-
-[simulate]
-t_end = 100.0
-t_plot = 50.0
-initial = [1.0, 1.0, 1.0]
-save_every = 0.01
+simulate:
+  t_end: 100.0
+  t_plot: 50.0
+  initial: [1.0, 1.0, 1.0]
+  save_every: 0.01
 ```
 
 ## Continue
 
 ```
-$ make check PARAMS=examples/lorenz/lorenz.settings.toml
+$ make check PARAMS=examples/lorenz/lorenz.yaml
 3 steady state(s):
   1:  x = -8.4853  z = 27   growth = +0.09396  UNSTABLE (hopf, ω = 10.19)
   2:  x = 2.4128e-12  z = -9.8669e-12   growth = +11.83  UNSTABLE (real)
@@ -73,7 +71,7 @@ $ make check PARAMS=examples/lorenz/lorenz.settings.toml
 At ``\rho = 28`` every steady state is unstable. To see how that happened:
 
 ```
-$ make continue PARAMS=examples/lorenz/lorenz.settings.toml
+$ make continue PARAMS=examples/lorenz/lorenz.yaml
 == Equilibrium branches: 2
   branch 1: B1 bp at rho = 1.0
   branch 2: H2 hopf at rho = 24.7369  (ω ≈ 9.625)
@@ -108,7 +106,7 @@ Past ``\rho = 24.74`` there is no stable steady state and no stable cycle
 nearby: the system goes to the **Lorenz attractor**.
 
 ```
-$ make sim PARAMS=examples/lorenz/lorenz.settings.toml
+$ make sim PARAMS=examples/lorenz/lorenz.yaml
 ```
 
 ![Lorenz attractor](../assets/tutorials/lorenz_sim.png)
@@ -124,7 +122,7 @@ them is stable.
 - [The Rössler system](@ref tutorial_roessler) follows a cycle through one period doubling after
   another into chaos.
 - [Model files](../model_files.md) has the full format of a model file.
-- [The settings file](../parameters.md) lists every setting.
+- [Settings](../parameters.md) lists every setting.
 - [Continuation](../continuation.md) explains the method and every option of the diagram.
 - [From a sweep to bifurcations](@ref tutorial_sweep) starts from a large model and rough
   bounds, and finds the interesting sets first.
