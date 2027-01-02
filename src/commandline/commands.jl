@@ -62,22 +62,25 @@ end
 """
     list_models(io = stdout)
 
-Print the models shipped with Forca (usable as `MODEL=name`): the examples,
-then each project's models under its name.
+Print the models that can be given by name (`MODEL=name`): those of each of your projects,
+then the examples that come with Forca.
 """
 function list_models(io=stdout)
-    examples = joinpath(EXAMPLES_DIR, "")
-    project = ""
+    listed = ""
     for (name, file) in CLI.model_files()
         folder = dirname(file)
         if basename(folder) == "models"
             folder = dirname(folder)
         end
-        if !startswith(file, examples) && folder != project
-            println(io, "\n", relpath(folder, dirname(EXAMPLES_DIR)), ":")
-            project = folder
+        # one heading for each of your projects, and one for all the examples
+        if dirname(folder) == EXAMPLES_DIR
+            folder = EXAMPLES_DIR
         end
-        println(io, rpad(name, 26), get(YAML.load_file(file), "description", ""))
+        if folder != listed
+            println(io, isempty(listed) ? "" : "\n", relpath(folder, CLI.ROOT), ":")
+            listed = folder
+        end
+        println(io, "  ", rpad(name, 26), get(YAML.load_file(file), "description", ""))
     end
 end
 

@@ -28,7 +28,7 @@ does this.
 
 ## The model file
 
-`projects/example-coat-patterns/coat-patterns.model.yaml`:
+`examples/coat-patterns/coat-patterns.model.yaml`:
 
 ```yaml
 name: coat-patterns
@@ -61,7 +61,7 @@ draw and print.
 
 ## The settings file
 
-`projects/example-coat-patterns/coat-patterns.settings.toml`:
+`examples/coat-patterns/coat-patterns.settings.toml`:
 
 ```toml
 model = "coat-patterns.model.yaml"

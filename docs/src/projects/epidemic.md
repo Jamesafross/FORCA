@@ -30,7 +30,7 @@ a real disease.
 
 ## The files
 
-`projects/example-epidemic/epidemic.model.yaml`:
+`examples/epidemic/epidemic.model.yaml`:
 
 ```yaml
 parameters:

@@ -21,7 +21,7 @@ at the rate ``m``. The question is when the foxes die out.
 ## The folder
 
 ```
-projects/example-rabbits-foxes/
+examples/rabbits-foxes/
   README.md
   rabbits-foxes.model.yaml        the equations
   rabbits-foxes.settings.toml     parameter values, and what to do with them
@@ -76,7 +76,7 @@ t_plot = 150.0
 
 ```
 $ forca use rabbits-foxes
-Settings file: …/projects/example-rabbits-foxes/rabbits-foxes.settings.toml
+Settings file: …/examples/rabbits-foxes/rabbits-foxes.settings.toml
 Results go to:  …/results
 ```
 
@@ -182,7 +182,7 @@ settings file itself, so `forca sim -p …/params_used.toml` repeats the run.
 Copy the folder to wherever you keep your work, and rename the two files:
 
 ```
-cp -r projects/example-rabbits-foxes ~/lake
+cp -r examples/rabbits-foxes ~/lake
 cd ~/lake
 mv rabbits-foxes.model.yaml lake.model.yaml
 mv rabbits-foxes.settings.toml lake.settings.toml

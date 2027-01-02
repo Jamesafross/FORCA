@@ -1,7 +1,7 @@
 # Example project: rabbits and foxes in space
 
 A first PDE project: the prey and predator of
-[`example-rabbits-foxes`](../example-rabbits-foxes), now spreading along a wood
+[`rabbits-foxes`](../rabbits-foxes), now spreading along a wood
 of length L, with none surviving outside it:
 
 ```

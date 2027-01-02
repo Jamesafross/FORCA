@@ -43,8 +43,8 @@ julia --project=cli -e 'include("test/helpers.jl"); include("test/pde/space.jl")
 | `ext/` | the figures, loaded only with Plots.jl |
 | `bin/`, `scripts/`, `cli/` | the `forca` command and its environment |
 | `app/` | the browser app (Python, Streamlit) |
-| `examples/` | the classic models of the tutorials |
-| `projects/` | the example projects |
+| `examples/` | the models that come with Forca: [examples/README.md](examples/README.md) lists them |
+| `projects/` | for a user's own work, which git ignores |
 | `docs/src/` | the website |
 | `test/` | the tests; `test/auto/` compares Forca with AUTO-07p |
 

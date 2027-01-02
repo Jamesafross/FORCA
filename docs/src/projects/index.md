@@ -1,8 +1,7 @@
-# Example projects
+# Examples
 
-Each example is a small, complete project from biology: a folder in
-`projects/` with one model file and one settings file, and a tutorial here
-that goes through it with the `forca` command. Start with the first one.
+Everything that comes with Forca is in `examples/`, one folder for each. These are small, complete studies
+from biology, each with a tutorial here that goes through it with the `forca` command. Start with the first one.
 
 | | example | question | what it shows |
 |---|---|---|---|
@@ -12,11 +11,12 @@ that goes through it with the `forca` command. Start with the first one.
 | 4 | [Red and grey squirrels](@ref project_squirrels) | can they share a wood? | two competitors, one replaces the other |
 | 5 | [An epidemic that travels](@ref project_epidemic) | how fast does it spread, and does it come back? | travelling waves in a PDE and their stability, in 1D and 2D |
 
-Neural fields have a project too, `projects/example-neural-field`, described in
+Neural fields are in `examples/neural-field`, described in
 [Example: neural field models](@ref).
 
-For single kinds of bifurcation, one at a time, see the
-[Tutorials](../tutorials/index.md).
+The smaller models in `examples/` show one thing at a time. Most have a page in the
+[Tutorials](../tutorials/index.md); those with delays or space are in
+[Delay differential equations](../delays.md) and [PDEs and spatial DDEs](../space.md).
 
 ## Your own projects
 
@@ -32,14 +32,14 @@ A model can have several settings files, such as `morris-lecar.settings.toml` an
 `morris-lecar-class1.settings.toml` in `examples/morris-lecar`, and a project can have several
 models. The name before the ending is what you type: `forca continue morris-lecar-class1`.
 
-The folder can be anywhere: put your projects in one folder, say
-`~/my-projects`, and add this line to `~/.bashrc` (or `~/.zshrc`):
+Put it in `projects/` of the Forca folder, which is there for your own work: git ignores what is in it. Or keep
+your projects in a folder of their own, say `~/my-projects`, and add this line to `~/.bashrc` (or `~/.zshrc`):
 
 ```
 export FORCA_PROJECTS=~/my-projects
 ```
 
-`forca use NAME`, `-m MODEL` and the browser app then find them like the examples (and before them, if two have the
+`forca use NAME`, `-m MODEL` and the browser app then find them like the examples (yours first, if two have the
 same name). Several folders are separated by `:`. Results go to `results/` in the Forca folder, or to the folder you
 set as `FORCA_RESULTS` in the same way.
 
@@ -52,11 +52,11 @@ change one to the new layout, move the files up into the project's folder, give 
 
 ## Adding an example to Forca
 
-1. Copy `projects/example-rabbits-foxes` (or `-space`) to
-   `projects/example-<name>`, and name the two files `<name>.model.yaml` and
+1. Copy `examples/rabbits-foxes` (or `-space`) to
+   `examples/<name>`, and name the two files `<name>.model.yaml` and
    `<name>.settings.toml`. `forca use <name>` then finds it. The test suite loads every
-   project's files, so nothing has to be registered.
+   example's files, so nothing has to be registered.
 2. Write its page, `docs/src/projects/<name>.md`, and add it to the list in
    `docs/make.jl` and to the table above.
 3. If the model has an answer that can be worked out by hand, check it in the
-   "example projects" tests in `test/package/examples.jl`.
+   "studies from biology" tests in `test/package/examples.jl`.

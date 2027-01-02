@@ -105,38 +105,35 @@ bifurcations); pictures and animations are shown as they are. See
 
 ## Examples and tutorials
 
-Start with the example projects, each a small folder with one model file,
-one settings file and a tutorial: `projects/example-rabbits-foxes/` (a prey
-and its predator, [tutorial](docs/src/projects/rabbits_foxes.md)) and
-`projects/example-rabbits-foxes-space/` (the same two spreading in space, a
-simple PDE, [tutorial](docs/src/projects/rabbits_foxes_space.md)),
-`projects/example-coat-patterns/` (spots and stripes, a PDE in 2D,
-[tutorial](docs/src/projects/coat_patterns.md)),
-`projects/example-squirrels/` (grey squirrels replace the red ones in a wood,
-[tutorial](docs/src/projects/squirrels.md)) and `projects/example-epidemic/` (an
-epidemic that spreads and comes back, travelling waves in a PDE,
-[tutorial](docs/src/projects/epidemic.md)). Copy one to begin a project of your own.
+Everything that comes with Forca is in [`examples/`](examples/README.md), one folder each, with the
+model (such as `fold.model.yaml`) next to its settings (`fold.settings.toml`).
 
-Classic models, each in a folder of `examples/` with its model file (such as
-`fold.model.yaml`) and its settings file (`fold.settings.toml`), and with a step-by-step tutorial in the docs (from YAML to the diagram), simplest
+Start with these small studies from biology, each with a tutorial that uses the `forca` command:
+`rabbits-foxes` (a prey and its predator, [tutorial](docs/src/projects/rabbits_foxes.md)),
+`rabbits-foxes-space` (the same two spreading in space, a simple PDE,
+[tutorial](docs/src/projects/rabbits_foxes_space.md)), `coat-patterns` (spots and stripes, a PDE in 2D,
+[tutorial](docs/src/projects/coat_patterns.md)), `squirrels` (grey squirrels replace the red ones in a wood,
+[tutorial](docs/src/projects/squirrels.md)) and `epidemic` (an epidemic that spreads and comes back,
+travelling waves in a PDE, [tutorial](docs/src/projects/epidemic.md)). Copy one to begin a project of your own.
+
+Classic models, each with a step-by-step tutorial in the docs (from YAML to the diagram), simplest
 first: `fold`, `pitchfork`, `hopf` and `cusp` (normal forms),
 `brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar`,
 `lorenz` and `roessler` (period doublings to chaos). `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
 tutorial yet. Try `make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml`.
 
-`projects/example-neural-field/` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
+`neural-field` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
 Nicks & Coombes 2022, *Brain Topography* 35:36–53): `nogap`, `gap-ii`, `gap-all` and `gap-ii-conductance`. They
 reproduce the hand-written code of [Neural_Field_with_gaps](https://github.com/Jamesafross/Neural_Field_with_gaps),
 which Forca grew out of, to round-off.
 
-Your own projects do not have to be in this folder. Set `FORCA_PROJECTS` to a folder of projects, each with
-`NAME.model.yaml` and `NAME.settings.toml` files in it, and they are found by name too (see [the docs](docs/src/projects/index.md)).
+Your own projects go in [`projects/`](projects/README.md), or in any folder that you name in `FORCA_PROJECTS`. They are
+found by name like the examples (see [the docs](docs/src/projects/index.md#your-own-projects)).
 
 Delays and space: `hutchinson`, `mackey-glass` and `delayed-neurons` (DDEs),
 `brusselator-turing` (Turing patterns), `diffusive-logistic-delay` (a DDE on a
 grid), `delayed-neural-field` (conduction and synaptic delays) and `own-kernel` (a neural
-field whose kernel is a formula in the model file), each with
-a folder in `examples/`:
+field whose kernel is a formula in the model file):
 
 ```yaml
 # examples/hutchinson/hutchinson.model.yaml

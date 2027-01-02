@@ -4,7 +4,7 @@
 # Python cross-check of the point model: a Hopf at etaE ≈ 0.287 with
 # ω ≈ 0.142 (≈ 22.6 Hz if time is in ms); the field loses stability first,
 # to travelling/standing waves (Turing–Hopf) at etaE ≈ 0.313 with k ≈ 1.5.
-#   make instabilities PARAMS=projects/example-neural-field/neural-field-shunting.settings.toml
+#   make instabilities PARAMS=examples/neural-field/neural-field-shunting.settings.toml
 model = "gap-ii-conductance.model.yaml"
 
 [parameters]

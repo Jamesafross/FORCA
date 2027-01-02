@@ -79,6 +79,12 @@
                 @test cfg["_model"].file == model
                 @test basename(dirname(Forca._results_path(cfg, "check"))) == "my-params"
                 @test occursin("my-fold", sprint(Forca.list_models))
+                # yours come before an example of the same name
+                mine = joinpath(
+                    dirname(model), replace(basename(model), "my-fold" => "fold")
+                )
+                write(mine, FOLD_MODEL)
+                @test model_file("fold") == mine
                 @test Forca.CLI.results_root(params) == joinpath(ROOT, "results")
                 withenv("FORCA_RESULTS" => joinpath(dir, "out")) do
                     @test Forca.CLI.results_root(params) ==
@@ -90,7 +96,7 @@
     end
 end
 
-@testset "where Forca 0.1 had its files" begin
+@testset "where the examples were in earlier versions" begin
     old(parts...) = joinpath(ROOT, parts...)
     fold = old("examples", "models", "fold.yaml")
     @test load_model(fold).name == "fold"
@@ -100,6 +106,11 @@ end
     @test load_config(
         old("projects", "example-neural-field", "params", "neural-field.toml")
     )["_source"] == GAP_II
+    @test Forca.CLI.find_params(
+        old("projects", "example-epidemic", "epidemic-2d.settings.toml")
+    ) == settings_file("epidemic-2d")
+    @test model_file(old("projects", "example-neural-field", "gap-ii.model.yaml")) ==
+        model_file("gap-ii")
     # a file remembered by `forca use`, also one whose name has changed since
     @test Forca.CLI.current_params(
         Dict(
@@ -117,6 +128,10 @@ end
         write(file, "")
         @test bank_file(cfg) == file
     end
+    @test Forca.CLI.old_folders(NF) == [
+        old("projects", "example-neural-field"),
+        old("projects", "example-neural-field", "params"),
+    ]
 end
 
 @testset "exact Jacobians" begin

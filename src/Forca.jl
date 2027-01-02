@@ -58,8 +58,8 @@ using SIMD: Vec, VecRange, vload, vstore
 const EXAMPLES_DIR = joinpath(dirname(@__DIR__), "examples")
 
 """
-Folders with the models that are found by name: one for each example, then the projects
-([`Forca.CLI.project_dirs`](@ref)).
+Folders with the models that are found by name: your projects
+([`Forca.CLI.project_dirs`](@ref)), then the examples.
 """
 model_dirs() = unique(dirname.(last.(CLI.model_files())))
 
