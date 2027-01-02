@@ -94,15 +94,23 @@ This neuron cannot fire slowly. It jumps from rest to about 7 Hz, which is calle
 
 ## Step 5: a second neuron
 
-With four parameters changed (Rinzel and Ermentrout, 1989) the same model starts to fire in another way. They are in
-`examples/morris-lecar/morris-lecar-class1.settings.toml`:
+With four parameters changed (Rinzel and Ermentrout, 1989) the same model starts to fire in another way. They are in a settings file of
+their own, `examples/morris-lecar/morris-lecar-class1.settings.yaml`. It names the model, and what it leaves out is taken from
+the settings in `morris-lecar.yaml`:
 
-```toml
-[parameters]
-gCa = 4.0
-V3 = 12.0
-V4 = 17.4
-phi = 0.06667
+```yaml
+model: morris-lecar
+
+parameters:
+  gCa: 4.0
+  V3: 12.0
+  V4: 17.4
+  phi: 0.06667
+
+continuation:
+  range1: [0.0, 150.0]
+  param2: null         # no second parameter, unlike in morris-lecar.yaml
+  …
 ```
 
 ```

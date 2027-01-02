@@ -141,6 +141,6 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
     println(io, "  --debug                 full error messages")
     return println(
         io,
-        "\nAn on/off option is --gif or --no-gif; a list is a,b. [value]: the one in params/default.toml,\nwhich documents every setting; your own settings file may have another.",
+        "\nAn on/off option is --gif or --no-gif; a list is a,b. [value]: the one in params/default.settings.yaml,\nwhich documents every setting; your own settings file may have another.",
     )
 end

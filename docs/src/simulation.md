@@ -5,14 +5,14 @@
 Integrates the point model (Tsit5) with exactly the parameters of the
 diagram. By default it lists the steady states, starts from `which_state`
 (a number, `"stable"`, `"unstable"`, `"lowest"`, `"highest"`) and kicks it
-along the leading eigenvector (`perturb = "eigenvector"`; also
+along the leading eigenvector (`perturb: eigenvector`; also
 `"relative"`, `"random"`, `"none"`) with size `amplitude`. `initial` can
-also be a list of numbers (just the number for one variable) or a table
-`{ RE = 0.1, ... }`.
+also be a list of numbers (just the number for one variable), or have
+a line such as `RE: 0.1` under it for each variable.
 Saves `timeseries.csv` (and `timeseries.png`) and prints whether the run
 settled or oscillates, with the period.
 
-`lyapunov = true` (`--lyapunov`) also measures the largest Lyapunov exponent
+`lyapunov: true` (`--lyapunov`) also measures the largest Lyapunov exponent
 ([`lyapunov_exponent`](@ref)): the rate at which two runs that start very close
 together move apart. It is positive for chaos, zero for a limit cycle and
 negative for a steady state. It is measured over another `t_end` time units from
@@ -27,7 +27,7 @@ One command simulates every model in space, in 1D or 2D. The model file decides 
 - a model with a `field` section is a neural field, whose points are connected by kernels. The
   rest of this page is about those.
 
-Both take their settings from `[simulate_space]` and save in `results/<name>/simulate_space/`.
+Both take their settings from `simulate_space` and save in `results/<name>/simulate_space/`.
 A setting that the model does not use, such as `n_x` for a PDE, is an error on the
 command line and is left out if it stands in the settings file, so one file can serve several models.
 
@@ -44,7 +44,7 @@ to the predicted one, and what the end state looks like (decayed, bulk
 oscillation, static pattern, waves). Saves `spacetime.csv`, `summary.txt`
 and `spacetime.png`.
 
-The grid: `n_x = "auto"` (the default) chooses the number of points, and every
+The grid: `n_x: auto` (the default) chooses the number of points, and every
 run prints the one it uses:
 
 ```
@@ -66,21 +66,21 @@ grows is resolving a grid-scale instability, not a pattern: see the `local`
 mode type in [Field instabilities](field.md).
 
 The start: every variable begins at the uniform steady state, plus the
-perturbation. `start = "A=0"` (`forca sim turing:1 --start A=0`, or
+perturbation. `start: "A=0"` (`forca sim turing:1 --start A=0`, or
 `"A=0,K=2"` for several) gives some variables another value, for example a
 slow variable that should build up during the run. The predicted growth rate
 is still that of the steady state.
 
-Random starts: `perturb = "random"` multiplies every variable by 1 + `amplitude` times
+Random starts: `perturb: random` multiplies every variable by 1 + `amplitude` times
 a random number of its grid point; `seed` gives another draw. By default all variables of a point share one number.
-`independent_noise = true` draws new ones for every variable. That matters where several modes
+`independent_noise: true` draws new ones for every variable. That matters where several modes
 grow at once: the kind of noise then decides how strongly each of them starts. On the command line: `--perturb random --independent-noise`.
 
-`noise_length = 20` smooths the random numbers over about that length, for starts that differ from one part of the domain to another.
+`noise_length: 20` smooths the random numbers over about that length, for starts that differ from one part of the domain to another.
 
-A front between two steady states: `patch_state = 3` (or `"highest"`, …)
+A front between two steady states: `patch_state: 3` (or `"highest"`, …)
 starts the middle of the domain in that steady state and the rest in
-`which_state` (also for a set with a label). `patch_width = 0.2` is the part of the domain that does, as a
+`which_state` (also for a set with a label). `patch_width: 0.2` is the part of the domain that does, as a
 fraction of its length; in 2D it is a disc of that diameter. The run lists
 the steady states with their numbers. Fronts often need a ring longer than the
 default, which is fitted to the wavelength of `which_state`:
@@ -95,7 +95,7 @@ outer one does.
 ### Absorbing edges
 
 By default the domain is periodic: a wave that leaves on the right comes back
-on the left. `boundary = "absorbing"` opens it, on a ring (whose ends are
+on the left. `boundary: absorbing` opens it, on a ring (whose ends are
 then no longer joined) and in 2D:
 
 ```
@@ -132,10 +132,10 @@ grid and its equations. The strips are simulated but not saved or drawn.
 
 Plots and animation:
 
-- `t_plot = 500.0` plots only the last 500 time units (default: all).
-- `gif = true` also writes `spacetime.gif`, the activity along the ring over
+- `t_plot: 500.0` plots only the last 500 time units (default: all).
+- `gif: true` also writes `spacetime.gif`, the activity along the ring over
   time (`gif_frames` frames at `gif_fps` frames a second).
-- `show = ["RI"]` chooses the variables drawn, in the plots and in the GIF
+- `show: [RI]` chooses the variables drawn, in the plots and in the GIF
   (`forca sim turing:1 --gif --show RI`). The first one is also the space-time
   map. Default: the first two `record` variables of the model. Any variable
   can be named; one that the model does not record is then saved as well. So can
@@ -148,10 +148,10 @@ Plots and animation:
   `SET="simulate_space.n_x=256 simulate_space.t_plot=500 simulate_space.gif=true"`;
   the plot settings do not change the results folder.
 
-`set = "turing:1"` simulates set 1 of that label from the newest
-`sets_by_regime.toml` of this settings file (`sets_file` names another),
+`set: "turing:1"` simulates set 1 of that label from the newest
+`sets_by_regime.yaml` of this settings file (`sets_file` names another),
 starting from the steady state that gave it the label. Unknown
-`[simulate_space]` settings are an error.
+`simulate_space` settings are an error.
 
 ## One set at several values: `forca compare`
 
@@ -163,7 +163,7 @@ forca compare turing:1 neural-field-turing --2d --vary sigmaIE --factors 0.8,1,1
 simulates one set at each of the values of one parameter and draws the runs side
 by side: a column per value, a row per variable, and one colour scale along each
 row. (`make sim MODE=compare SET="compare.vary=etaI compare.values=[0,0.4,0.8]"`
-does the same, and a `[compare]` section in the settings file sets defaults.)
+does the same, and a `compare` section in the settings file sets defaults.)
 It works in 1D and in 2D, with the options of `forca sim`.
 
 All runs share the domain, the grid and the starting noise. Each starts from the
@@ -193,14 +193,13 @@ The set itself is simulated only once.
 the set, which no factor changes. Give such a parameter, or one with a limited
 range, its own values in the settings file; the set's own value is added to them:
 
-```toml
-[compare]
-vary = ["kappavI", "etaI", "sA"]
-factors = [0.8, 1.0, 1.2]
-
-[compare.values_for]
-kappavI = [0.3, 0.6, 0.9]
-sA = [0.2, 0.6]
+```yaml
+compare:
+  vary: [kappavI, etaI, sA]
+  factors: [0.8, 1.0, 1.2]
+  values_for:
+    kappavI: [0.3, 0.6, 0.9]
+    sA: [0.2, 0.6]
 ```
 
 or on the command line with `'compare.values_for.sA=[0.2,0.6]'`. In 2D
@@ -212,7 +211,7 @@ The same simulation on a square that is periodic in x and y, with the 2D
 kernels (see [Field instabilities](field.md)):
 
 ```
-make sim MODE=space PARAMS=my.toml SET="field.dimension=2 simulate_space.set=turing_hopf:3"
+make sim MODE=space PARAMS=my.yaml SET="field.dimension=2 simulate_space.set=turing_hopf:3"
 ```
 
 ![Waves in 2D](assets/simulation/waves-2d.png)
@@ -256,13 +255,13 @@ kernel contains the Bessel function J₀. `delays` chooses how it is computed:
   feel exactly the kernel they should; for moving ones the transfer function
   is off by less than 0.0002 for wavelengths above 1.6 σ (σk < 4), and by up to
   0.009 for much shorter ones that travel at the conduction speed. `"auto"` uses it for starts with
-  `perturb = "eigenvector"`, for `make static`, which runs many sets, and if
+  `perturb: eigenvector`, for `make static`, which runs many sets, and if
   `directions` is a number. A model with diffusion always uses it. It is not for kernels given as a
   formula, which always use `"history"`.
 
 `directions` belongs to `"waves"`. `"auto"` uses the fitted waves, after checking the
 growth rates of the modes on the grid against the exact dispersion relation. A
-number, such as `directions = 16`, uses plane waves in that many directions
+number, such as `directions: 16`, uses plane waves in that many directions
 instead. These are exact in the limit of many directions, but a few of them are
 wrong by several percent for narrow patterns and sharp edges.
 

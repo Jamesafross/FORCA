@@ -19,9 +19,9 @@ eigenvalues ``\mu \pm i\omega``. In polar coordinates
 ``\dot r = \mu r + l_1 r^3``: the cycle has radius ``\sqrt{-\mu / l_1}``, so
 the pitchfork of tutorial 2 reappears in the amplitude.
 
-## Model file: `expressions`
+## The model: `expressions`
 
-`examples/hopf/hopf.model.yaml`:
+`examples/hopf/hopf.yaml`:
 
 ```yaml
 name: hopf
@@ -44,22 +44,20 @@ equations:
 can use. They are substituted before Forca differentiates, so the Jacobian
 stays exact.
 
-## Settings file: a second parameter
+## The settings: a second parameter
 
-`examples/hopf/hopf.settings.toml`:
+Below the model, in the same file:
 
-```toml
-model = "hopf.model.yaml"
-
-[continuation]
-param1 = "mu"
-range1 = [-1.0, 1.0]
-param2 = "l1"
-range2 = [-1.0, 1.0]
-n_seeds = 3
-ds = 0.005
-dsmax = 0.02
-po_mesh = [20, 4]
+```yaml
+continuation:
+  param1: mu
+  range1: [-1.0, 1.0]
+  param2: l1
+  range2: [-1.0, 1.0]
+  n_seeds: 3
+  ds: 0.005
+  dsmax: 0.02
+  po_mesh: [20, 4]
 ```
 
 Two things are new:
@@ -68,14 +66,14 @@ Two things are new:
   the plane `(param1, param2)`, and codimension-two points on those curves
   are detected.
 - periodic orbits are on (the default). From every Hopf point Forca follows
-  the branch of cycles by orthogonal collocation, with `po_mesh = [20, 4]`
+  the branch of cycles by orthogonal collocation, with `po_mesh: [20, 4]`
   (20 intervals of degree-4 polynomials over one period: plenty for a
   circle).
 
 ## Continue
 
 ```
-$ make continue PARAMS=examples/hopf/hopf.settings.toml
+$ make continue PARAMS=examples/hopf/hopf.yaml
 == Equilibrium branches: 1
   branch 1: H1 hopf at mu = 2.15536e-7  (ω ≈ 1.0)
 == Codim-2 curves in (mu, l1): 0 fold, 1 Hopf, 0 switched from codim-2 points
@@ -96,7 +94,7 @@ multipliers, which Forca computes along the branch. This is a
 To show the amplitude (max − min) instead:
 
 ```
-$ make diagram PARAMS=examples/hopf/hopf.settings.toml SET="diagram.orbits=amplitude"
+$ make diagram PARAMS=examples/hopf/hopf.yaml SET="diagram.orbits=amplitude"
 ```
 
 `make diagram` only redraws from the saved results, so it takes seconds.
@@ -109,7 +107,7 @@ subcritical.
 ## Subcritical
 
 ```
-$ make continue PARAMS=examples/hopf/hopf.settings.toml SET="l1=1.0"
+$ make continue PARAMS=examples/hopf/hopf.yaml SET="l1=1.0"
 ```
 
 ![Subcritical Hopf bifurcation](../assets/tutorials/hopf_subcritical.png)

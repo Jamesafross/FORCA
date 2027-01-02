@@ -199,55 +199,59 @@ end
     save_regime_sets(path, groups)
     load_regime_sets(path)
 
-Write / read the parameter sets of [`group_by_regime`](@ref) as a TOML file
-with one array of tables per label (`[[turing]]`, `[[turing_hopf]]`, …).
+Write / read the parameter sets of [`group_by_regime`](@ref) as a YAML file
+with a list of sets for every label (`turing:`, `turing_hopf:`, …).
 """
 function save_regime_sets(path::AbstractString, groups)
-    mkpath(dirname(path))
-    open(path, "w") do io
+    header = sprint() do io
         println(
             io,
             "# Parameter sets by regime label (simulate one: simulate_space.set = \"label:n\", n from 1 in file order)",
         )
         for l in sort(collect(keys(groups)))
-            @printf(
-                io,
-                "#   %-36s %6d%s\n",
-                l,
-                length(groups[l]),
-                if occursin("short_wave", l)
-                    "   short waves grow too: likely grid-dependent"
-                elseif l == "static"
-                    "   turing sets that stood still when simulated in 2D"
-                elseif l == "local"
-                    "   not wavelength-selected: grid-dependent"
-                else
-                    ""
-                end
-            )
+            remark = if occursin("short_wave", l)
+                "   short waves grow too: likely grid-dependent"
+            elseif l == "static"
+                "   turing sets that stood still when simulated in 2D"
+            elseif l == "local"
+                "   not wavelength-selected: grid-dependent"
+            else
+                ""
+            end
+            @printf(io, "#   %-36s %6d%s\n", l, length(groups[l]), remark)
         end
-        return TOML.print(io, groups; sorted=true)
     end
-    return path
+    return write_data(path, groups; header)
 end
 
-"The groups of a `sets_by_regime.toml`: label => list of parameter sets."
+"""
+    saved_file(folder, name)
+
+The path of `name.yaml` in a folder of results; of `name.toml` if an earlier Forca wrote the
+results and only that is there.
+"""
+function saved_file(folder::AbstractString, name::AbstractString)
+    file, old = joinpath(folder, name * ".yaml"), joinpath(folder, name * ".toml")
+    return !isfile(file) && isfile(old) ? old : file
+end
+
+"The groups of a `sets_by_regime.yaml`: label => list of parameter sets."
 function load_regime_sets(path::AbstractString)
     return Dict(
         String(k) => [Dict(String(a) => Float64(b) for (a, b) in d) for d in v] for
-        (k, v) in TOML.parsefile(path)
+        (k, v) in read_data(path)
     )
 end
 
 """
     run_sample(cfg)
 
-`make explore MODE=sample`: sample parameter space with `[sample]` (`n`,
+`make explore MODE=sample`: sample parameter space with `sample` (`n`,
 `method` = "lhs" or "random", `seed`, `decimals` (values are rounded to
 this many decimal places, default 3; -1 = no rounding), `level` = "space" or "point", `keep`
-= labels to keep, default all) and `[sample.ranges]` (`name = [lo, hi]` per
+= labels to keep, default all) and `sample.ranges` (`name = [lo, hi]` per
 sampled parameter). Saves samples.csv, regime_counts.txt and
-sets_by_regime.toml (the parameter sets grouped by label, see
+sets_by_regime.yaml (the parameter sets grouped by label, see
 [`group_by_regime`](@ref)) in results/<name>/sample/. With `static = true`
 (2D only) the `turing` sets are then simulated and those that end up
 standing still are saved as `static` ([`find_static_sets`](@ref)).
@@ -267,7 +271,7 @@ function run_sample(cfg::AbstractDict)
     ranges = Dict(String(k) => Tuple(Float64.(v)) for (k, v) in sc["ranges"])
     for nm in keys(ranges)
         is_parameter(m, nm) ||
-            error("[sample.ranges] '$nm' is not a parameter of model \"$(m.name)\"")
+            error("sample.ranges '$nm' is not a parameter of model \"$(m.name)\"")
     end
     n = Int(get(sc, "n", 500))
     println(
@@ -307,7 +311,7 @@ function run_sample(cfg::AbstractDict)
     end
     keep = get(sc, "keep", String[])
     sets_file = save_regime_sets(
-        joinpath(dir, "sets_by_regime.toml"), group_by_regime(names, X, res; keep)
+        joinpath(dir, "sets_by_regime.yaml"), group_by_regime(names, X, res; keep)
     )
     save_plot(:regimes, (; names, X, labels, counts), joinpath(dir, "regimes.png"))
     static && find_static_sets(cfg, sets_file)
@@ -318,9 +322,9 @@ end
 """
     run_regroup(cfg)
 
-`make explore MODE=regroup`: rebuild sets_by_regime.toml from the newest
+`make explore MODE=regroup`: rebuild sets_by_regime.yaml from the newest
 samples.csv of this settings file (or `sample.file`) with the current
-`[sample] keep`, without screening again. Writes it next to samples.csv.
+`sample.keep`, without screening again. Writes it next to samples.csv.
 """
 function run_regroup(cfg::AbstractDict)
     sc = _section(cfg, "sample")
@@ -352,9 +356,10 @@ function run_regroup(cfg::AbstractDict)
     res = [(; label=String(r[li])) for r in rows]
     keep = String.(get(sc, "keep", String[]))
     groups = group_by_regime(names, X, res; keep)
-    out = joinpath(dirname(file), "sets_by_regime.toml")
+    out = joinpath(dirname(file), "sets_by_regime.yaml")
     # sets that a simulation has shown to be static are not in samples.csv
-    known = isfile(out) ? load_regime_sets(out) : groups
+    before = saved_file(dirname(file), "sets_by_regime")
+    known = isfile(before) ? load_regime_sets(before) : groups
     if haskey(known, "static")
         groups["static"] = known["static"]
     end

@@ -80,7 +80,7 @@ function list_models(io=stdout)
             println(io, isempty(listed) ? "" : "\n", relpath(folder, CLI.ROOT), ":")
             listed = folder
         end
-        println(io, "  ", rpad(name, 26), get(YAML.load_file(file), "description", ""))
+        println(io, "  ", rpad(name, 26), get(read_data(file), "description", ""))
     end
 end
 
@@ -126,7 +126,7 @@ const COMMANDS = Dict(
         Dict(
             "" => (
                 run_diagram,
-                "redraw the XPP-style bifurcation diagram from the last `continue` (seconds; [diagram] options)",
+                "redraw the XPP-style bifurcation diagram from the last `continue` (seconds; diagram options)",
             ),
         ),
     ),
@@ -162,7 +162,7 @@ const COMMANDS = Dict(
             ),
             "compare" => (
                 run_compare,
-                "one set at a few values of one parameter, side by side ([compare] vary, values)",
+                "one set at a few values of one parameter, side by side (compare.vary, compare.values)",
             ),
         ),
     ),
@@ -175,7 +175,7 @@ const COMMANDS = Dict(
             ),
             "regroup" => (
                 run_regroup,
-                "rebuild sets_by_regime.toml from the last samples.csv with the current [sample] keep (no new screening)",
+                "rebuild sets_by_regime.yaml from the last samples.csv with the current sample.keep (no new screening)",
             ),
             "static" => (
                 run_static,
@@ -213,7 +213,7 @@ const COMMANDS = Dict(
             ),
             "import" => (
                 run_bank_import,
-                "copy the sets of another bank file (FILE=…) into your own bank (bank.local.toml)",
+                "copy the sets of another bank file (FILE=…) into your own bank (bank.local.yaml)",
             ),
             "add" => (
                 run_bank_add,
@@ -241,7 +241,7 @@ const COMMAND_ORDER = (
 function print_usage(io=stdout)
     println(
         io,
-        "make <command> [MODE=…] [PARAMS=file.toml] [MODEL=name or path.yaml] [SET=\"key=value …\"]\n",
+        "make <command> [MODE=…] [PARAMS=file.yaml] [MODEL=name or path.yaml] [SET=\"key=value …\"]\n",
     )
     println(io, "  setup                     install packages (first time only)")
     println(io, "  test                      run the test suite")
@@ -267,23 +267,23 @@ end
 """
     config_from_args(args; default_params, results_root)
 
-Turn command-line arguments into a config. An argument ending in `.toml`
-with no `=` is the settings file, and so is an existing file (the results
+Turn command-line arguments into a config. An argument ending in `.yaml` or
+`.toml` with no `=` is the file with the settings, and so is an existing file (the results
 folder `rabbits-foxes__m=1.2` has a `=` in its name); every other argument (so also
-`simulate_space.sets_file=path.toml`) is an override `key=value`,
+`simulate_space.sets_file=path.yaml`) is an override `key=value`,
 `section.key=value` or `model=...` (see [`load_config`](@ref)).
 """
 function config_from_args(
     args::AbstractVector{<:AbstractString};
-    default_params=joinpath(pwd(), "params", "default.toml"),
+    default_params=joinpath(pwd(), "params", basename(CLI.DEFAULT_SETTINGS)),
     results_root=joinpath(pwd(), "results"),
 )
     params = default_params
     overrides = String[]
     for a in String[args...]
         isempty(strip(a)) && continue
-        if (endswith(a, ".toml") && (!occursin('=', a) || isfile(a)))
-            (params = a)
+        if CLI.names_a_file(a) && (!occursin('=', a) || isfile(a))
+            params = a
         else
             push!(overrides, a)
         end
@@ -297,7 +297,7 @@ end
 """
     main(args; results_root = joinpath(pwd(), "results"))
 
-`scripts/run.jl <command> [mode] [params.toml] [key=value …]`: run one
+`scripts/run.jl <command> [mode] [settings.yaml] [key=value …]`: run one
 command of [`COMMANDS`](@ref). An empty mode means the default. The `forca`
 command ([`Forca.CLI`](@ref)) ends here too.
 """
@@ -321,7 +321,7 @@ function main(args::AbstractVector; results_root=joinpath(pwd(), "results"))
     else
         def
     end
-    if !isempty(rest) && !endswith(rest[1], ".toml") && !occursin('=', rest[1])
+    if !isempty(rest) && !CLI.names_a_file(rest[1]) && !occursin('=', rest[1])
         error(
             "Unknown mode '$(rest[1])' for $cmd. Modes: $(join(sort(collect(keys(modes))), ", "))",
         )

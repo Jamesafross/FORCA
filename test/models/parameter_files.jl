@@ -1,7 +1,7 @@
 # Settings files, overrides and defaults (src/models/config.jl)
 
 @testset "general default settings file" begin
-    cfg = load_config(joinpath(ROOT, "params", "default.toml"))
+    cfg = load_config(joinpath(ROOT, "params", "default.settings.yaml"))
     @test startswith(cfg["_model"].file, joinpath(ROOT, "examples"))
     @test only(find_steady_states(cfg["_model"], model_params(cfg))) ≈ [1.0, 1.5] atol =
         1e-8
@@ -59,15 +59,15 @@ end
             replace(text, "nonnegative_kernels: true" => "nonnegative_kernels: maybe")
         ),
     )
-    # params_used.toml reproduces the run
+    # params_used.yaml reproduces the run
     dir = results_dir(cfg2, "test")
-    again = load_config(joinpath(dir, "params_used.toml"))
+    again = load_config(joinpath(dir, "params_used.yaml"))
     @test model_params(again) == model_params(cfg2)
 end
 
 @testset "settings file in a folder with = in its name" begin
     file = joinpath(
-        mkpath(joinpath(mktempdir(), "rabbits-foxes__m=1.2")), "params_used.toml"
+        mkpath(joinpath(mktempdir(), "rabbits-foxes__m=1.2")), "params_used.yaml"
     )
     cp(settings_file("rabbits-foxes"), file)
     cfg = redirect_stdout(
@@ -86,7 +86,7 @@ end
     end
     # no draw from a search can break it either
     for (_, f) in Forca.CLI.param_files(), section in ("sample", "sim_sample")
-        ranges = get(get(Forca.TOML.parsefile(f), section, Dict()), "ranges", Dict())
+        ranges = get(get(Forca.read_settings_file(f), section, Dict()), "ranges", Dict())
         haskey(ranges, "sigmaEE") && @test longer(ranges, first, last)
     end
 end

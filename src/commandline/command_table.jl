@@ -115,7 +115,7 @@ const COMMANDS = [
                 ["sample", "field", "steady_states"],
             ),
             "regroup" => ModeSpec(
-                "rebuild sets_by_regime.toml from the last sample with another --keep",
+                "rebuild sets_by_regime.yaml from the last sample with another --keep",
                 ["sample"],
             ),
             "static" => ModeSpec(

@@ -1,0 +1,62 @@
+# The model, and below it the settings of the forca commands.
+#
+# Wilson–Cowan (1972): the share of excitatory (E) and inhibitory (I) cells
+# that fire in a population, driven by an external input P to E and Q to I.
+# Wilson & Cowan, Biophysical Journal 12:1–24. S(x) is a sigmoid shifted so
+# that S(0) = 0; k is its largest value. The values are those of their
+# limit cycle (P = 1.25).
+#
+#   forca continue wilson-cowan
+name: wilson-cowan
+description: "Wilson–Cowan excitatory and inhibitory populations: oscillations"
+parameters:
+  P: 1.25        # external input to E
+  Q: 0.0         # external input to I
+  c1: 16.0       # E to E
+  c2: 12.0       # I to E
+  c3: 15.0       # E to I
+  c4: 3.0        # I to I
+  aE: 1.3        # slope and threshold of the sigmoid of E
+  thetaE: 4.0
+  aI: 2.0        # slope and threshold of the sigmoid of I
+  thetaI: 3.7
+  rE: 1.0        # refractory periods
+  rI: 1.0
+  tauE: 1.0      # time constants (the paper gives 8 ms: time is in units of that)
+  tauI: 1.0
+variables:
+  E: [0.0, 0.5]
+  I: [0.0, 0.5]
+expressions:
+  kE: 1 - 1/(1 + exp(aE*thetaE))
+  kI: 1 - 1/(1 + exp(aI*thetaI))
+  SE: 1/(1 + exp(-aE*(c1*E - c2*I + P - thetaE))) - 1/(1 + exp(aE*thetaE))
+  SI: 1/(1 + exp(-aI*(c3*E - c4*I + Q - thetaI))) - 1/(1 + exp(aI*thetaI))
+equations:
+  E: (-E + (kE - rE*E)*SE)/tauE
+  I: (-I + (kI - rI*I)*SI)/tauI
+record: [E, I]
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Wilson–Cowan: continue in the input P to the excitatory cells, then follow
+# the fold and Hopf curves in (P, Q).
+
+continuation:
+  param1: P
+  range1: [0.0, 2.5]
+  param2: Q
+  range2: [-2.0, 1.0]
+  n_seeds: 7
+  dsmax: 0.02
+  dsmax_po: 0.02
+  switch_at_codim2: false  # the Hopf curve already runs into its BT point
+
+diagram:
+  y: E
+
+simulate:
+  t_end: 100.0
+  t_plot: 100.0
+  save_every: 0.05

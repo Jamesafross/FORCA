@@ -15,7 +15,7 @@ make test-auto NAME=morris-lecar    # one check
 
 ## Add one
 
-Say your model is `examples/mymodel/mymodel.model.yaml` with `mymodel.settings.toml` next to it.
+Say your model is `examples/mymodel/mymodel.yaml`, with its settings below the equations.
 
 1. Once: `sudo apt install gfortran` and `make auto-setup`, which downloads and compiles AUTO.
 2. Copy `test/auto/morris-lecar` to `test/auto/mymodel`, and rename two files in it to `mymodel.f90`

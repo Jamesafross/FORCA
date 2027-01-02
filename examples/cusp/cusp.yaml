@@ -1,0 +1,32 @@
+# The model, and below it the settings of the forca commands.
+#
+# The cusp normal form. For r > 0 there are two folds (saddle-nodes) in h,
+# with hysteresis between them; in the (h, r) plane the two fold curves
+# h = ±2 (r/3)^(3/2) meet at a cusp point at h = r = 0.
+#
+#   forca continue cusp
+name: cusp
+description: "cusp normal form, dx/dt = h + r x - x^3"
+parameters:
+  h: 0.0         # symmetry-breaking parameter
+  r: 1.0         # bifurcation parameter
+variables:
+  x: [-3.0, 3.0]
+equations:
+  x: h + r*x - x^3
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Cusp: continue in h for r = 1 (hysteresis loop), then follow both folds in
+# (h, r) to the cusp point.
+
+continuation:
+  param1: h
+  range1: [-2.0, 2.0]
+  param2: r
+  range2: [-1.0, 2.0]
+  n_seeds: 5
+  ds: 0.005
+  dsmax: 0.02       # small steps: the whole range is only a few units wide
+  periodic_orbits: false

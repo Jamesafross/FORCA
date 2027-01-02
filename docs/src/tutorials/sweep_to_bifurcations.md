@@ -35,50 +35,49 @@ rate and ``V_A`` the mean voltage:
 ``U_{AB}`` is the drive onto A from B, which arrives with a conduction delay.
 The gap junctions are ``\kappa_{v,I}``, `kappavI` in the files; E cells have none,
 ``\kappa_{v,E} = 0``. The model file is
-`examples/neural-field/gap-ii.model.yaml`, described in
+`examples/neural-field/gap-ii.yaml`, described in
 [Example: neural field models](@ref).
 
 ## Step 1: bounds
 
 Three things have to be decided: which parameters may vary and how far, what the
 others are, and where the variables may start. The first two are in the settings
-file, `examples/neural-field/neural-field-sweep.settings.toml`:
+file, `examples/neural-field/neural-field-sweep.settings.yaml`:
 
-```toml
-model = "gap-ii.model.yaml"
+```yaml
+model: gap-ii
 
-[parameters]             # fixed values, and starting values of the five below
-tauE = 1.0
-tauI = 1.0
-DeltaE = 1.0
-DeltaI = 1.0
-kappaEE = 25.0
-kappaEI = -20.0
-kappaII = -10.0
-alphaEE = 0.5
-alphaEI = 0.6
-alphaIE = 0.5
-alphaII = 0.5
-sigmaEE = 1.5
-sigmaEI = 1.0
-sigmaII = 1.0
-c = 8.0                  # conduction speed: finite, so there are delays
-etaE = 2.0
-etaI = -5.0
-kappaIE = 20.0
-kappavI = 0.4
-sigmaIE = 5.0
+parameters:              # fixed values, and starting values of the five below
+  tauE: 1.0
+  tauI: 1.0
+  DeltaE: 1.0
+  DeltaI: 1.0
+  kappaEE: 25.0
+  kappaEI: -20.0
+  kappaII: -10.0
+  alphaEE: 0.5
+  alphaEI: 0.6
+  alphaIE: 0.5
+  alphaII: 0.5
+  sigmaEE: 1.5
+  sigmaEI: 1.0
+  sigmaII: 1.0
+  c: 8.0                 # conduction speed: finite, so there are delays
+  etaE: 2.0
+  etaI: -5.0
+  kappaIE: 20.0
+  kappavI: 0.4
+  sigmaIE: 5.0
 
-[sample]                 # forca explore
-n = 1000
-level = "space"          # test every wavenumber, not only uniform changes
-
-[sample.ranges]          # the bounds
-etaE = [-10.0, 10.0]     # background drive of E
-etaI = [-15.0, 5.0]      # background drive of I
-kappaIE = [10.0, 30.0]   # strength of the synapses from E onto I
-kappavI = [0.0, 1.0]     # strength of the I-I gap junctions
-sigmaIE = [1.5, 8.0]     # reach of the synapses from E onto I
+sample:                  # forca explore
+  n: 1000
+  level: space           # test every wavenumber, not only uniform changes
+  ranges:                # the bounds
+    etaE: [-10.0, 10.0]  # background drive of E
+    etaI: [-15.0, 5.0]   # background drive of I
+    kappaIE: [10.0, 30.0]  # strength of the synapses from E onto I
+    kappavI: [0.0, 1.0]  # strength of the I-I gap junctions
+    sigmaIE: [1.5, 8.0]  # reach of the synapses from E onto I
 ```
 
 - **Free parameters.** Five are free here. Choose the ones you are least sure of, or
@@ -152,13 +151,13 @@ them are sharp:
 
 ## Keep the interesting sets
 
-`sets_by_regime.toml` has every set, and `turing:1` means the first one with that
+`sets_by_regime.yaml` has every set, and `turing:1` means the first one with that
 label. The numbers change with the next sweep, so save what you want to keep in the
 [set bank](@ref "The set bank"):
 
 ```
 $ forca bank add oscillation hopf:2 --note "the whole ring goes up and down together"
-Saved "oscillation" (hopf) in …/neural-field/bank.local.toml
+Saved "oscillation" (hopf) in …/neural-field/bank.local.yaml
 ```
 
 `turing:1` is the set that the rest of this tutorial follows. It comes with Forca, under
@@ -169,12 +168,12 @@ the name `bank:hysteresis`, so you can also start here without the sweep.
 A label says how a *small* disturbance starts to grow, not where it ends. For that,
 simulate. The starting condition is set in the same settings file:
 
-```toml
-[simulate_space]         # forca sim: starting condition and length
-perturb = "random"       # the uniform state plus small random differences
-amplitude = 0.01
-n_wavelengths = 4
-t_end = 600.0
+```yaml
+simulate_space:          # forca sim: starting condition and length
+  perturb: random        # the uniform state plus small random differences
+  amplitude: 0.01
+  n_wavelengths: 4
+  t_end: 600.0
 ```
 
 ```
@@ -200,12 +199,12 @@ quiet tissue between them.
 To do this for many sets at once, `forca explore simulate` draws the sets,
 keeps the labels you name, simulates some of them and names what it sees:
 
-```toml
-[sim_sample]             # forca explore simulate
-n_screen = 1000
-keep = ["hopf", "turing"]
-n = 12
-t_end = 600.0
+```yaml
+sim_sample:              # forca explore simulate
+  n_screen: 1000
+  keep: [hopf, turing]
+  n: 12
+  t_end: 600.0
 ```
 
 ```
@@ -291,10 +290,10 @@ This takes about half a minute, and tells you which parameter to follow next:
 `forca onset` finds the points. `forca continue all` also follows what starts at each
 of them: the stripes and the oscillations, stable or not. The file says along what:
 
-```toml
-[continuation]           # forca continue
-vary = "etaE"
-range = [-10.0, 15.0]
+```yaml
+continuation:            # forca continue
+  vary: etaE
+  range: [-10.0, 15.0]
 ```
 
 ```
@@ -401,7 +400,7 @@ the diagram of step 6 is a horizontal cut through it at the height of the black 
 ## Things to try
 
 - Follow another parameter of the same set: `forca continue all bank:hysteresis --vary kappaIE --range 10,30`.
-- Do the same with your own model. Copy the settings file, change `model` and the bounds,
+- Do the same with your own model. Copy the settings file, or put its sections in your model file, change the bounds,
   and start at step 2. [Your own projects](@ref) says where to put the files.
 - Continue from `bank:oscillation` instead. What happens to it when `sigmaIE` grows?
 

@@ -1,0 +1,36 @@
+# A second study of the model in epidemic.yaml: what differs from the settings there.
+#
+# The epidemic on a square, 900 km wide, that arrives at three places on its left border.
+#   forca sim space epidemic-2d
+model: epidemic
+
+parameters:
+  L: 9.0
+
+space:
+  dimensions: 2          # a square (the model file is in 1D)
+  points: 226            # along each side: one every 4 km
+
+simulate:
+  t_end: 2.4
+  save_every: 0.04
+
+simulate_space:
+  releases:
+    - variable: I
+      t: 0.0
+      at: [0.0, 1.5]
+      radius: 0.2
+      value: 0.01
+
+    - variable: I
+      t: 0.0
+      at: [0.0, 4.5]
+      radius: 0.2
+      value: 0.01
+
+    - variable: I
+      t: 0.0
+      at: [0.0, 7.5]
+      radius: 0.2
+      value: 0.01

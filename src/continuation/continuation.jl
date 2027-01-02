@@ -19,7 +19,7 @@
     ContinuationSettings(; kwargs...)
 
 Numerical settings for [`explore`](@ref). All can be set in the
-`[continuation]` section of the settings file:
+`continuation` section of the settings file:
 
 - `n_seeds = 9`: values of the main parameter at which all steady states are
   searched for (more seeds = more chance to find isolated branches)
@@ -74,7 +74,7 @@ Base.@kwdef struct ContinuationSettings
     delay_nodes::Int = 24
 end
 
-"Build [`ContinuationSettings`](@ref) from the `[continuation]` section."
+"Build [`ContinuationSettings`](@ref) from the `continuation` section."
 function continuation_settings(cfg::AbstractDict)
     e = _section(cfg, "continuation")
     kw = Dict{Symbol,Any}()
@@ -855,7 +855,7 @@ end
 """
     continuation_parameter(cfg, p)
 
-The parameter to move and its range, `(name, (lo, hi))`, from `[continuation]`: `vary` (else
+The parameter to move and its range, `(name, (lo, hi))`, from `continuation`: `vary` (else
 `param1`), and `range`, else `range1` if that is for the same parameter, else the default of
 [`run_onset`](@ref). `(nothing, nothing)` if there is neither.
 """
@@ -899,8 +899,8 @@ end
 """
     run_continuation(cfg)
 
-`make continue` (`MODE=steady-state`): run [`explore`](@ref) with the model, `[parameters]`
-and `[continuation]` of `cfg` (`param1`, `range1`, optional `param2`, `range2`), print the
+`make continue` (`MODE=steady-state`): run [`explore`](@ref) with the model, `parameters`
+and `continuation` of `cfg` (`param1`, `range1`, optional `param2`, `range2`), print the
 summary and save summary.txt, results.json ([`save_results`](@ref)), the CSV files (see
 [`save_continuation`](@ref)) and, with Plots loaded, the XPP-style diagram.png in
 results/<name>/continuation/. `set`, `vary` and `range` can take the place of the file's
@@ -915,7 +915,7 @@ function run_continuation(cfg::AbstractDict)
     isempty(m.inputs) ||
         println("Without space or conduction delays; `forca continue all` includes both.")
     name, range = continuation_parameter(cfg, p)
-    isnothing(name) && error("[continuation] needs param1 and range1 (or vary and range)")
+    isnothing(name) && error("continuation needs param1 and range1 (or vary and range)")
     p2 = get(e, "param2", nothing)
     # param2 = "" (e.g. --param2=): one parameter only
     if (p2 == name || p2 == "")

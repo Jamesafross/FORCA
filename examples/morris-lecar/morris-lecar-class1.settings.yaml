@@ -1,0 +1,18 @@
+# A second study of the model in morris-lecar.yaml. Only what differs from the settings there is
+# here; the rest (the time of the simulation, the vertical axis) is taken from that file.
+#
+# Morris–Lecar with four parameters changed, so that firing starts at rate zero (class I excitability;
+# Rinzel & Ermentrout 1989).   forca continue morris-lecar-class1
+model: morris-lecar
+
+parameters:
+  gCa: 4.0
+  V3: 12.0
+  V4: 17.4
+  phi: 0.06667
+
+continuation:
+  range1: [0.0, 150.0]
+  param2: null         # no second parameter, unlike in morris-lecar.yaml
+  dsmax_po: 1.0        # the cycles go from the Hopf point at I = 98 to the end at I = 40
+  po_mesh: [30, 4]

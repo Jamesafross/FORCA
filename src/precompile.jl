@@ -31,38 +31,38 @@ field:
       scale: s
       speed: c
 """
-const TINY_PARAMS = """
-model = "model.yaml"
-[parameters]
-a = 2.5
-[steady_states]
-n_starts = 20
-[field]
-k_max = 5.0
-n_k = 20
-[simulate]
-t_end = 2.0
-[simulate_space]
-t_end = 1.0
-n_x = 16
-[sample]
-n = 4
-[sample.ranges]
-a = [1.5, 3.0]
-b = [0.1, 1.0]
+const TINY_SETTINGS = """
+model: model
+parameters:
+  a: 2.5
+steady_states:
+  n_starts: 20
+field:
+  k_max: 5.0
+  n_k: 20
+simulate:
+  t_end: 2.0
+simulate_space:
+  t_end: 1.0
+  n_x: 16
+sample:
+  n: 4
+  ranges:
+    a: [1.5, 3.0]
+    b: [0.1, 1.0]
 """
 
 # Run commands on the tiny model, quietly: each job is (command, mode, overrides...)
 function run_tiny_jobs(jobs)
     mktempdir() do dir
         write(joinpath(dir, "model.yaml"), TINY_MODEL)
-        params = joinpath(dir, "p.toml")
-        write(params, TINY_PARAMS)
+        settings = joinpath(dir, "p.settings.yaml")
+        write(settings, TINY_SETTINGS)
         with_logger(NullLogger()) do
             redirect_stdout(devnull) do
                 for (command, mode, overrides...) in jobs
                     main(
-                        [command, mode, params, overrides...];
+                        [command, mode, settings, overrides...];
                         results_root=joinpath(dir, "results"),
                     )
                 end

@@ -180,7 +180,7 @@ end
 
 The grid of PDE model `m` on the unit domain (the Laplacian is scaled by
 1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points`,
-`boundary` and `dimensions` override it (from the `[space]` section of the settings file).
+`boundary` and `dimensions` override it (from the `space` section of the settings file).
 """
 function space_grid(
     m::Model, p::Parameters; points=nothing, boundary=nothing, dimensions=nothing
@@ -566,7 +566,7 @@ function _masked_modes(g::SpaceGrid)
     coarse = g
     if g.n_points > 1500
         isnothing(g.region) && error(
-            "The modes of a mask with more than 1500 cells are not computed: give k_max and domain_length in [field]",
+            "The modes of a mask with more than 1500 cells are not computed: give field.k_max and field.domain_length",
         )
         n = max(3, floor(Int, g.n_side * sqrt(1000 / g.n_points)))
         coarse = SpaceGrid(g.region, n; boundary=g.boundary, unit=region_size(g.region))

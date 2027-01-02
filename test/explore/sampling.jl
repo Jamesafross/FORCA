@@ -19,7 +19,7 @@
     root = mktempdir()
     cfgs = load_config(GAP_II; results_root=root)
     save_regime_sets(
-        joinpath(root, "neural-field__sample.n=8", "sample", "sets_by_regime.toml"), groups
+        joinpath(root, "neural-field__sample.n=8", "sample", "sets_by_regime.yaml"), groups
     )
     lab = res[1].label
     vals, l, k, f = pick_regime_set(cfgs, "$lab:1")

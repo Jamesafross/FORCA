@@ -57,7 +57,7 @@ Returns a [`Model`](@ref).
 function load_model(path::AbstractString; kernels=Dict{String,String}())
     path = CLI.moved_file(path)
     isfile(path) || error("Model file not found: $path")
-    y = YAML.load_file(path; dicttype=_YAMLDict)
+    y = read_yaml(path; dicttype=_YAMLDict)
     y isa AbstractDict || error(
         "Model file $path should be a YAML mapping (name:, parameters:, variables:, equations: …)",
     )

@@ -3,58 +3,71 @@
 # model, kernels, every parameter value (full precision), its linear label,
 # a note, and a record of what each simulation of it did.
 #
-# Two files next to the settings file: bank.toml, a shared set of examples
-# kept in git and never written by Forca, and bank.local.toml, your own sets
+# Two files next to the settings file: bank.yaml, a shared set of examples
+# kept in git and never written by Forca, and bank.local.yaml, your own sets
 # and run records (git ignores it). Names are looked up in both, yours first.
+# Banks written by Forca 0.1 are TOML; yours is read from there until the first set or run
+# is saved, which writes everything to bank.local.yaml and leaves the old file as it is.
 #
 #   make bank                                   list the sets
 #   make bank MODE=add NAME=… [FROM=turing:1] [NOTE="…"]
-#   make bank MODE=import FILE=old-bank.toml    copy sets from another bank file
+#   make bank MODE=import FILE=old-bank.yaml    copy sets from another bank file
 #   make sim MODE=space SET="simulate_space.set=bank:NAME"
 
 const BANK_KEYS = ("file", "shared", "name", "from", "note", "replace", "import")
 
+# The path in setting `key` of the section `bank`, or `default` next to the settings file
 function _bank_path(cfg::AbstractDict, key, default)
-    bc = _section(cfg, "bank")
-    bad = setdiff(keys(bc), BANK_KEYS)
-    isempty(bad) || error(
-        "Unknown [bank] setting(s): $(join(sort(collect(bad)), ", ")). Known: $(join(BANK_KEYS, ", "))",
-    )
-    f = String(get(bc, key, default))
-    isabspath(f) && return f
-    folder = dirname(cfg["_source"])
-    path = normpath(joinpath(folder, f))
-    if !haskey(bc, key) && !isfile(path)
-        for old in CLI.old_folders(folder)
-            isfile(joinpath(old, f)) && return joinpath(old, f)
-        end
-    end
-    return path
+    f = String(get(_checked_section(cfg, "bank", BANK_KEYS), key, default))
+    return isabspath(f) ? f : normpath(joinpath(dirname(cfg["_source"]), f))
 end
 
 """
     bank_file(cfg)
 
 Your own bank for this settings file, where new sets and run records go:
-`[bank] file` (relative to the settings file's folder), default
-`bank.local.toml` next to the settings file (ignored by git).
+`bank.file` (relative to the folder of the settings file), default
+`bank.local.yaml` next to the settings file (ignored by git).
 """
-bank_file(cfg::AbstractDict) = _bank_path(cfg, "file", "bank.local.toml")
+bank_file(cfg::AbstractDict) = _bank_path(cfg, "file", OWN_BANK)
+
+const OWN_BANK = "bank.local.yaml"
 
 """
     shared_bank_file(cfg)
 
 The shared bank of examples for this settings file, read but never written:
-`[bank] shared`, default `bank.toml` next to the settings file.
+`bank.shared`, default `bank.yaml` next to the settings file.
 """
-shared_bank_file(cfg::AbstractDict) = _bank_path(cfg, "shared", "bank.toml")
+function shared_bank_file(cfg::AbstractDict)
+    file = _bank_path(cfg, "shared", "bank.yaml")
+    haskey(_section(cfg, "bank"), "shared") && return file
+    return saved_file(dirname(file), "bank")
+end
 
 """
     load_bank(file)
 
-The bank in `file` as `Dict(name => entry)`; empty if the file does not exist.
+The bank in `file` as `Dict(name => entry)`; empty if the file does not exist. While there
+is no bank.local.yaml, the sets of a bank.local.toml of an earlier Forca stand in for it.
 """
-load_bank(file) = isfile(file) ? Dict{String,Any}(TOML.parsefile(file)) : Dict{String,Any}()
+function load_bank(file)
+    isfile(file) && return read_data(file)
+    old = _old_own_bank(file)
+    isnothing(old) && return Dict{String,Any}()
+    return Dict{String,Any}(
+        name => _rebase_entry(entry, old, file) for (name, entry) in read_data(old)
+    )
+end
+
+# The file that holds your sets while `file`, your bank, does not exist, or nothing
+function _old_own_bank(file)
+    basename(file) == OWN_BANK || return nothing
+    folders = [dirname(file); CLI.old_folders(dirname(file))]
+    files = [saved_file(folder, splitext(OWN_BANK)[1]) for folder in folders]
+    i = findfirst(isfile, files)
+    return isnothing(i) ? nothing : files[i]
+end
 
 """
     save_bank(file, bank)
@@ -62,18 +75,11 @@ load_bank(file) = isfile(file) ? Dict{String,Any}(TOML.parsefile(file)) : Dict{S
 Write `bank` (`Dict(name => entry)`) to `file`, sets in name order.
 """
 function save_bank(file, bank)
-    mkpath(dirname(file))
-    open(file, "w") do io
-        println(
-            io, "# Parameter-set bank (Forca). One table per set; edit the notes freely."
-        )
-        println(
-            io,
-            "# Simulate one: make sim MODE=space PARAMS=<a settings file next to this one> SET=\"simulate_space.set=bank:<name>\"",
-        )
-        return TOML.print(io, bank; sorted=true)
-    end
-    return file
+    header = """
+    # Parameter-set bank (Forca). One section per set; edit the notes freely.
+    # Simulate one: make sim MODE=space PARAMS=<a settings file next to this one> SET="simulate_space.set=bank:<name>"
+    """
+    return write_data(file, bank; header)
 end
 
 # absolute model path of an entry read from `file`; falls back to the model's
@@ -87,7 +93,12 @@ end
 # a copy of `entry` (read from `from`) whose model path is relative to `to`
 function _rebase_entry(entry, from, to)
     e = deepcopy(entry)
-    e["model"] = relpath(_entry_model(entry, from), dirname(to))
+    path = normpath(joinpath(dirname(from), entry["model"]))
+    if !isfile(path)
+        # a set whose model is gone keeps the path it had
+        path = something(find_model(CLI.short_name(path), dirname(from)), path)
+    end
+    e["model"] = relpath(path, dirname(to))
     return e
 end
 
@@ -146,7 +157,7 @@ end
     bank_add!(cfg; name, from = "", note = "", replace = false)
 
 Save a parameter set in the bank of `cfg` ([`bank_file`](@ref)) under
-`name`: the set `from` = "label:number" of sets_by_regime.toml (as
+`name`: the set `from` = "label:number" of sets_by_regime.yaml (as
 `simulate_space.set`), or else the parameters of `cfg`. Stores the model
 file, kernels, every parameter, the label from the dispersion relation now
 (and the screen's label when `from` is given) and `note`. A set already in
@@ -304,7 +315,7 @@ function list_bank(cfg::AbstractDict; io=stdout)
     end
     println(
         io,
-        "$(length(entries)) set(s): yours in $mine",
+        "$(length(entries)) set(s): yours in $(isfile(mine) ? mine : something(_old_own_bank(mine), mine))",
         isfile(shared) ? ", examples in $shared" : "",
     )
     for name in sort(collect(keys(entries)))
@@ -387,7 +398,7 @@ end
 function run_bank_import(cfg::AbstractDict)
     f = String(get(_section(cfg, "bank"), "import", ""))
     isempty(f) && error(
-        "Give the bank file to copy from: make bank MODE=import FILE=path/to/bank.toml"
+        "Give the bank file to copy from: make bank MODE=import FILE=path/to/bank.yaml"
     )
     return bank_import!(cfg, isabspath(f) ? f : abspath(f))
 end

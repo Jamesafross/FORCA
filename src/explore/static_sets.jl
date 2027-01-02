@@ -171,7 +171,7 @@ end
     find_static_sets(cfg, file)
 
 Simulate the first `sample.n_static` `turing` sets of the
-sets_by_regime.toml `file` that grow fast enough to settle within
+sets_by_regime.yaml `file` that grow fast enough to settle within
 `sample.static_t_max` with [`check_static`](@ref), on all threads. Writes
 next to it static.csv (what each set did) and static/ (a figure of every
 static one), and adds the static sets to `file` under the label `static`, so
@@ -322,7 +322,7 @@ end
     run_static(cfg)
 
 `make explore MODE=static` with `field.dimension = 2`: [`find_static_sets`](@ref)
-on the newest sets_by_regime.toml of this settings file, without searching
+on the newest sets_by_regime.yaml of this settings file, without searching
 again. `make explore MODE=sample` with `sample.static = true` does the same
 right after the search.
 """
@@ -332,12 +332,12 @@ function run_static(cfg::AbstractDict)
     files = if isempty(found)
         find_regime_sets(cfg)
     else
-        [joinpath(dirname(found), "sets_by_regime.toml")]
+        [saved_file(dirname(found), "sets_by_regime")]
     end
     # the newest search in two dimensions: a line has other turing sets than a sheet
     on_sheet(f) = (
-        q=joinpath(dirname(f), "params_used.toml");
-        !isfile(q) || get(get(TOML.parsefile(q), "field", Dict()), "dimension", 1) == 2
+        q=saved_file(dirname(f), "params_used");
+        !isfile(q) || get(get(read_data(q), "field", Dict()), "dimension", 1) == 2
     )
     i = findfirst(on_sheet, files)
     isnothing(i) && error(

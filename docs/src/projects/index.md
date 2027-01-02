@@ -24,13 +24,14 @@ A project is a folder with these files:
 
 | file | what it holds |
 |---|---|
-| `NAME.model.yaml` | a model: its equations, and the default values of its parameters |
-| `NAME.settings.toml` | what to do with a model: `model = "NAME.model.yaml"`, parameter values that differ, and the settings of each command |
-| `bank.toml` | saved parameter sets, if you have any ([`forca bank`](../command.md)) |
+| `NAME.yaml` | a model (its equations, and the values of its parameters) and the settings of each command |
+| `NAME.settings.yaml` | only for another study of a model: the line `model: NAME`, and what differs from the model's own file |
+| `bank.yaml` | saved parameter sets, if you have any ([`forca bank`](../command.md)) |
 
-A model can have several settings files, such as `morris-lecar.settings.toml` and
-`morris-lecar-class1.settings.toml` in `examples/morris-lecar`, and a project can have several
-models. The name before the ending is what you type: `forca continue morris-lecar-class1`.
+Start with one file. When you want to keep a second set of parameter values or ranges for the same model, give it
+a settings file, as `morris-lecar-class1.settings.yaml` next to `morris-lecar.yaml` in `examples/morris-lecar`
+([more about it](@ref "A second study of a model")). A project can have several models. The name before the ending is
+what you type: `forca continue morris-lecar-class1`.
 
 Put it in `projects/` of the Forca folder, which is there for your own work: git ignores what is in it. Or keep
 your projects in a folder of their own, say `~/my-projects`, and add this line to `~/.bashrc` (or `~/.zshrc`):
@@ -45,16 +46,18 @@ set as `FORCA_RESULTS` in the same way.
 
 ### Projects made for Forca 0.1
 
-They keep working as they are, with plain names in two folders, `models/NAME.yaml` and `params/NAME.toml`. To
-change one to the new layout, move the files up into the project's folder, give them the new endings, and change
-`model = "../models/NAME.yaml"` to `model = "NAME.model.yaml"` in the settings files. In `bank.toml` the old
-`model` lines may stay: a model that has moved is found by its name.
+They keep working as they are: the model in `models/NAME.yaml`, the settings in `params/NAME.toml`, and the saved
+sets in `bank.toml` and `bank.local.toml`. There is no need to change them.
+
+To change one all the same, move the model up into the project's folder and write its settings below the
+equations. `[continuation]` becomes `continuation:`, and a line `param1 = "mu"` under it becomes `  param1: mu`, two
+spaces in. Your own sets need no work: with the first set or run that you save, Forca writes all of
+`bank.local.toml` to `bank.local.yaml`, and leaves the old file as it is.
 
 ## Adding an example to Forca
 
 1. Copy `examples/rabbits-foxes` (or `-space`) to
-   `examples/<name>`, and name the two files `<name>.model.yaml` and
-   `<name>.settings.toml`. `forca use <name>` then finds it. The test suite loads every
+   `examples/<name>`, and name the file `<name>.yaml`. `forca use <name>` then finds it. The test suite loads every
    example's files, so nothing has to be registered.
 2. Write its page, `docs/src/projects/<name>.md`, and add it to the list in
    `docs/make.jl` and to the table above.

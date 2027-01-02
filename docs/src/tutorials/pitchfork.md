@@ -17,9 +17,9 @@ The sign of ``l`` decides which kind:
   unstable. Past ``\mu = 0`` nothing nearby is stable and the system jumps
   away.
 
-## Model and settings files
+## The file
 
-`examples/pitchfork/pitchfork.model.yaml`:
+`examples/pitchfork/pitchfork.yaml`:
 
 ```yaml
 name: pitchfork
@@ -33,13 +33,13 @@ equations:
   x: mu*x + l*x^3
 ```
 
-Comments start with `#`, as anywhere in YAML. `examples/pitchfork/pitchfork.settings.toml`
-is the same as the fold's, with `model = "pitchfork.model.yaml"`.
+Comments start with `#`, as anywhere in YAML. The settings below
+the model are the same as the fold's.
 
 ## Supercritical
 
 ```
-$ make continue PARAMS=examples/pitchfork/pitchfork.settings.toml
+$ make continue PARAMS=examples/pitchfork/pitchfork.yaml
 == Equilibrium branches: 2
   branch 1: B1 bp at mu = 2.15536e-7
 == Periodic-orbit branches: 0
@@ -57,7 +57,7 @@ turn round, it crosses another one.
 There is no need for a second file to flip the sign of ``l``:
 
 ```
-$ make continue PARAMS=examples/pitchfork/pitchfork.settings.toml SET="l=1.0"
+$ make continue PARAMS=examples/pitchfork/pitchfork.yaml SET="l=1.0"
 ```
 
 `SET` overrides any model parameter (or any setting, as

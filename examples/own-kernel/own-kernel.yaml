@@ -1,0 +1,59 @@
+# The model, and below it the settings of the forca commands.
+#
+# A neural field whose kernel is written as a formula: a damped oscillation,
+#
+#   w(r) = exp(-b r/scale) (b sin(r/scale) + cos(r/scale)),
+#
+# so a point excites its surroundings, inhibits those further away, excites again, …
+# (the kernel of Laing, Troy, Gutkin and Ermentrout, SIAM J. Appl. Math. 63, 2002).
+# The same formula serves the stability analysis, the patterns and the simulations,
+# conduction delays included. Lowering the threshold theta gives a Turing instability
+# with a wavelength near 2 pi sigma.
+#
+#   forca instabilities own-kernel
+#   forca check own-kernel
+#   forca sim space own-kernel theta=0.8
+#   forca continue all own-kernel
+name: own-kernel
+description: "neural field with a kernel given as a formula (damped oscillation)"
+
+parameters:
+  kappa: 1.5    # coupling strength
+  beta: 4.0     # firing-rate steepness
+  theta: 1.5    # firing threshold
+  b: 0.3        # how fast the oscillation of the kernel dies out
+  sigma: 1.0    # its length
+  c: 5.0        # conduction speed
+
+variables:
+  u: [-3.0, 6.0]
+
+equations:
+  u: -u + kappa*psi
+
+field:
+  kernels:
+    rings:
+      formula: exp(-b*r/scale)*(b*sin(r/scale) + cos(r/scale))/scale
+  inputs:
+    psi:
+      source: 1/(1 + exp(-beta*(u - theta)))
+      kernel: rings
+      scale: sigma
+      speed: c
+  # settings of the forca commands
+  k_max: 4.0
+  n_k: 120
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# A neural field with a kernel given as a formula in the model file.
+
+continuation:
+  param1: theta
+  range1: [0.2, 2.5]
+
+simulate_space:
+  t_end: 200.0
+  n_wavelengths: 6

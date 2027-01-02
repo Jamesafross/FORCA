@@ -47,7 +47,7 @@ space:
 ```
 
 `points`, `boundary` and `dimensions` can be changed from the settings file
-(`[space] points = 120`, or `SET="space.points=120"`).
+(`space.points: 120`, or `SET="space.points=120"`).
 
 ### [Derivatives in the equations](@id derivatives_in_space)
 
@@ -152,20 +152,21 @@ of `true` and `false` ([`SpaceGrid`](@ref)).
 ### Releases, start time and GIFs
 
 The settings of `make sim MODE=space` are in a section of the settings file (`t_end`,
-`save_every`, `initial` and the others of `[simulate]` can be given here too, and then win):
+`save_every`, `initial` and the others of `simulate` can be given here too, and then win):
 
-```toml
-[simulate_space]
-t_start = 1900.0              # default 0; t_end in [simulate] is the time at the end
-gif = true                    # also write pattern.gif (forca sim space --gif)
-colors = ["Reds", "Greys"]    # a colour gradient for each variable drawn
+```yaml
+simulate_space:
+  t_start: 1900.0             # default 0; t_end in simulate is the time at the end
+  gif: true                   # also write pattern.gif (forca sim space --gif)
+  colors: [Reds, Greys]       # a colour gradient for each variable drawn
 
-[[simulate_space.releases]]   # as many of these as you like
-variable = "u"
-t = 1910.0                    # when
-at = [10.0, 5.0]              # where: [x, y], or x in 1D
-radius = 2.0                  # over the points within this distance (or the nearest one)
-amount = 100.0                # add this much in total, or  value = 1.0  to set u there
+  releases:
+    # as many of these as you like
+    - variable: u
+      t: 1910.0               # when
+      at: [10.0, 5.0]         # where: [x, y], or x in 1D
+      radius: 2.0             # over the points within this distance (or the nearest one)
+      amount: 100.0           # add this much in total, or  value = 1.0  to set u there
 ```
 
 ### How it is solved
@@ -197,15 +198,15 @@ many points are enough.
   homogeneous steady state is continued in `param1`; BifurcationKit detects
   the Turing bifurcations (branch points where a pattern appears) and Forca
   switches onto the branch of patterns at each of them (up to
-  `[space] max_patterns`), with the stability of every state. Results:
+  `space.max_patterns`), with the stability of every state. Results:
   `summary.txt`, `results.json` ([everything in one file](@ref using_results)), `branches.csv`, `special_points.csv`, `patterns.csv` (the
-  profile at the end of each pattern branch) and `patterns.png` (`[diagram]
+  profile at the end of each pattern branch) and `patterns.png` (`diagram
   ylims` sets its vertical axis).
 - `forca continue wave`: a travelling wave that repeats, in 1D, with its speed and stability
   ([Travelling waves](@ref travelling_waves), [example](@ref project_epidemic)).
 - `make sim MODE=space`: the PDE in time from a homogeneous state kicked by
-  small random noise (`perturb = "random"`), a cosine mode
-  (`perturb = "cos"`, `mode = n`) or nothing. With `initial` (numbers or a
+  small random noise (`perturb: random`), a cosine mode
+  (`perturb: cos`, `mode: n`) or nothing. With `initial` (numbers or a
   table, as for the point model) it starts from those values at every grid
   point, without noise unless `perturb` is set. Saves the final profile, the
   space–time data (1D) and a figure.
@@ -223,9 +224,9 @@ Turing point is the smallest b(q) = (1 + Du q)(a² + Dv q)/(Dv q) over the
 eigenvalues q of the discrete −∇²; Forca locates it to 1e-8.
 
 ```
-make check    PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
-make continue PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
-make sim MODE=space PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml SET="b=3.3"
+make check    PARAMS=examples/brusselator-turing/brusselator-turing.yaml
+make continue PARAMS=examples/brusselator-turing/brusselator-turing.yaml
+make sim MODE=space PARAMS=examples/brusselator-turing/brusselator-turing.yaml SET="b=3.3"
 ```
 
 ## Spatial DDEs
@@ -241,8 +242,8 @@ boundaries, whose positive profile loses stability in a Hopf bifurcation as
 the delay grows:
 
 ```
-make continue PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.settings.toml
-make sim MODE=space PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.settings.toml SET="tau=3.0"
+make continue PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.yaml
+make sim MODE=space PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.yaml SET="tau=3.0"
 ```
 
 **Neural fields with delays.** Neural field models (`field.inputs`) already
@@ -273,6 +274,6 @@ rightmost roots come from the same collocation and Newton steps
 the field on a ring with DelayDiffEq.
 
 ```
-make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml
-make sim MODE=space PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml SET="kappa=4.0"
+make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.yaml
+make sim MODE=space PARAMS=examples/delayed-neural-field/delayed-neural-field.yaml SET="kappa=4.0"
 ```

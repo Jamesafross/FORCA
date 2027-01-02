@@ -3,7 +3,7 @@ using Forca: CLI
 
 @testset "forca command" begin
     parse(args...; state=Dict{String,Any}()) = CLI.parse_args(collect(String, args); state)
-    default = joinpath(ROOT, "params", "default.toml")
+    default = joinpath(ROOT, "params", "default.settings.yaml")
 
     @testset "arguments" begin
         r = parse("sim", "turing:1", "--2d", "--gif", "--t-end", "3000")
@@ -92,8 +92,8 @@ using Forca: CLI
         @test r.mode == "add" &&
             r.overrides ==
               ["bank.from=turing:1", "bank.name=stripes", "bank.note=six peaks = nice"]
-        @test parse("bank", "import", "old/bank.toml").overrides ==
-            ["bank.import=" * abspath("old/bank.toml")]
+        @test parse("bank", "import", "old/bank.yaml").overrides ==
+            ["bank.import=" * abspath("old/bank.yaml")]
     end
 
     @testset "names of Forca 0.1" begin
@@ -237,7 +237,7 @@ end
     write_param_file(
         load_config(settings_file("neural-field-shunting"); overrides=["etaE=0.4"]), pf
     )
-    sets = joinpath(dir, "sets_by_regime.toml")
+    sets = joinpath(dir, "sets_by_regime.toml")   # as Forca 0.1 wrote it
     write(sets, "[[turing_hopf]]\netaE = 0.4\nkappavI = 0.5\n")
     cfg = load_config(
         pf;

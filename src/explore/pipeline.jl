@@ -2,7 +2,7 @@
 # The staged exploration: each stage runs on its own and saves what the next
 # one reads; `make pipeline` chains them.
 #
-#   select   sample parameter space ([sample]) and save the interesting sets
+#   select   sample parameter space (sample) and save the interesting sets
 #            (nearest onset first) as complete settings files
 #   events   for one settings file: steady states + every bifurcation along
 #            param1 near it, saved as events.csv (optionally the full
@@ -21,7 +21,7 @@ end
 """
     pipeline_sets(cfg)
 
-Parameter sets selected from a `[sample]` run: for each label in
+Parameter sets selected from a `sample` run: for each label in
 `pipeline.labels`, the `pipeline.per_label` samples with the smallest
 positive growth rate (the ones nearest an onset). Returns NamedTuples
 `(name, label, values)`.
@@ -77,7 +77,7 @@ end
     run_select(cfg)
 
 Stage `select` (`make pipeline STAGE=select`): sample parameter space and
-save each selected set as a settings file `<name>_setNN_<label>.toml` plus
+save each selected set as a settings file `<name>_setNN_<label>.yaml` plus
 sets.csv in results/<name>/select/. Returns the file paths.
 """
 function run_select(cfg::AbstractDict)
@@ -86,7 +86,7 @@ function run_select(cfg::AbstractDict)
     base = CLI.short_name(cfg["_source"])
     names = isempty(sets) ? String[] : sort(collect(keys(sets[1].values)))
     paths = map(enumerate(sets)) do (i, s)
-        path = joinpath(dir, @sprintf("%s_set%02d_%s.toml", base, i, s.label))
+        path = joinpath(dir, @sprintf("%s_set%02d_%s.yaml", base, i, s.label))
         write_param_file(cfg, path; values=s.values)
         return path
     end

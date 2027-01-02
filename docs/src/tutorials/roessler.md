@@ -14,30 +14,28 @@ with ``b = 0.2`` and ``c = 5.7``. The state spirals outwards in ``(x, y)``, fast
 Then ``z`` shoots up and folds it back towards the middle. In [the Lorenz system](@ref tutorial_lorenz) chaos starts next to a subcritical
 Hopf point. Here a stable cycle turns into chaos step by step, and Forca can follow the steps.
 
-The files are `examples/roessler/roessler.model.yaml` and `examples/roessler/roessler.settings.toml`:
+The model is in `examples/roessler/roessler.yaml`, with these settings below it:
 
-```toml
-model = "roessler.model.yaml"
+```yaml
+continuation:
+  param1: a
+  range1: [0.0, 0.2]
+  n_seeds: 5
+  dsmax_po: 0.1
+  period_doublings: 3
 
-[continuation]
-param1 = "a"
-range1 = [0.0, 0.2]
-n_seeds = 5
-dsmax_po = 0.1
-period_doublings = 3
-
-[simulate]
-t_end = 2000.0
-t_plot = 200.0
-initial = [1.0, 1.0, 0.0]
-save_every = 0.02
-lyapunov = true
+simulate:
+  t_end: 2000.0
+  t_plot: 200.0
+  initial: [1.0, 1.0, 0.0]
+  save_every: 0.02
+  lyapunov: true
 ```
 
 ## Continue: one doubling after another
 
 ```
-$ make continue PARAMS=examples/roessler/roessler.settings.toml
+$ make continue PARAMS=examples/roessler/roessler.yaml
 == Equilibrium branches: 2
   branch 1: H1 hopf at a = 0.00598027  (ω ≈ 1.001)
 == Periodic-orbit branches: 4
@@ -53,7 +51,7 @@ $ make continue PARAMS=examples/roessler/roessler.settings.toml
   at ``x \approx 5.7``, is unstable throughout.)
 - At PD1 one Floquet multiplier of that cycle passes ``-1``. A small push away from the cycle comes back on the other side after one turn,
   and on the same side after two. The cycle goes on, unstable, and a stable one that closes only after two turns branches off.
-- Forca switches onto that cycle, follows it to its own period doubling PD2, switches again, and so on. `period_doublings = 3`
+- Forca switches onto that cycle, follows it to its own period doubling PD2, switches again, and so on. `period_doublings: 3`
   (the default) stops after periods 2, 4 and 8. PD4, where period 16 starts, is found but not followed.
 
 The doublings come ever closer together. The gaps between them are 0.03336, 0.00905 and 0.00199, and each is 3.7 and then 4.6 times
@@ -64,14 +62,14 @@ doublings fit below a finite value of ``a``: if the ratio stays at 4.669, the re
 
 ![The cycles and their period doublings](../assets/tutorials/roessler_cycles.png)
 
-`period_doublings = 4` would follow period 16 too, but each one takes twice the mesh of the one before, and following more adds little.
+`period_doublings: 4` would follow period 16 too, but each one takes twice the mesh of the one before, and following more adds little.
 
 ## What lies beyond: a simulation
 
 Past the last doubling every cycle found here is unstable, but continuation does not say where the system goes instead. That takes a simulation:
 
 ```
-$ make sim PARAMS=examples/roessler/roessler.settings.toml
+$ make sim PARAMS=examples/roessler/roessler.yaml
 Final 200 time units: x in [-9.101, 11.43]
 Oscillating: amplitude(x) = 20.53, period ≈ 5.872
 Largest Lyapunov exponent: 0.0746 (positive, so nearby runs separate: chaos)
@@ -82,7 +80,7 @@ Largest Lyapunov exponent: 0.0746 (positive, so nearby runs separate: chaos)
 The turns look alike but never repeat, and an irregular time series alone does not prove chaos: it could be a long cycle or a
 torus. The **largest Lyapunov exponent** ``\lambda`` tells them apart. It is the rate at which a tiny difference between two runs grows,
 ``\delta(t) \sim \delta(0)\, e^{\lambda t}``. It is negative on a steady state, zero on a cycle and
-positive in chaos, where the difference doubles every ``\ln 2/\lambda \approx 10`` time units, less than two turns. `lyapunov = true` asks for
+positive in chaos, where the difference doubles every ``\ln 2/\lambda \approx 10`` time units, less than two turns. `lyapunov: true` asks for
 it. The number is an average along the run and settles slowly: 0.075 here, 0.072 with ``t_\text{end} = 20000``, and
 0.0714 in the literature. This is numerical evidence for chaos, not a proof.
 
@@ -94,7 +92,7 @@ and measures the Lyapunov exponent. It takes a few minutes. Save it as `chaos.jl
 ```julia
 using Forca, Plots
 
-m = load_model("examples/roessler/roessler.model.yaml")
+m = load_model("examples/roessler/roessler.yaml")
 d = load_results("results/roessler/continuation")
 as = range(0.1, 0.2; length=601)
 

@@ -53,7 +53,7 @@
     # sorts the turing sets of a search and saves the static ones; this one has no turing
     # mode
     root = cfg["_results_root"]
-    file = joinpath(root, "neural-field", "sample", "sets_by_regime.toml")
+    file = joinpath(root, "neural-field", "sample", "sets_by_regime.yaml")
     save_regime_sets(
         file, Dict("turing" => [Dict("etaE" => 0.5)], "static" => [Dict("etaE" => 9.0)])
     )

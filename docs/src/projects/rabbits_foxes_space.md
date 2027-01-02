@@ -17,9 +17,9 @@ random. None survive outside, so there are none at the two ends:
 
 The question is how large the wood has to be.
 
-## The model file
+## The model
 
-`examples/rabbits-foxes-space/rabbits-foxes-space.model.yaml`:
+`examples/rabbits-foxes-space/rabbits-foxes-space.yaml`:
 
 ```yaml
 name: rabbits-foxes-space
@@ -45,6 +45,8 @@ space:
   length: L
   points: 60
   boundary: dirichlet     # R = F = 0 at both ends
+  # settings of the forca commands
+  max_patterns: 0         # no extra branches: all states are found at L = 7
 ```
 
 The equations are the same as before. Two new sections make it a PDE:
@@ -56,35 +58,27 @@ The equations are the same as before. Two new sections make it a PDE:
 
 The length is a parameter like any other, so it can be varied.
 
-## The settings file
+## The settings
 
-`examples/rabbits-foxes-space/rabbits-foxes-space.settings.toml`:
+Below the model, in the same file:
 
-```toml
-model = "rabbits-foxes-space.model.yaml"
+```yaml
+continuation:            # forca continue
+  param1: L              # horizontal axis of the diagram
+  range1: [2.0, 8.0]
+  ds: 0.01
+  dsmax: 0.05
 
-[parameters]             # replace the defaults of the model file
-L = 7.0
+diagram:
+  ylims: [-0.05, 1.05]   # hide what means nothing for animals (R < 0, or F < 0)
 
-[continuation]           # forca continue
-param1 = "L"             # horizontal axis of the diagram
-range1 = [2.0, 8.0]
-ds = 0.01
-dsmax = 0.05
-
-[diagram]
-ylims = [-0.05, 1.05]    # hide what means nothing for animals (R < 0, or F < 0)
-
-[space]
-max_patterns = 0         # no extra branches: all states are found at L = 7
-
-[simulate]               # forca sim space
-initial = [0.5, 0.1]     # the same everywhere at the start
-t_end = 100.0
-save_every = 0.5
+simulate:                # forca sim space
+  initial: [0.5, 0.1]    # the same everywhere at the start
+  t_end: 100.0
+  save_every: 0.5
 ```
 
-The value of `L` in `[parameters]` is where the continuation starts, so it has
+The value of `L` in `parameters` is where the continuation starts, so it has
 to lie inside `range1`.
 
 ## Step 1: can a few animals settle?

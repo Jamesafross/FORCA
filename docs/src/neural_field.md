@@ -33,7 +33,7 @@ from B".
 By default excitation reaches further than inhibition in these models
 and searches: `sigmaEE` and `sigmaIE` (the kernels of E cells) are longer than
 `sigmaEI` and `sigmaII` (those of I cells). Set the four `sigma`s in
-`[parameters]` or `[sample.ranges]` for anything else.
+`parameters` or `sample.ranges` for anything else.
 
 The right-hand sides, Jacobians, steady states, dispersion relations and
 continuation results were checked against the original hand-written code
@@ -41,7 +41,7 @@ continuation results were checked against the original hand-written code
 Bogdanov–Takens points). Values computed independently in Python are
 part of the test suite: the Hopf of `gap-ii` at `etaI ≈ −14.0206` with
 ω ≈ 3.991, and the Turing–Hopf onset of `gap-ii-conductance`
-(`neural-field-shunting.settings.toml`) at `etaE ≈ 0.3126` with k ≈ 1.5, ω ≈ 0.141.
+(`neural-field-shunting.settings.yaml`) at `etaE ≈ 0.3126` with k ≈ 1.5, ω ≈ 0.141.
 
 ```
 forca use neural-field

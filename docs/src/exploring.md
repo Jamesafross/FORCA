@@ -37,9 +37,9 @@ sets. A pattern whose size still changes by more than 10 % within a window is
 never called static. Spots that slowly rearrange count as static.
 
 The 2D domain is 4 wavelengths wide with 12 points per wavelength, coarser than in
-`forca sim`, unless `[simulate_space]` says otherwise. A set takes from a
+`forca sim`, unless `simulate_space` says otherwise. A set takes from a
 minute to about 15 (fast conduction, large `c`, is slowest); sets run in
-parallel on all threads. The static ones are added to `sets_by_regime.toml` as `static:1`, `static:2`, …,
+parallel on all threads. The static ones are added to `sets_by_regime.yaml` as `static:1`, `static:2`, …,
 with a figure of each in `static/`. `static.csv` lists what every simulated set
 did. See [`check_static`](@ref).
 
@@ -54,7 +54,7 @@ rate crosses zero.
 make onset PARAMS=… FROM=turing_hopf:3                  # every sampled parameter, one at a time
 make onset PARAMS=… FROM=turing_hopf:3 VARY=etaI        # one parameter (or VARY=etaI,etaE)
 make onset PARAMS=… FROM=bank:chevrons                  # a set from the bank
-make onset PARAMS=… VARY=etaI SET="onset.range=[-2,2]"  # this file's own [parameters], another range
+make onset PARAMS=… VARY=etaI SET="onset.range=[-2,2]"  # this file's own parameters, another range
 ```
 
 The table lists the bifurcations by how small a change reaches them, as a
@@ -77,16 +77,16 @@ stability within one step (1/`onset.n_steps` of the range, default 100) is
 missed.
 
 `results/<name>/onset/` has `onsets.csv` (all of them, with the steady
-state and the growth at `k_max`) and `onset_<parameter>.toml`, a settings
+state and the growth at `k_max`) and `onset_<parameter>.yaml`, a settings
 file sitting at that parameter's nearest bifurcation. Simulate just past it
 with
 
 ```
-make sim MODE=space PARAMS=results/<name>/onset/onset_etaI.toml SET="etaI=<slightly past>"
+make sim MODE=space PARAMS=results/<name>/onset/onset_etaI.yaml SET="etaI=<slightly past>"
 ```
 
 With `SET="field.dimension=2"` the onsets are those in 2D, which in
-general differ from those in 1D (`neural-field-shunting.settings.toml`: Turing–Hopf at etaE = 0.312 in
+general differ from those in 1D (`neural-field-shunting.settings.yaml`: Turing–Hopf at etaE = 0.312 in
 1D, 0.454 in 2D). Labels such as `turing_hopf:3` belong to the
 dimension that was screened.
 
@@ -314,7 +314,7 @@ What it leaves out:
 - Waves and cycles are not followed. A curve tells where a mode starts to grow, whatever else grows there already.
 - Only curves that cross one of the starting lines are found; a closed curve that lies wholly
   between them is missed.
-- `--2d` (or `field.dimension = 2`) gives the curves in 2D. On a ring or a PDE domain of given
+- `--2d` (or `field.dimension: 2`) gives the curves in 2D. On a ring or a PDE domain of given
   length only the wavenumbers that fit count, so a Turing curve has corners where it
   changes from one to the next.
 - Short-wave and local onsets (at the last wavenumber of the grid) are not followed.
@@ -327,7 +327,7 @@ What it leaves out:
 
 ## Sampling: `make explore MODE=sample`
 
-Draws `n` parameter sets (Latin hypercube or random) from `[sample.ranges]`
+Draws `n` parameter sets (Latin hypercube or random) from `sample.ranges`
 and labels each by regime ([`regime`](@ref)): `stable`, `bistable`,
 `stable+unstable`, or the unstable mode types of the least unstable state
 (`hopf`, `turing`, `turing_hopf`, …). Runs on all threads. `samples.csv`,
@@ -338,10 +338,10 @@ and labels each by regime ([`regime`](@ref)): `stable`, `bistable`,
 `MODE=sample` labels each parameter set from the dispersion relation alone:
 it says which instability the steady state has, not what the field turns
 into. `MODE=simulate` answers the second question. It draws `n` parameter
-sets from `[sim_sample.ranges]` (or `[sample.ranges]`), and for each one
+sets from `sim_sample.ranges` (or `sample.ranges`), and for each one
 it finds the homogeneous steady state, adds a small random perturbation,
 simulates the field on a ring (as in `make sim MODE=space`, with the ring
-settings of `[simulate_space]`) for `t_end`, and looks at the last
+settings of `simulate_space`) for `t_end`, and looks at the last
 `window` time units ([`classify_dynamics`](@ref)):
 
 | label         | what the field does at the end                              |
@@ -369,7 +369,7 @@ Results in `results/<name>/sim_sample/`: `sim_samples.csv`, `counts.txt`,
 (the dispersion curve Re λ(k) of every set, one panel per outcome) and
 `examples/<label>_<i>/` with a space-time plot, the run's dispersion
 relation (Re λ and |Im λ| against k, ring modes marked) and a
-`params.toml` with the run's parameters, to look closer with
+`params.yaml` with the run's parameters, to look closer with
 `make sim MODE=space PARAMS=…` or `make instabilities PARAMS=…`.
 
 ### Screen first, simulate only some regimes
@@ -383,23 +383,23 @@ make explore MODE=simulate SET='sim_sample.keep=["turing","turing_hopf"] sim_sam
 ```
 
 `n_screen` sets (default 10 × `n`) are labelled as in `MODE=sample`, the
-kept ones are written by label to `sets_by_regime.toml`, and up to `n` of
+kept ones are written by label to `sets_by_regime.yaml`, and up to `n` of
 them are simulated. A label is kept if it, or any of its `+` parts, is
-listed, so `keep = ["turing", "turing_hopf"]` also keeps `hopf+turing_hopf`
+listed, so `keep: [turing, turing_hopf]` also keeps `hopf+turing_hopf`
 and `short_wave+turing`; the file's header marks labels with `short_wave`
 or `local` as likely grid-dependent. `make explore MODE=regroup` rebuilds
-`sets_by_regime.toml` from the last `samples.csv` with a new `keep`,
+`sets_by_regime.yaml` from the last `samples.csv` with a new `keep`,
 without screening again (`sample.file=…` names another). `MODE=sample` also writes
-`sets_by_regime.toml`, filtered by `[sample] keep`; in Julia,
+`sets_by_regime.yaml`, filtered by `sample.keep`; in Julia,
 [`group_by_regime`](@ref) gives the same dictionary and
 [`load_regime_sets`](@ref) reads the file back.
 
 ### Example ranges
 
-- `examples/neural-field/neural-field-sweep.settings.toml`: `gap-ii` with five parameters free,
+- `examples/neural-field/neural-field-sweep.settings.yaml`: `gap-ii` with five parameters free,
   used in [From a sweep to bifurcations](@ref tutorial_sweep)
-- `examples/neural-field/neural-field.settings.toml`: `gap-ii` with four parameters free
-- `examples/neural-field/neural-field-turing.settings.toml`: `gap-ii` with every parameter free, in
+- `examples/neural-field/neural-field.settings.yaml`: `gap-ii` with four parameters free
+- `examples/neural-field/neural-field-turing.settings.yaml`: `gap-ii` with every parameter free, in
   ranges where static Turing patterns are common (about 1 set in 30)
 
 ## Sweep: `make explore MODE=sweep`
@@ -411,19 +411,19 @@ vanishing between two values hints at a codim-3 point.
 
 ## Rounding
 
-`[sample] decimals = 3` (the default) rounds every drawn value to 3 decimal
+`sample.decimals: 3` (the default) rounds every drawn value to 3 decimal
 places, before it is classified, so each label belongs to exactly the
-values saved in `sets_by_regime.toml`. Set `decimals = 2` for coarser sets,
+values saved in `sets_by_regime.yaml`. Set `decimals: 2` for coarser sets,
 or `-1` for no rounding. `make explore MODE=simulate` uses
-`[sim_sample] decimals`, falling back to `[sample]`.
+`sim_sample.decimals`, falling back to `sample`.
 
 ## The set bank
 
-Sets worth keeping go in a bank, two TOML files next to the settings file:
-`bank.local.toml` holds your own sets and the record of every run (git
-ignores it, so pulling never clashes with it; `[bank] file` names another),
-and `bank.toml` holds shared examples kept in the repository, which Forca
-reads but never writes (`[bank] shared` names another). Names are looked up
+Sets worth keeping go in a bank, two YAML files next to the settings file:
+`bank.local.yaml` holds your own sets and the record of every run (git
+ignores it, so pulling never clashes with it; `bank.file` names another),
+and `bank.yaml` holds shared examples kept in the repository, which Forca
+reads but never writes (`bank.shared` names another). Names are looked up
 in both, yours first; running a shared example copies it into your file
 with its run. A set that was renamed lists its earlier names under
 `old_names`, and those keep working. Each set is saved
@@ -433,13 +433,13 @@ the dispersion relation, a note, and a record of every simulation of it.
 ```
 make bank PARAMS=…                                            # list the sets
 make bank MODE=add PARAMS=… NAME=chevrons FROM=turing:1 NOTE="fronts from 6 centres"
-make bank MODE=add PARAMS=… NAME=mine                         # this file's own [parameters]
-make bank MODE=import PARAMS=… FILE=/tmp/old-bank.toml        # copy sets from another bank file into yours
+make bank MODE=add PARAMS=… NAME=mine                         # this file's own parameters
+make bank MODE=import PARAMS=… FILE=/tmp/old-bank.yaml        # copy sets from another bank file into yours
 make sim MODE=space PARAMS=… SET="simulate_space.set=bank:chevrons simulate_space.n_x=256"
 ```
 
 `FROM=label:n` takes set n of that label from the newest
-`sets_by_regime.toml` of the settings file, as `simulate_space.set` does.
+`sets_by_regime.yaml` of the settings file, as `simulate_space.set` does.
 Simulating `bank:name` uses the set's model, kernels and parameters
 (parameter overrides in `SET` still apply on top), starts from the steady
 state with the set's label, and appends what happened (end state, dominant

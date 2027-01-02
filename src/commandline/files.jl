@@ -40,6 +40,9 @@ function project_roots()
     )
 end
 
+"The settings used when none are given; they explain every setting."
+const DEFAULT_SETTINGS = joinpath(ROOT, "params", "default.settings.yaml")
+
 "Every project, a folder in one of [`project_roots`](@ref); yours first."
 function project_dirs()
     return [
@@ -53,50 +56,76 @@ function example_dirs()
     return filter(isdir, readdir(joinpath(ROOT, "examples"); join=true))
 end
 
-"How the name of a model file ends: fold.model.yaml holds the model `fold`."
-const MODEL_ENDING = ".model.yaml"
+"""
+How the name of a settings file ends: fold-slow.settings.yaml holds the settings
+`fold-slow`. They are for a second study of a model; the first has its settings in the
+model file itself.
+"""
+const SETTINGS_ENDING = ".settings.yaml"
 
-"How the name of a settings file ends: fold.settings.toml holds the settings `fold`."
-const SETTINGS_ENDING = ".settings.toml"
+# Endings that files of Forca had for a while: still read, but no file is written with them
+const OLD_MODEL_ENDING = ".model.yaml"
+const OLD_SETTINGS_ENDING = ".settings.toml"
+
+"Whether `word` of a command line is the name of a model or settings file, by its ending."
+names_a_file(word::AbstractString) = endswith(word, ".yaml") || endswith(word, ".toml")
 
 """
     short_name(file)
 
 What a model or settings file is called on the command line and in the names of its
-results: `fold` for fold.model.yaml and fold.settings.toml, and for fold.yaml and fold.toml.
+results: `fold` for fold.yaml, `fold-slow` for fold-slow.settings.yaml, and `old` for
+old.toml.
 """
 function short_name(file::AbstractString)
     name = basename(file)
-    for ending in (MODEL_ENDING, SETTINGS_ENDING)
+    for ending in (SETTINGS_ENDING, OLD_MODEL_ENDING, OLD_SETTINGS_ENDING)
         endswith(name, ending) && return String(chopsuffix(name, ending))
     end
     return splitext(name)[1]
 end
 
-# The files of `folder` with this ending, then those of its subfolder `old` (models/ or
-# params/, where projects made for Forca 0.1 keep them) with the plain `extension`
-function _named_files(folder, ending, old, extension)
-    files = filter(endswith(ending), readdir(folder; join=true))
-    subfolder = joinpath(folder, old)
-    isdir(subfolder) &&
-        append!(files, filter(endswith(extension), readdir(subfolder; join=true)))
-    return files
+_is_bank(file::AbstractString) = startswith(basename(file), "bank")
+
+function _is_settings_file(file::AbstractString)
+    return endswith(file, SETTINGS_ENDING) || endswith(file, OLD_SETTINGS_ENDING)
 end
 
-_is_bank(file::AbstractString) = startswith(basename(file), "bank")
+"Whether `file` is a model file: YAML with equations."
+function is_model_file(file::AbstractString)
+    endswith(file, ".yaml") && !_is_settings_file(file) && isfile(file) || return false
+    return any(startswith("equations:"), eachline(file))
+end
+
+# The files in a subfolder of `folder`: models/ or params/, where projects made for
+# Forca 0.1 keep them
+function _in_old_subfolder(folder::AbstractString, name::AbstractString)
+    subfolder = joinpath(folder, name)
+    return isdir(subfolder) ? readdir(subfolder; join=true) : String[]
+end
 
 function _models_in(folders)
     return [
-        short_name(f) => f for folder in folders for
-        f in _named_files(folder, MODEL_ENDING, "models", ".yaml")
+        short_name(f) => f for folder in folders for f in [
+            filter(is_model_file, readdir(folder; join=true))
+            filter(endswith(".yaml"), _in_old_subfolder(folder, "models"))
+        ]
     ]
 end
 
+# The files with settings: settings files, then the models whose name no settings file has
 function _settings_in(folders)
-    return [
-        short_name(f) => f for folder in folders for
-        f in _named_files(folder, SETTINGS_ENDING, "params", ".toml") if !_is_bank(f)
+    settings = [
+        short_name(f) => f for folder in folders for f in [
+            filter(_is_settings_file, readdir(folder; join=true))
+            filter(names_a_file, _in_old_subfolder(folder, "params"))
+        ] if !_is_bank(f)
     ]
+    taken = Set(first.(settings))
+    append!(settings, filter(((name, _),) -> !(name in taken), _models_in(folders)))
+    # by folder, in the order of `folders`
+    place(f) = findfirst(folder -> startswith(f, joinpath(folder, "")), folders)
+    return sort!(settings; by=((_, f),) -> something(place(f), 0))
 end
 
 """
@@ -106,41 +135,47 @@ examples.
 model_files() = _models_in([project_dirs(); example_dirs()])
 
 """
-The settings files found by name, as `name => path`: params/default.toml, those of your
-projects, then the examples.
+The files with settings found by name, as `name => path`: params/default.settings.yaml,
+those of your projects, then the examples. A model file counts as one: it can hold
+settings, and a model without any can still be checked and simulated.
 """
 function param_files()
-    general = filter(endswith(".toml"), readdir(joinpath(ROOT, "params"); join=true))
+    general = filter(names_a_file, readdir(joinpath(ROOT, "params"); join=true))
     return [
-        short_name.(general) .=> general;
-        _settings_in([project_dirs(); example_dirs()])
+        short_name.(general) .=> general
+        _settings_in(project_dirs())
+        _settings_in(example_dirs())
     ]
 end
 
 """
     moved_file(path)
 
-`path`, or where that file is now if it is one of the examples and had that path in an
-earlier Forca: in examples/models, examples/params or projects/example-NAME. Such paths are
-in the saved settings of old runs, in parameter sets and in the state of `forca use`.
+`path`, or where that file is now if it is one that comes with Forca and had that path in an
+earlier version: in examples/models, examples/params or projects/example-NAME, or with
+another ending. Such paths are in the saved settings of old runs, in parameter sets and in
+the state of `forca use`.
 """
 function moved_file(path::AbstractString)::String
     isfile(path) && return path
     full = normpath(abspath(path))
     startswith(full, joinpath(ROOT, "")) || return path
     parts = splitpath(relpath(full, ROOT))
+    parts == ["params", "default.toml"] && return DEFAULT_SETTINGS
     folders = if parts[1] == "projects" && startswith(get(parts, 2, ""), "example-")
         [joinpath(ROOT, "examples", chopprefix(parts[2], "example-"))]
     elseif parts[1] == "examples" && get(parts, 2, "") in ("models", "params")
         example_dirs()
+    elseif parts[1] == "examples" && length(parts) == 3
+        [dirname(full)]
     else
         return path
     end
     filter!(isdir, folders)
-    files = endswith(full, ".yaml") ? _models_in(folders) : _settings_in(folders)
+    settings = _is_settings_file(full) || endswith(full, ".toml")
     name = short_name(full)
     name = get(OLD_PARAM_FILES, name, name)
-    for (now, file) in files
+    for (now, file) in (settings ? _settings_in(folders) : _models_in(folders))
         now == name && return file
     end
     return path
@@ -150,7 +185,7 @@ end
     old_folders(folder)
 
 Where the files of `folder` were in earlier versions of Forca, the latest first. Your own
-sets (bank.local.toml), which are not in git, may still be there.
+sets (bank.local.yaml), which are not in git, may still be there.
 """
 function old_folders(folder::AbstractString)
     old = [joinpath(folder, "params")]
@@ -162,13 +197,13 @@ function old_folders(folder::AbstractString)
 end
 
 """
-Path of a settings file given as a path, or by the name of one of [`param_files`](@ref);
+Path of a file with settings given as a path, or by the name of one of [`param_files`](@ref);
 `nothing` if there is none.
 """
 function find_params(name::AbstractString)
     path = moved_file(expanduser(name)::AbstractString)
-    isfile(path) && endswith(path, ".toml") && return abspath(path)
-    if endswith(name, ".toml") && !occursin('/', name)
+    isfile(path) && names_a_file(path) && return abspath(path)
+    if names_a_file(name) && !occursin('/', name)
         name = short_name(name)
     end
     name = get(OLD_PARAM_FILES, name, name)
@@ -185,7 +220,7 @@ function need_params(name::AbstractString)
     return usage_error(
         "No settings file \"$name\".",
         suggest(name, names),
-        "\n`forca use` lists the files that come with Forca; for your own, give the path to a .toml file.",
+        "\n`forca use` lists the files that come with Forca; for your own, give the path to a .yaml file.",
     )
 end
 
