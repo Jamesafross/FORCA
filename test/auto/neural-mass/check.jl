@@ -29,10 +29,11 @@ end
 # the stable and the unstable cycle at etaI = 25: the branch passes it twice
 p, stable = isola["param"], isola["stable"]
 passes = findall(i -> (p[i] - 25) * (p[i + 1] - 25) <= 0 && p[i] != 25, 1:(length(p) - 1))
-at_25 = map(passes) do i
-    s = (25 - p[i]) / (p[i + 1] - p[i])
-    return stable[i], (1 - s) * isola["period"][i] + s * isola["period"][i + 1]
-end
+share = [(25 - p[i]) / (p[i + 1] - p[i]) for i in passes]
+at_25 = [
+    (stable[i], (1 - s) * isola["period"][i] + s * isola["period"][i + 1]) for
+    (i, s) in zip(passes, share)
+]
 compare("passes of etaI = 25", length(at_25), 2; rtol=0)
 period(which) = only(T for (is_stable, T) in at_25 if is_stable == which)
 compare("stable cycle: period", period(true), auto_stable["period"]; rtol=1e-3)
