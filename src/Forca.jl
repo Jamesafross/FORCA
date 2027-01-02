@@ -136,6 +136,7 @@ include("continuation/waves/equations.jl")
 include("continuation/waves/follow.jl")
 include("continuation/waves/stability.jl")
 include("continuation/waves/output.jl")
+include("continuation/cycle_search.jl")
 include("continuation/branches.jl")
 include("continuation/two_par/plane.jl")
 include("continuation/two_par/onset_curves.jl")
@@ -304,6 +305,11 @@ export load_model,
     bulk_model,
     CycleEvent,
     CycleBranch,
+    LimitCycle,
+    settle_on_cycle,
+    cycles_from_simulation,
+    CycleSearch,
+    search_cycles,
     floquet_multipliers,
     cycles_from_hopf,
     fold_of_cycles,

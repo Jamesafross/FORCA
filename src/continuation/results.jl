@@ -71,6 +71,12 @@ function _add_cycle!(d, m::Model, q)
             has_delays(m) ? fill(NaN, length(c.values)) : copy(c.multiplier),
         "stable" => collect(Bool, is_stable(c)),
     )
+    # found by simulation: it starts at no bifurcation
+    if !isnan(c.found_at)
+        d["branches"][name]["from"] = "simulation"
+        d["branches"][name]["found_at"] = c.found_at
+        d["branches"][name]["closed"] = c.closed
+    end
     if c.refined > 0
         d["branches"][name]["mesh_intervals"] = c.refined
     end

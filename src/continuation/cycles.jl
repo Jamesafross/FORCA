@@ -39,6 +39,14 @@ struct AbruptGrowth
     canard::Bool
 end
 
+"A limit cycle: `value` of the parameter, and its `states` (columns) at `times`, over one period."
+struct LimitCycle
+    value::Float64
+    times::Vector{Float64}
+    states::Matrix{Float64}
+end
+cycle_period(c::LimitCycle) = c.times[end] - c.times[1]
+
 """
     CycleBranch
 
@@ -57,6 +65,12 @@ doubling, and `notes[i]` says why there is none ([`cycles_from_doubling`](@ref))
 number of mesh intervals if the branch was solved again on more than `po_mesh` has, otherwise
 0, and `coarse` says whether the mesh is still too coarse for some of the cycles
 ([`cycles_from_hopf`](@ref)).
+
+`found_at` is NaN for a branch that starts at a bifurcation. For one that was entered at a
+cycle found by simulation ([`cycles_from_simulation`](@ref)) it is the value of the parameter
+there. Such a branch has two ends, or none if it is `closed`: then it comes back to where it
+began (an isola if it is on no other branch), and its last cycle is its first. `cycles` are the cycles themselves (none if the whole branch comes
+from simulation).
 """
 struct CycleBranch
     values::Vector{Float64}
@@ -73,9 +87,23 @@ struct CycleBranch
     abrupt::Vector{AbruptGrowth}
     refined::Int
     coarse::Bool
+    closed::Bool
+    found_at::Float64
+    cycles::Vector{LimitCycle}
 end
 function CycleBranch(
-    values, period, low, high, multiplier, events, shrank=false; refined=0, coarse=false
+    values,
+    period,
+    low,
+    high,
+    multiplier,
+    events,
+    shrank=false;
+    refined=0,
+    coarse=false,
+    closed=false,
+    found_at=NaN,
+    cycles=LimitCycle[],
 )
     return CycleBranch(
         values,
@@ -90,6 +118,9 @@ function CycleBranch(
         AbruptGrowth[],
         refined,
         coarse,
+        closed,
+        found_at,
+        cycles,
     )
 end
 
@@ -312,7 +343,10 @@ function cycles_from_hopf(
             finalise_solution=_until_shrunk(),
         )
     end
-    c = _cycle_branch(m, p, name, range, po; settings, folds, refined, can_refine)
+    cycles, shrank = _trimmed(_limit_cycles(po))
+    c = _cycle_branch(
+        m, p, name, range, cycles; settings, folds, shrank, refined, can_refine
+    )
     isnothing(c) || return c
     finer = _with_mesh(settings, (2 * intervals, degree))
     return cycles_from_hopf(
@@ -359,106 +393,132 @@ end
 # The size of a cycle: the largest swing of any variable
 _swing(x) = maximum(maximum(x; dims=2) .- minimum(x; dims=2))
 
-# The CycleBranch of a BifurcationKit branch of cycles `po`, with those that branch off it at
-# period doublings. `level` counts the doublings so far: above 0 its cycles have twice the
-# period of others. `nothing` if the mesh is too coarse for some of them and the caller
-# `can_refine` it.
+# The cycles of a BifurcationKit branch `po`. A failed last step can be NaN: that is left out.
+function _limit_cycles(po)
+    cycles = map(eachindex(po.sol)) do j
+        o = get_periodic_orbit(po, j)
+        return LimitCycle(po.sol[j].p, collect(Float64, o.t), Matrix{Float64}(o.u))
+    end
+    return filter(c -> all(isfinite, c.states), cycles)
+end
+
+# Those of the `cycles`, in order from where the branch starts, that count, and whether they
+# end because they shrink to nothing (or, for those of a period doubling, `level` above 0,
+# because they join the ones they come from)
+function _trimmed(cycles; level=0)
+    kept = cycles[1:_steps_that_count([c.value for c in cycles], cycle_period.(cycles))]
+    times(j) = (kept[j].times, kept[j].states)
+    last_cycle = _before_shrinking(
+        [_swing(c.states) for c in kept], j -> _opposite(times(j), times(j + 1))
+    )
+    if level > 0
+        last_cycle = min(
+            last_cycle, _before_joining([_gap(c.times, c.states) for c in kept])
+        )
+    end
+    return kept[1:last_cycle], last_cycle < length(kept)
+end
+
+# The CycleBranch of the `cycles`, in order along it, with those that branch off it at period
+# doublings. `level` counts the doublings so far: above 0 its cycles have twice the period of
+# others. `closed` and `found_at` as in CycleBranch; a branch with a `found_at` has two ends.
+# `nothing` if the mesh is too coarse for some of them and the caller `can_refine` it.
 function _cycle_branch(
     m::Model,
     p::Parameters,
     name,
     range,
-    po;
+    cycles::Vector{LimitCycle};
     settings,
     folds,
     level=0,
+    shrank=false,
     refined=0,
     can_refine=false,
+    closed=false,
+    found_at=NaN,
 )
-    values, idx = Float64[s.p for s in po.sol], [variable_index(m, r) for r in m.record]
-    orbits = [get_periodic_orbit(po, j) for j in eachindex(values)]
-    states = [Matrix(o.u) for o in orbits]
-    good = findall(x -> all(isfinite, x), states)       # a failed last step can be NaN
-    good = good[1:_steps_that_count(
-        values[good], [orbits[j].t[end] - orbits[j].t[1] for j in good]
-    )]
-    last_cycle = _before_shrinking(
-        _swing.(states[good]),
-        j -> _opposite(
-            (orbits[good[j]].t, states[good[j]]),
-            (orbits[good[j + 1]].t, states[good[j + 1]]),
-        ),
-    )
-    # cycles of twice the period: up to where they join the ones they come from
-    gaps = Matrix{Float64}[]
-    if level > 0
-        gaps = [_gap(orbits[j].t, states[j]) for j in good]
-        last_cycle = min(last_cycle, _before_joining(gaps))
-    end
-    shrank = last_cycle < length(good)
-    good = good[1:last_cycle]
-    values, orbits, states = values[good], orbits[good], states[good]
+    idx = [variable_index(m, r) for r in m.record]
+    values, states = [c.value for c in cycles], [c.states for c in cycles]
     steps = [
-        _steps_across(m, set_param(p, name, v), o.t, x) for
-        (v, o, x) in zip(values, orbits, states)
+        _steps_across(m, set_param(p, name, c.value), c.times, c.states) for c in cycles
     ]
     μ = _multipliers.(steps)
     extreme(f) = [f(x[j, :]) for x in states, j in idx]
-    low, high, period = extreme(minimum),
-    extreme(maximum),
-    [o.t[end] - o.t[1] for o in orbits]
+    low, high, period = extreme(minimum), extreme(maximum), cycle_period.(cycles)
     coarse =
         level == 0 && any(eachindex(values)) do j
             # towards an infinite period perturbations grow along the saddle, which is harmless
             return period[j] < 3 * minimum(period) &&
                    _largest_growth(steps[j]) > DELICATE_GROWTH &&
-                   _mesh_error(m, set_param(p, name, values[j]), orbits[j].t, states[j]) >
-                   MESH_ERROR
+                   _mesh_error(
+                       m, set_param(p, name, values[j]), cycles[j].times, states[j]
+                   ) > MESH_ERROR
         end
     coarse && can_refine && return nothing
-    ending = if length(values) > 5
-        cycle_end(m, p, name, values, period, orbits[end].t, states[end], folds)
-    else
-        nothing
-    end
-    if !isnothing(ending)
+    # where the period grows without bound: at the last cycle and, if the branch was entered
+    # in the middle, maybe at the first
+    endings = Tuple{Int,Symbol,Float64,Float64}[]
+    for order in (
+        isnan(found_at) ? (1:1:length(values),) : (length(values):-1:1, 1:1:length(values))
+    )
+        (closed || length(values) <= 5) && continue
+        last_ = cycles[order[end]]
+        ending = cycle_end(
+            m, p, name, values[order], period[order], last_.times, last_.states, folds
+        )
+        isnothing(ending) && continue
+        push!(endings, (order[end], ending...))
         # so close to an infinite period rounding swamps the multipliers, which only go on
         # to 0 or infinity: keep the last good ones
         far = findlast(
-            v -> abs(v - values[end]) > 1e-3 * (maximum(values) - minimum(values)), values
+            j -> abs(values[j] - last_.value) > 1e-3 * (maximum(values) - minimum(values)),
+            order,
         )
         if !isnothing(far)
-            μ[(far + 1):end] .= Ref(μ[far])
+            μ[order[(far + 1):end]] .= Ref(μ[order[far]])
         end
     end
-    small = if level == 0
+    small = if closed
+        falses(length(values))            # no Hopf point on it
+    elseif level == 0
         nothing
     else
         # next to the point where the branch starts or ends a multiplier is close to 1, and
         # there is nothing to find
-        apart = [maximum(abs, g) for g in gaps[1:last_cycle]]
+        apart = [maximum(abs, _gap(c.times, c.states)) for c in cycles]
         apart .< min(2 * apart[1], maximum(apart) / 4)
     end
     at, events = _cycle_events(values, period, low, high, μ, small)
-    uncertain = ""
-    if !isnothing(ending)
-        type, value, error_ = ending
-        push!(events, CycleEvent(type, value, low[end, :], high[end, :]))
+    uncertain = Dict{Int,String}()
+    for (j, type, value, error_) in endings
+        push!(events, CycleEvent(type, value, low[j, :], high[j, :]))
         # say so if not all of the six digits that are printed are certain
         if error_ > 5e-6 * max(abs(value), maximum(values) - minimum(values))
-            uncertain = @sprintf(
+            uncertain[length(events)] = @sprintf(
                 "warning: %s is uncertain by about %.1g, because the last cycle is still at %.6g. More steps (max_steps_po) may get closer.",
                 name,
                 error_,
-                values[end]
+                values[j]
             )
         end
     end
     size_ = [abs(x[1]) for x in μ]
-    c = CycleBranch(values, period, low, high, size_, events, shrank; refined, coarse)
-    if !isempty(uncertain)
-        c.notes[length(events)] = uncertain
-    end
+    c = CycleBranch(
+        values,
+        period,
+        low,
+        high,
+        size_,
+        events,
+        shrank;
+        refined,
+        coarse,
+        closed,
+        found_at,
+        cycles,
+    )
+    merge!(c.notes, uncertain)
     # the cycle nearest to a period doubling
     near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
     swing = vec(maximum(high .- low; dims=2))
@@ -484,8 +544,8 @@ function _cycle_branch(
                 m,
                 p,
                 name,
-                (orbits[j].t, states[j], values[j]),
-                (orbits[k].t, states[k], values[k]);
+                (cycles[j].times, states[j], values[j]),
+                (cycles[k].times, states[k], values[k]);
                 settings,
             )
             events[i] = CycleEvent(
@@ -505,7 +565,7 @@ function _cycle_branch(
         j = near(i)
         try
             exact[i] = period_doubling(
-                m, p, name, orbits[j].t, states[j], values[j], events[i].value; settings
+                m, p, name, cycles[j].times, states[j], values[j], events[i].value; settings
             )
             v, _, x = exact[i]
             events[i] = CycleEvent(
@@ -623,6 +683,9 @@ function _with_doubling(d::CycleBranch, e::CycleEvent, period, μ; first)
         [AbruptGrowth(a.value, a.from + first, a.to + first, a.canard) for a in d.abrupt],
         d.refined,
         d.coarse,
+        d.closed,
+        d.found_at,
+        d.cycles,
     )
 end
 
@@ -1244,7 +1307,8 @@ function cycles_from_doubling(
         ),
         finalise_solution=goes_on,
     )
-    return _cycle_branch(m, p, name, range, po; settings, folds, level)
+    cycles, shrank = _trimmed(_limit_cycles(po); level)
+    return _cycle_branch(m, p, name, range, cycles; settings, folds, level, shrank)
 end
 
 # Collocation problem for cycles of `bifprob` on a mesh (from 0 to 1), with the phase fixed by

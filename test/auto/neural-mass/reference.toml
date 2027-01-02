@@ -1,0 +1,57 @@
+# What AUTO-07p found with neural-mass.auto and neural-mass.f90.
+# Written by  make auto-reference NAME=neural-mass ; don't edit by hand.
+[[points]]
+L2-NORM = 15.19114377
+"MAX U(1)" = -0.861091522
+"MAX U(2)" = 0.12183579999
+"MAX U(3)" = -0.37012408458
+"MAX U(4)" = 0.48716473617
+"MAX U(5)" = 12.172998343
+branch = 1
+etaI = 25.0
+period = 4.663
+type = "EP"
+[[points]]
+L2-NORM = 13.874929552
+"MAX U(1)" = -0.85024298798
+"MAX U(2)" = 0.13580210422
+"MAX U(3)" = -0.65890415602
+"MAX U(4)" = 0.36059890164
+"MAX U(5)" = 10.282624183
+branch = 1
+etaI = 50.42101489
+period = 3.8141643724
+type = "LPC"
+[[points]]
+L2-NORM = 15.227906886
+"MAX U(1)" = -0.86288978989
+"MAX U(2)" = 0.11462826022
+"MAX U(3)" = -0.55293422841
+"MAX U(4)" = 0.40865313323
+"MAX U(5)" = 12.068746073
+branch = 1
+etaI = 25.000001203
+period = 4.5459619201
+type = "UZ"
+[[points]]
+L2-NORM = 15.696117765
+"MAX U(1)" = -0.8649747633
+"MAX U(2)" = 0.11403241418
+"MAX U(3)" = -0.39874248174
+"MAX U(4)" = 0.49471705471
+"MAX U(5)" = 12.747809255
+branch = 1
+etaI = 14.864713752
+period = 4.9994060797
+type = "LPC"
+[[points]]
+L2-NORM = 15.191158318
+"MAX U(1)" = -0.8610837386
+"MAX U(2)" = 0.12184138524
+"MAX U(3)" = -0.36817749437
+"MAX U(4)" = 0.48717409345
+"MAX U(5)" = 12.172963091
+branch = 1
+etaI = 25.000000224
+period = 4.6629462322
+type = "UZ"
