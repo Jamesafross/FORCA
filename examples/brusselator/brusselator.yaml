@@ -1,0 +1,34 @@
+# The model, and below it the settings of the forca commands.
+#
+# The Brusselator, a model autocatalytic chemical reaction. Its single steady
+# state (x, y) = (a, b/a) loses stability at a supercritical Hopf bifurcation
+# at b = 1 + a², where a stable limit cycle (a chemical oscillation) is born.
+#
+#   forca continue brusselator
+name: brusselator
+description: "Brusselator: supercritical Hopf at b = 1 + a^2"
+parameters:
+  a: 1.0         # feed concentration of the first reactant
+  b: 1.5         # feed concentration of the second reactant
+variables:
+  x: [0.0, 5.0]
+  y: [0.0, 5.0]
+equations:
+  x: a - (b + 1)*x + x^2*y
+  y: b*x - x^2*y
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Brusselator: continue in b, then follow the Hopf curve b = 1 + a² in (b, a).
+
+continuation:
+  param1: b
+  range1: [1.0, 3.5]
+  param2: a
+  range2: [0.5, 1.5]
+  n_seeds: 3
+
+simulate:
+  t_end: 200.0
+  t_plot: 50.0

@@ -139,7 +139,7 @@ Instead of a `length`, `region: outline.csv` gives a map-shaped domain
 2D, in the units of the file, `points` counts the cells along its longest
 side, and `boundary` holds all along the outline (`neumann` or `dirichlet`).
 
-`points` and `boundary` can be changed in the `[space]` section of the
+`points` and `boundary` can be changed in the `space` section of the
 settings file.
 """
 struct SpaceSpec

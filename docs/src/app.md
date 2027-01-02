@@ -44,7 +44,7 @@ the terminal.
 
 ## A first diagram
 
-1. Start the app with `forca app`. Leave **Project** at *Forca examples* and choose `wilson-cowan.settings.toml` as the
+1. Start the app with `forca app`. Leave **Project** at *Forca examples* and choose `wilson-cowan.yaml` as the
    **Settings file**. The model's parameters appear, with the values of that file.
 2. `continue` is already chosen under **Command**, with the parameter `P`, its range, and `Q` as the second parameter.
    The box above the button shows the command that will run.
@@ -62,12 +62,13 @@ the app part by part.
 ## Choosing what to work on (left sidebar)
 
 - **Project**: the examples that come with Forca (`examples/`
-  and `params/default.toml`), or one of [your own](@ref "Your own projects"). The README next to a settings file is
+  and `params/default.settings.yaml`), or one of [your own](@ref "Your own projects"). The README next to a settings file is
   under *About …* at the top of the page. With `forca app FOLDER`, that
   folder comes first.
-- **Settings file**: one of the project's settings files.
+- **Model or settings file**: one of the project's [models with their settings](parameters.md), or a settings
+  file with another study of one.
 - **Parameter set**: the file's own values, or a saved set of the bank
-  (`bank.toml` and your `bank.local.toml` next to the settings file; see
+  (`bank.yaml` and your `bank.local.yaml` next to the settings file; see
   [`forca bank`](command.md)). Its note is under *About this set*.
 - **Sampled set**: a set of the last `forca explore` with this file, such as
   `turing:1`; it replaces the bank set.
@@ -85,7 +86,7 @@ One box for each model parameter, starting at the value of the settings file
 another settings file or set in the sidebar.
 
 *Save these values as a bank set* saves the values as a set of your
-`bank.local.toml` (as `forca bank add`), so you can come back to them, from the
+`bank.local.yaml` (as `forca bank add`), so you can come back to them, from the
 app or with `forca sim bank:NAME`.
 
 ## Running a command
@@ -140,7 +141,7 @@ parameters of the two-parameter diagram and shows the new diagram.
 This is `bank:hysteresis` of `examples/neural-field`, from [Tutorial 9](@ref tutorial_sweep). The map took about
 three minutes.
 
-The vertical axis and its limits start from the `[diagram]` section of the
+The vertical axis and its limits start from the `diagram` section of the
 settings file. Below come the text files (`summary.txt` opened), the pictures
 and animations of the folder, its tables, and buttons that download the PDF figure
 and `results.json`, [the whole diagram in one file](@ref using_results).
@@ -152,7 +153,7 @@ the app:
 
 ```python
 import forca_bridge as forca
-info = forca.describe("examples/rabbits-foxes/rabbits-foxes.settings.toml")
+info = forca.describe("examples/rabbits-foxes/rabbits-foxes.yaml")
 run = forca.run_command(["continue", "-p", info.params_file, "m=0.3"], "/tmp/forca.log")
 print(run.ok, run.new_files)
 ```

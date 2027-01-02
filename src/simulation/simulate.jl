@@ -72,7 +72,7 @@ end
 """
     perturb_settings(sc; default = "eigenvector")
 
-`(kind, amplitude, seed)` from a `[simulate]` / `[simulate_space]` section.
+`(kind, amplitude, seed)` from a `simulate` / `simulate_space` section.
 """
 function perturb_settings(sc::AbstractDict; default="eigenvector")
     return String(get(sc, "perturb", default)),
@@ -96,7 +96,7 @@ end
 """
     initial_setting(sc)
 
-`initial` of a `[simulate]` section: `"steady_state"` (the default), a list of
+`initial` of a `simulate` section: `"steady_state"` (the default), a list of
 numbers or a table. One number, or `"0.1,0.8"` as typed after `--initial`, is
 turned into a list; any other text is an error.
 """
@@ -114,7 +114,7 @@ end
 """
     initial_state(m, p, sc; steady = SteadyStateSettings())
 
-Initial condition from a `[simulate]` section. With `initial =
+Initial condition from a `simulate` section. With `initial =
 "steady_state"` (default) all steady states are listed and one is chosen by
 `which_state` (see [`pick_state`](@ref)), then kicked according to `perturb`:
 
@@ -328,7 +328,7 @@ end
 """
     run_simulation(cfg)
 
-`make sim`: simulate the point model with `[parameters]` and `[simulate]`
+`make sim`: simulate the point model with `parameters` and `simulate`
 (`t_end`, `save_every`, `t_plot`, `initial`, `which_state`, `perturb`,
 `amplitude`). Prints a summary of the final window, with `lyapunov = true` also the
 [`lyapunov_exponent`](@ref) measured over another `t_end` time units, and saves

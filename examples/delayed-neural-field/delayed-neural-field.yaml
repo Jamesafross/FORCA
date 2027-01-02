@@ -1,0 +1,67 @@
+# The model, and below it the settings of the forca commands.
+#
+# A scalar neural field with a wizard-hat (Mexican hat) kernel, finite
+# axonal conduction speed and a fixed synaptic/dendritic delay tau:
+#
+#   ∂u/∂t = -u + I + kappa ψ,   ψ(x, t) = ∫ w(x - y) f(u(y, t - tau - |x - y|/c)) dy
+#
+# with firing rate f(u) = 1/(1 + exp(-beta (u - theta))). Both delays shape
+# the instabilities: the conduction delay is realised exactly by extra
+# linear states, the fixed delay tau through the characteristic equation.
+# Raising kappa gives a Turing–Hopf (wave) instability.
+#
+#   forca instabilities delayed-neural-field
+#   forca check delayed-neural-field
+#   forca sim space delayed-neural-field kappa=4.0
+name: delayed-neural-field
+description: "neural field with conduction and synaptic delays (spatial DDE)"
+
+parameters:
+  I: 0.0        # background drive
+  kappa: 2.0    # coupling strength
+  beta: 5.0     # firing-rate steepness
+  theta: 0.0    # firing threshold
+  sigma: 1.0    # kernel scale
+  c: 5.0        # conduction speed
+  tau: 0.5      # synaptic delay
+
+variables:
+  u:
+    range: [-3.0, 3.0]
+
+expressions:
+  rate_past: 1/(1 + exp(-beta*(u(t - tau) - theta)))
+
+equations:
+  u: -u + I + kappa*psi
+
+field:
+  inputs:
+    psi:
+      source: rate_past
+      kernel: wizard_hat
+      scale: sigma
+      speed: c
+  # settings of the forca commands
+  k_max: 6.0
+  n_k: 60
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Neural field with conduction and synaptic delays: field instabilities as
+# the coupling grows.
+
+simulate_space:
+  t_end: 100.0
+  save_every: 0.25
+
+continuation:
+  param1: kappa
+  range1: [0.5, 6.0]
+  param2: tau
+  range2: [0.0, 2.0]
+
+instabilities:
+  n1: 60
+  n2: 8

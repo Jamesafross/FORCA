@@ -19,18 +19,22 @@ automatic bifurcation exploration on top of
 - spatial DDEs: delays on a grid, and neural fields with both conduction and fixed delays
 - simulation of the point model, of the field in 1D (a ring) or 2D, and of PDEs on their grid
 
-One TOML settings file drives every command, so simulations always use the
+One file holds a model and the settings of every command, so simulations always use the
 parameters of the diagram they check.
 
 ```yaml
-# examples/fold/fold.model.yaml
-name: fold
+# examples/fold/fold.yaml
+name: fold                # the model
 parameters:
   mu: 1.0
 variables:
   x: [-3.0, 3.0]
 equations:
   x: mu - x^2
+
+continuation:             # what `forca continue` does with it
+  param1: mu
+  range1: [-1.0, 1.0]
 ```
 
 ## Quick start
@@ -48,7 +52,7 @@ forca sim I=100                       # time series, with one parameter changed
 For a neural field:
 
 ```
-forca use neural-field-turing         # a name, or the path to your own .toml file
+forca use neural-field-turing         # a name, or the path to your own .yaml file
 forca explore                         # random parameter sets, labelled by regime
 forca sim turing:1 --gif              # simulate the first Turing set it found
 forca sim turing:1 --2d               # the same set in 2D
@@ -63,18 +67,18 @@ forca continue two-par turing:1 --vary etaE,sigmaIE --both   # onset curves in t
 `forca help` lists the commands, `forca sim --help` the options of one. It
 works from any folder. Results go to
 `results/<params>[__<overrides>]/<command>/` in this folder (next to the
-settings file if that is elsewhere), with a `params_used.toml` that
+settings file if that is elsewhere), with a `params_used.yaml` that
 reproduces them.
 
 Every command is also a make command, run from this folder:
-`make sim MODE=space PARAMS=file.toml MODEL=gap-all SET="etaI=-14.5 simulate_space.t_end=3000"`
+`make sim MODE=space PARAMS=file.yaml MODEL=gap-all SET="etaI=-14.5 simulate_space.t_end=3000"`
 (`make help`).
 
 From Julia:
 
 ```julia
 using Forca, Plots
-m = load_model("examples/brusselator/brusselator.model.yaml")
+m = load_model("examples/brusselator/brusselator.yaml")
 p = model_params(m; a = 1.2)
 find_steady_states(m, p)
 res = explore(m, p; param1 = "b", range1 = (1.0, 3.5), param2 = "a", range2 = (0.5, 1.5))
@@ -106,7 +110,7 @@ bifurcations); pictures and animations are shown as they are. See
 ## Examples and tutorials
 
 Everything that comes with Forca is in [`examples/`](examples/README.md), one folder each, with the
-model (such as `fold.model.yaml`) next to its settings (`fold.settings.toml`).
+model (such as `fold.yaml`) next to its settings (`fold.yaml`).
 
 Start with these small studies from biology, each with a tutorial that uses the `forca` command:
 `rabbits-foxes` (a prey and its predator, [tutorial](docs/src/projects/rabbits_foxes.md)),
@@ -121,7 +125,7 @@ first: `fold`, `pitchfork`, `hopf` and `cusp` (normal forms),
 `brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar`,
 `lorenz` and `roessler` (period doublings to chaos). `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
 tutorial yet, and so has `neural-mass` (two next-generation neural masses with an isola of limit
-cycles). Try `make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml`.
+cycles). Try `make continue PARAMS=examples/morris-lecar/morris-lecar.yaml`.
 
 `neural-field` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
 Nicks & Coombes 2022, *Brain Topography* 35:36–53): `nogap`, `gap-ii`, `gap-all` and `gap-ii-conductance`. They
@@ -137,7 +141,7 @@ grid), `delayed-neural-field` (conduction and synaptic delays) and `own-kernel` 
 field whose kernel is a formula in the model file):
 
 ```yaml
-# examples/hutchinson/hutchinson.model.yaml
+# examples/hutchinson/hutchinson.yaml
 name: hutchinson
 parameters:
   r: 1.0

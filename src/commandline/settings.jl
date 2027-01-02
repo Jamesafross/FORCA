@@ -1,13 +1,13 @@
 # settings.jl
-# The settings a command accepts as options, read from params/default.toml with their
+# The settings a command accepts as options, read from params/default.settings.yaml with their
 # explanations.
 
-# Settings: read from params/default.toml, where each is documented by a
+# Settings: read from params/default.settings.yaml, where each is documented by a
 # comment, plus the ones that file leaves out.
 
 """
 A setting of a section: name, comment, whether it is on/off or a list, and its value in
-params/default.toml.
+params/default.settings.yaml.
 """
 struct Setting
     name::String
@@ -38,13 +38,13 @@ const EXTRA_SETTINGS = Dict(
         Setting("replace", "overwrite a set of that name", true, false),
         Setting(
             "file",
-            "your bank (default: bank.local.toml next to the settings file)",
+            "your bank (default: bank.local.yaml next to the settings file)",
             false,
             false,
         ),
         Setting(
             "shared",
-            "the bank of examples, never written (default: bank.toml)",
+            "the bank of examples, never written (default: bank.yaml)",
             false,
             false,
         ),
@@ -67,7 +67,7 @@ const EXTRA_SETTINGS = Dict(
             false,
             false,
         ),
-        Setting("sets_file", "sets_by_regime.toml to take the set from", false, false),
+        Setting("sets_file", "sets_by_regime.yaml to take the set from", false, false),
         Setting(
             "initial",
             "PDE models: start from these values (a,b) at every point",
@@ -224,43 +224,43 @@ const EXTRA_SETTINGS = Dict(
 """
     read_settings(file)
 
-`section => [Setting…]` of a settings file, from its `key = value  # comment`
-lines, commented-out ones (`# key = value`) included.
+`section => [Setting…]` of a settings file, from its `key: value  # comment` lines,
+commented-out ones (`# key: value`) included. They are two spaces to the right of the name
+of their section; what is further in belongs to the setting above it.
 """
 function read_settings(file)
     out = Dict{String,Vector{Setting}}()
     section = ""
     for line in eachline(file)
-        s = match(r"^\[([\w.]+)\]", line)
+        s = match(r"^(\w+):\s*(#.*)?$", line)
         if !isnothing(s)
             section = String(@something(s[1]))
             continue
         end
         kv = match(
-            r"^(?:#\s*)?([a-z]\w*)\s*=\s*(\[[^\]]*\]|\"[^\"]*\"|[^#\s]+)\s*(?:#\s*(.*))?$",
-            line,
+            r"^  (# )?([a-z]\w*):\s+(\[[^\]]*\]|\"[^\"]*\"|[^#\s]+)\s*(?:#\s*(.*))?$", line
         )
         isnothing(kv) && continue
-        name, value = @something(kv[1]), @something(kv[2])
+        name, value = @something(kv[2]), @something(kv[3])
         list = get!(out, section, Setting[])
         any(x -> x.name == name, list) && continue
         push!(
             list,
             Setting(
                 name,
-                something(kv[3], ""),
+                something(kv[4], ""),
                 value in ("true", "false"),
                 startswith(value, "["),
-                startswith(line, "#") ? "" : replace(value, '"' => ""),
+                isnothing(kv[1]) ? replace(value, '"' => "", ".inf" => "inf") : "",
             ),
         )
     end
     return out
 end
 
-"Every known setting by section: params/default.toml and `EXTRA_SETTINGS`."
+"Every known setting by section: params/default.settings.yaml and `EXTRA_SETTINGS`."
 function known_settings()::Dict{String,Vector{Setting}}
-    all = read_settings(joinpath(ROOT, "params", "default.toml"))
+    all = read_settings(DEFAULT_SETTINGS)
     for (section, extra) in EXTRA_SETTINGS
         list = get!(all, section, Setting[])
         names = Set(s.name for s in list)

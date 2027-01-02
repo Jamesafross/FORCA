@@ -1,0 +1,70 @@
+# Settings for the model in gap-ii.yaml.
+#
+# gap-ii (current synapses, I–I gaps only): ranges that are rich in static
+# Turing patterns on a ring. Excitation reaches further than inhibition; the
+# E→I kernel (sigmaIE) is the longest, so inhibition still spreads furthest
+# in effect (E excites distant I cells, which inhibit E near them).
+#
+# Of 300 sets, 3 % were labelled turing and 9 % hopf+turing. For more sets,
+# raise n; to see only the plain ones, look at the turing group.
+#   forca explore sample neural-field-turing
+model: gap-ii
+
+parameters:
+  etaE: 4.544
+  etaI: -4.321
+  kappavI: 0.121
+  kappaEE: 32.651
+  kappaEI: -25.568
+  kappaIE: 23.137
+  kappaII: -11.635
+  tauE: 0.782
+  tauI: 0.765
+  DeltaE: 0.947
+  DeltaI: 1.731
+  alphaEE: 0.605
+  alphaEI: 0.697
+  alphaIE: 0.575
+  alphaII: 0.481
+  sigmaEE: 1.678
+  sigmaIE: 6.489
+  sigmaEI: 0.904
+  sigmaII: 0.886
+  c: 6.724
+
+field:
+  dimension: 1
+  k_max: 12.0
+  n_k: 300
+
+simulate_space:
+  t_end: 2000.0
+  save_every: 1.0
+  n_wavelengths: 6
+  perturb: random
+
+sample:
+  n: 2000
+  level: space
+  keep: [turing]
+  ranges:
+    etaE: [-5.5, 5.5]
+    etaI: [-13.0, 1.2]
+    kappavI: [0.0, 0.9]
+    kappaEE: [14.4, 31.9]
+    kappaEI: [-30.8, -15.1]
+    kappaIE: [15.7, 31.1]
+    kappaII: [-28.4, -6.2]
+    tauE: [0.61, 1.19]
+    tauI: [0.67, 1.28]
+    DeltaE: [0.37, 1.67]
+    DeltaI: [0.73, 1.79]
+    alphaEE: [0.11, 0.56]
+    alphaEI: [0.24, 0.87]
+    alphaIE: [0.25, 0.9]
+    alphaII: [0.27, 0.9]
+    sigmaEE: [1.09, 1.77]
+    sigmaIE: [4.0, 8.0]
+    sigmaEI: [0.4, 0.87]
+    sigmaII: [0.27, 0.84]
+    c: [2.6, 13.4]

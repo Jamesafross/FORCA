@@ -43,8 +43,8 @@ end
 """
     run_instabilities(cfg)
 
-`make instabilities`: instabilities at every wavelength, with `[field]`, `[continuation]`
-(param1/range1, param2/range2) and `[instabilities]` (`n1`, `n2`; `n2 = 0`
+`make instabilities`: instabilities at every wavelength, with `field`, `continuation`
+(param1/range1, param2/range2) and `instabilities` (`n1`, `n2`; `n2 = 0`
 skips the onset map). Prints every instability along param1 and saves
 events.csv, dispersion.csv, onset_map.csv (and plots with Plots loaded) in
 results/<name>/instabilities/.

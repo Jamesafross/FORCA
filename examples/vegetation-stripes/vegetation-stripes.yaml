@@ -1,0 +1,59 @@
+# The model, and below it the settings of the forca commands.
+#
+# Stripes of plants on a dry hillside: the Klausmeier model, a PDE with advection.
+#
+#   ∂w/∂t = a - w - w n²   + v ∂w/∂x       water: rain, evaporation, uptake, runs downhill
+#   ∂n/∂t = w n² - m n     + ∂²n/∂x²       plants: growth, death, seeds spread
+#
+# x points uphill, so the water runs towards smaller x, at speed v. Water that runs past
+# bare ground feeds the plants below it: with little rain the even cover breaks up into
+# stripes, and these climb the hill, because their upper edge gets the water first.
+# (Klausmeier, Science 284, 1826, 1999.)
+#
+#   forca check vegetation-stripes
+#   forca sim space vegetation-stripes
+#   forca continue wave vegetation-stripes
+name: vegetation-stripes
+description: "Klausmeier's plants and water on a hillside (PDE with advection; stripes that climb)"
+
+parameters:
+  a: 2.0       # rain
+  m: 0.45      # death rate of the plants
+  v: 182.5     # speed of the water
+  L: 100.0     # length of the hillside
+
+variables:
+  w:           # water
+    range: [0.01, 5.0]
+    positive: true
+  n:           # plants
+    range: [0.01, 10.0]
+    positive: true
+
+equations:
+  w: a - w - w*n^2 + v*dx(w)
+  n: w*n^2 - m*n + laplacian(n)
+
+space:
+  length: L
+  points: 200
+  boundary: periodic
+
+record: [n, w]
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Stripes of plants that climb a dry hillside (advection).
+
+continuation:
+  vary: a              # the rain
+  range: [0.5, 4.0]
+  k: 0.377             # six stripes on the hillside: 6 * 2π/L
+
+simulate:
+  which_state: highest    # the even cover with more plants
+  t_end: 100.0
+  save_every: 0.5
+  perturb: random
+  amplitude: 0.01

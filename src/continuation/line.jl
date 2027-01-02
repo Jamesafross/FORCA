@@ -85,7 +85,7 @@ _second_text(l::ParameterLine, v) = @sprintf("%s = %.6g", l.names[2], second_val
 """
     continuation_line(cfg)
 
-The [`ParameterLine`](@ref) of `line = [a1, b1, a2, b2]` in `[continuation]`, in the plane
+The [`ParameterLine`](@ref) of `line = [a1, b1, a2, b2]` in `continuation`, in the plane
 of the two parameters of `vary = "a,b"`, or `nothing` without `line`.
 """
 function continuation_line(cfg::AbstractDict)

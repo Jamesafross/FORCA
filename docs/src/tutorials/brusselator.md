@@ -17,9 +17,9 @@ bifurcation at ``b = 1 + a^2``: past it, the concentrations oscillate.
 This tutorial checks that Forca finds exactly this, then simulates the
 oscillation.
 
-## Files
+## The file
 
-`examples/brusselator/brusselator.model.yaml`:
+`examples/brusselator/brusselator.yaml`:
 
 ```yaml
 name: brusselator
@@ -35,30 +35,28 @@ equations:
   y: b*x - x^2*y
 ```
 
-`examples/brusselator/brusselator.settings.toml`:
+and below the model its settings:
 
-```toml
-model = "brusselator.model.yaml"
+```yaml
+continuation:
+  param1: b
+  range1: [1.0, 3.5]
+  param2: a
+  range2: [0.5, 1.5]
+  n_seeds: 3
 
-[continuation]
-param1 = "b"
-range1 = [1.0, 3.5]
-param2 = "a"
-range2 = [0.5, 1.5]
-n_seeds = 3
-
-[simulate]
-t_end = 200.0
-t_plot = 50.0
+simulate:
+  t_end: 200.0
+  t_plot: 50.0
 ```
 
-The default steps (`ds = 0.01`, `dsmax = 0.1`) suit a range a few units
+The default steps (`ds: 0.01`, `dsmax: 0.1`) suit a range a few units
 wide, so they are not set here.
 
 ## Continue
 
 ```
-$ make continue PARAMS=examples/brusselator/brusselator.settings.toml
+$ make continue PARAMS=examples/brusselator/brusselator.yaml
 == Equilibrium branches: 1
   branch 1: H1 hopf at b = 2.00005  (ω ≈ 1.0)
 == Codim-2 curves in (b, a): 0 fold, 1 Hopf, 0 switched from codim-2 points
@@ -79,12 +77,12 @@ $ make continue PARAMS=examples/brusselator/brusselator.settings.toml
 
 ## Simulate
 
-`make sim` integrates the model at the parameters of the settings file,
+`make sim` integrates the model at the parameters of the file,
 starting from the steady state plus a small kick along its leading
 eigenvector. Past the Hopf point:
 
 ```
-$ make sim PARAMS=examples/brusselator/brusselator.settings.toml SET="b=2.5"
+$ make sim PARAMS=examples/brusselator/brusselator.yaml SET="b=2.5"
 Leading eigenvalue λ = 0.25 -0.96825i (predicted growth rate 0.25)
 Final 50 time units: x in [0.4877, 2.506]
 Oscillating: amplitude(x) = 2.018, period ≈ 6.579
@@ -97,7 +95,7 @@ limit cycle. Its range in ``x``, 0.49 to 2.51, and its period, 6.58, match
 the cycle that the continuation computed at ``b = 2.51`` (0.48 to 2.53,
 period 6.59; see `periodic_orbits.csv`), the pair of green dots there in
 the diagram. Because continuation and simulation read the
-same settings file, the simulation always runs at exactly the parameters
+same file, the simulation always runs at exactly the parameters
 of the diagram it checks.
 
 Next: [predator and prey](@ref tutorial_predator_prey), a model with

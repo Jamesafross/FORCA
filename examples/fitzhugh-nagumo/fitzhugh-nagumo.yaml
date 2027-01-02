@@ -1,0 +1,31 @@
+# The model, and below it the settings of the forca commands.
+#
+# FitzHugh–Nagumo, v' = v - v³/3 - w + I, w' = ε(v + a - bw): one steady state for
+# b < 1, with Hopf points at v = ±√(1 - εb), where I = (v + a)/b - v + v³/3 and the
+# frequency is √(ε - (εb)²)
+name: fitzhugh-nagumo
+description: "FitzHugh–Nagumo: Hopf points at v = ±√(1 - εb), where I = (v + a)/b - v + v³/3 and the frequency is √(ε - (εb)²)"
+parameters:
+  a: 0.7
+  b: 0.8
+  epsilon: 0.08
+  I: 0 
+variables:
+  v: [-3.0, 3.0]
+  w: [-3.0, 3.0]
+equations:
+  v: v - (v^3)/3 - w + I
+  w: epsilon*(v + a - b*w)
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+
+continuation:
+  param1: I
+  range1: [0.0, 2.0]
+  param2: b
+  range2: [0.5, 0.95]
+
+simulate:
+  t_end: 200.0
+  t_plot: 50.0

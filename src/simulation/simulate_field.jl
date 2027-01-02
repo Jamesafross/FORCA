@@ -181,7 +181,7 @@ function add_quantities(m::Model, sol, p::Parameters, N)
     )
 end
 
-# The plot settings of `[simulate_space]`, as keywords of `save_field_run` and
+# The plot settings of `simulate_space`, as keywords of `save_field_run` and
 # `plot_field_run`. Variables in `show` that the model does not record are
 # added to its record variables, so that they are saved too; the first one,
 # by which a run is classified, stays the same.
@@ -516,7 +516,7 @@ can_redraw(result) = result isa Tuple && first(result) isa Union{NamedTuple,Shee
 """
     find_regime_sets(cfg)
 
-The sets_by_regime.toml files written for this settings file by `make
+The sets_by_regime.yaml files written for this settings file by `make
 explore MODE=sample` or `MODE=simulate`, newest first: results/<name>*/
 sample/ and sim_sample/ (any overrides).
 """
@@ -527,7 +527,7 @@ function find_regime_sets(cfg::AbstractDict)
     files = String[]
     for d in readdir(root), kind in ("sample", "sim_sample")
         (d == base || startswith(d, base * "__")) || continue
-        f = joinpath(root, d, kind, "sets_by_regime.toml")
+        f = saved_file(joinpath(root, d, kind), "sets_by_regime")
         isfile(f) && push!(files, f)
     end
     return sort(files; by=mtime, rev=true)
@@ -538,7 +538,7 @@ end
 
 Parameter values of set `spec` = "label:number" (e.g. "turing_hopf:3",
 numbered from 1 in file order) from `simulate_space.sets_file`, or else the
-newest sets_by_regime.toml of this settings file ([`find_regime_sets`](@ref)).
+newest sets_by_regime.yaml of this settings file ([`find_regime_sets`](@ref)).
 Returns `(values, label, number, file)`.
 """
 function pick_regime_set(cfg::AbstractDict, spec)
@@ -551,7 +551,7 @@ function pick_regime_set(cfg::AbstractDict, spec)
     if isempty(file)
         found = find_regime_sets(cfg)
         isempty(found) && error(
-            "No sets_by_regime.toml for this settings file under $(cfg["_results_root"]): " *
+            "No sets_by_regime.yaml for this settings file under $(cfg["_results_root"]): " *
             "run make explore MODE=sample first, or give simulate_space.sets_file=path",
         )
         file = first(found)
@@ -626,7 +626,7 @@ function field_simulation_set!(cfg::AbstractDict, sc::AbstractDict, steady)
     elseif !isempty(spec)
         vals, label, num, file = pick_regime_set(cfg, spec)
         println("Set $label:$num from $file")
-        cfg["simulate_space"]["sets_file"] = file   # params_used.toml records which file
+        cfg["simulate_space"]["sets_file"] = file   # params_used.yaml records which file
         given = Set(
             first(split(replace(ov, r"^parameters\." => ""), '=')) for
             ov in _parameter_overrides(cfg)
@@ -637,7 +637,7 @@ function field_simulation_set!(cfg::AbstractDict, sc::AbstractDict, steady)
                 v = getproperty(p, Symbol(nm))
             end
             p = set_param(p, nm, v)
-            cfg["parameters"][nm] = v           # so params_used.toml reproduces the run
+            cfg["parameters"][nm] = v           # so params_used.yaml reproduces the run
             @printf("  %-10s = %.6g\n", nm, v)
         end
         state = labelled_state(m, p, fs, label; steady)
@@ -661,13 +661,13 @@ end
 """
     run_field_simulation(cfg)
 
-`make sim MODE=space`: simulate the field model with `[parameters]`,
-`[field]` and `[simulate_space]`; saves results in
+`make sim MODE=space`: simulate the field model with `parameters`,
+`field` and `simulate_space`; saves results in
 results/<name>/simulate_space/. With `simulate_space.set = "bank:name"` the set
 saved under that name in the bank ([`bank_add!`](@ref)) is simulated and the
 run recorded there. With `simulate_space.set = "turing_hopf:3"`
-the parameters of that set from sets_by_regime.toml
-([`pick_regime_set`](@ref)) replace `[parameters]`, and the run starts from
+the parameters of that set from sets_by_regime.yaml
+([`pick_regime_set`](@ref)) replace `parameters`, and the run starts from
 the steady state that gave the set its label ([`labelled_state`](@ref)).
 Parameter overrides (`kappa=2.5`) apply on top of either kind of set.
 """

@@ -197,7 +197,7 @@ function _use_other_words!(overrides, W::Words, cmd, mode)
     for w in words
         path = find_params(w)
         if isnothing(path)
-            endswith(w, ".toml") && need_params(w)
+            names_a_file(w) && need_params(w)
             usage_error(
                 "\"$w\" is not a mode of forca $cmd or a settings file.",
                 suggest(w, vcat(filter(!isempty, mode_names(cmd)), first.(param_files()))),
@@ -304,10 +304,10 @@ end
 
 """
 The settings file used when none is given: the one of `forca use`, else
-params/default.toml.
+params/default.settings.yaml.
 """
 function current_params(state=load_state())
-    path = moved_file(get(state, "params", joinpath(ROOT, "params", "default.toml")))
+    path = moved_file(get(state, "params", DEFAULT_SETTINGS))
     isfile(path) || usage_error(
         "The remembered settings file is gone: $path\nChoose another with  forca use FILE",
     )
@@ -353,9 +353,9 @@ function use(args; io=stdout, file=state_file())
     state = load_state(file)
     length(args) <= 1 || usage_error("forca use takes one settings file.")
     if isempty(args)
-        current = moved_file(get(state, "params", joinpath(ROOT, "params", "default.toml")))
+        current = moved_file(get(state, "params", DEFAULT_SETTINGS))
         println(io, "Settings file: ", current, isfile(current) ? "" : "  (gone!)")
-        println(io, "\nChange it with  forca use NAME  (or a path to your own .toml file):")
+        println(io, "\nChange it with  forca use NAME  (or a path to your own .yaml file):")
         folder = ""
         for (name, path) in param_files()
             # one heading for all the examples, and one for each project

@@ -1,0 +1,44 @@
+# The model, and below it the settings of the forca commands.
+#
+# Rosenzweig–MacArthur predator–prey model (prey x with logistic growth and
+# carrying capacity K, predator y with a saturating Holling type II response),
+# in dimensionless form. Increasing K shows the "paradox of enrichment":
+# the predator invades at a transcritical bifurcation (K = d/(b - d)), and
+# the coexistence state then loses stability at a Hopf bifurcation
+# (K = (b + d)/(b - d)), giving predator–prey oscillations.
+#
+#   forca continue predator-prey
+name: predator-prey
+description: "Rosenzweig–MacArthur predator–prey: transcritical and Hopf (paradox of enrichment)"
+parameters:
+  K: 1.5         # prey carrying capacity
+  b: 1.0         # predator conversion efficiency
+  d: 0.4         # predator death rate
+variables:
+  x: [0.0, 5.0]        # prey
+  y: [0.0, 5.0]        # predator
+expressions:
+  feeding: x*y/(1 + x)
+equations:
+  x: x*(1 - x/K) - feeding
+  y: b*feeding - d*y
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# Predator–prey: enrich the prey (increase K), then follow the transcritical
+# and Hopf curves in (K, d).
+
+continuation:
+  param1: K
+  range1: [0.2, 5.0]
+  param2: d
+  range2: [0.1, 0.9]
+  n_seeds: 5
+
+diagram:
+  y: y
+
+simulate:
+  t_end: 500.0
+  t_plot: 150.0

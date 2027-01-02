@@ -18,7 +18,7 @@
     FieldSettings
 
 Settings of the field analysis: wavenumbers `ks` to test. Built by
-[`field_settings`](@ref) from the `[field]` section (`k_max`, `n_k`, or
+[`field_settings`](@ref) from the `field` section (`k_max`, `n_k`, or
 `domain_length = L > 0` for only the modes 2πn/L of a ring).
 """
 struct FieldSettings
@@ -29,7 +29,7 @@ end
     field_settings(cfg)
     field_settings(m, p; k_max, n_k = 200, domain_length = 0)
 
-Wavenumbers for the field analysis, from the `[field]` section of `cfg`.
+Wavenumbers for the field analysis, from the `field` section of `cfg`.
 `k_max` defaults to 5 / (smallest kernel scale above 0).
 """
 function field_settings(cfg::AbstractDict)

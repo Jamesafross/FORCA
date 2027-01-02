@@ -5,7 +5,7 @@
 """
     sweep_values(sw)
 
-Values of the swept parameter from `[sweep]`: `values = [...]`, or
+Values of the swept parameter from `sweep`: `values = [...]`, or
 `range = [lo, hi]` with `n` points.
 """
 function sweep_values(sw)
@@ -25,8 +25,8 @@ end
 """
     run_sweep(cfg)
 
-`make explore MODE=sweep`: for each value of `[sweep] param3`, run the
-continuation explorer with `[continuation]` (periodic orbits off unless
+`make explore MODE=sweep`: for each value of `sweep.param3`, run the
+continuation explorer with `continuation` (periodic orbits off unless
 `sweep.periodic_orbits = true`). Saves curves.csv (every fold / Hopf curve
 point with its param3 value) and codim2_points.csv (where each codim-2
 point sits as param3 changes; one appearing or vanishing between two values

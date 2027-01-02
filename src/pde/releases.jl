@@ -28,7 +28,7 @@ function Release(variable, at, t; radius=0.0, amount=nothing, value=nothing, nam
     )
 end
 
-# One [[simulate_space.releases]] table of a settings file
+# One entry of simulate_space.releases in a settings file
 function Release(d::AbstractDict)
     known = ("variable", "at", "t", "radius", "amount", "value", "name")
     for k in keys(d)
@@ -116,7 +116,7 @@ end
 """
     SpaceRunSettings
 
-Settings of a PDE simulation from the `[simulate_space]` section of the
+Settings of a PDE simulation from the `simulate_space` section of the
 settings file: `t_start = 0`, `releases` (a list of [`Release`](@ref)s),
 `gif = false`, `gif_frames = 150`, `gif_fps = 15`, `show` (the variables to
 draw, default the first two of `record`) and `colors` (a colour gradient for
@@ -132,7 +132,7 @@ Base.@kwdef struct SpaceRunSettings
     colors::Vector{Symbol} = Symbol[]
 end
 
-"Settings that `[simulate_space]` accepts for a PDE model."
+"Settings that `simulate_space` accepts for a PDE model."
 const PDE_SIM_KEYS = (
     "t_end",
     "save_every",
@@ -145,7 +145,7 @@ const PDE_SIM_KEYS = (
     String.(fieldnames(SpaceRunSettings))...,
 )
 
-# [simulate_space] for a model that reads the settings `known`; `others` are those that only
+# simulate_space for a model that reads the settings `known`; `others` are those that only
 # `other_kind` of model reads. A settings file may hold both, for use with several models:
 # what this model does not read is left out. Typed for this run, it is an error, as is a
 # setting that no model has.
@@ -153,7 +153,7 @@ function space_sim_section(cfg::AbstractDict, known, others, other_kind)
     s = _section(cfg, "simulate_space")
     unknown = setdiff(keys(s), known, others)
     isempty(unknown) || error(
-        "Unknown [simulate_space] setting(s): $(join(sort(collect(unknown)), ", ")). Known: $(join(known, ", "))",
+        "Unknown simulate_space setting(s): $(join(sort(collect(unknown)), ", ")). Known: $(join(known, ", "))",
     )
     name = cfg["_model"].name
     for k in setdiff(keys(s), known)
@@ -163,8 +163,8 @@ function space_sim_section(cfg::AbstractDict, known, others, other_kind)
     return filter(((k, _),) -> k in known, s)
 end
 
-# The settings of a PDE simulation that are not in SpaceRunSettings: those of [simulate],
-# replaced by the ones in [simulate_space]
+# The settings of a PDE simulation that are not in SpaceRunSettings: those of simulate,
+# replaced by the ones in simulate_space
 function pde_sim_settings(cfg::AbstractDict)
     return merge(
         _section(cfg, "simulate"),

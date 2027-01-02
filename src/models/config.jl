@@ -1,22 +1,21 @@
 # config.jl
-# The shared settings file: one TOML file drives every command
-# (continuation, simulation, field analysis, sampling, pipeline), so a
-# simulation always uses exactly the parameters of the diagram it checks.
-#
-#   model = "fold.model.yaml"          # model file, relative to this file
-#   [parameters]                       # values that replace the model's defaults
-#   [continuation] [simulate] [field] [simulate_space] [sample] [sweep]
-#   [sensitivity] [instabilities] [pipeline]
+# The settings of a command: one file drives every command (continuation, simulation, field
+# analysis, sampling, pipeline), so a simulation always uses exactly the parameters of the
+# diagram it checks. How that file is read: settings_file.jl.
 
 """
     load_config(path; overrides = String[], results_root = joinpath(pwd(), "results"))
 
-Read a TOML settings file, apply `overrides`, and load its model.
-Overrides look like `name=value` (a model parameter), `section.key=value`,
-or `model=path/to/model.yaml`. Values use TOML syntax, e.g. `mu=-0.5`,
-`continuation.range1=[-20.0,0.0]`, `field.kernel=gaussian`.
+Read the settings in the file at `path`, apply `overrides`, and load the model. The file is
+either a model file, which can hold settings next to its equations, or a settings file
+that names its model (`model: fold`). A settings file holds only what differs from the
+settings in the model file.
 
-Returns a `Dict` with the file's sections, plus `"_model"` (the compiled
+Overrides look like `name=value` (a model parameter), `section.key=value`,
+or `model=path/to/model.yaml`, e.g. `mu=-0.5`, `continuation.range1=[-20.0,0.0]`,
+`field.kernel=gaussian`.
+
+Returns a `Dict` with the sections of the settings, plus `"_model"` (the compiled
 [`Model`](@ref)), `"_source"`, `"_overrides"` and `"_results_root"`.
 """
 function load_config(
@@ -24,7 +23,7 @@ function load_config(
 )
     path = CLI.moved_file(path)
     isfile(path) || error("Settings file not found: $path")
-    cfg = CLI.rename_sections!(TOML.parsefile(path))
+    cfg = read_settings_file(path; other_model=any(startswith("model="), overrides))
     cfg["_source"] = abspath(path)
     cfg["_overrides"] = String[]
     cfg["_results_root"] = results_root
@@ -53,7 +52,7 @@ function config_for_model(
         cfg["parameters"] = Dict{String,Any}()
     end
     cfg["_model"] = model
-    cfg["_source"] = joinpath(pwd(), model.name * ".toml")
+    cfg["_source"] = joinpath(pwd(), model.name * ".yaml")
     cfg["_overrides"] = String[]
     cfg["_results_root"] = results_root
     return cfg
@@ -67,22 +66,42 @@ path (relative to `base_dir` or the working directory), or the name of a model t
 with Forca or is in a project (`forca models` lists them).
 """
 function resolve_model_path(name, base_dir)
-    paths = unique([isabspath(name) ? name : joinpath(base_dir, name), name])
-    for path in CLI.moved_file.(paths)
+    path = find_model(name, base_dir)
+    isnothing(path) || return path
+    return error(
+        "Model '$name' not found: no file $(join(_model_paths(name, base_dir), " or ")), and " *
+        "no model of that name (`forca models` lists them)",
+    )
+end
+
+"The path of a model as [`resolve_model_path`](@ref) gives it, or `nothing`."
+function find_model(name::AbstractString, base_dir::AbstractString)
+    for path in CLI.moved_file.(_model_paths(name, base_dir))
         isfile(path) && return abspath(path)
     end
     models = CLI.model_files()
-    i = findfirst(((known, file),) -> name in (known, basename(file)), models)
-    isnothing(i) && error(
-        "Model '$name' not found: no file $(join(paths, " or ")), and no model of that " *
-        "name (`forca models` lists them)",
-    )
-    return last(models[i])
+    i = findfirst(((known, file),) -> name == known || _same_file_name(name, file), models)
+    return isnothing(i) ? nothing : last(models[i])
+end
+
+# The places of model `name`: a path, or the name of a file next to the settings
+function _model_paths(name::AbstractString, base_dir::AbstractString)
+    isabspath(name) && return [name]
+    paths = [joinpath(base_dir, name), name]
+    isempty(splitext(name)[2]) && push!(paths, joinpath(base_dir, name * ".yaml"))
+    return paths
+end
+
+# `fold.yaml`, or `fold.model.yaml` as a model file was called for a while, for fold.yaml
+function _same_file_name(name::AbstractString, file::AbstractString)
+    return endswith(name, ".yaml") &&
+           name == basename(name) &&
+           CLI.short_name(name) == CLI.short_name(file)
 end
 
 function _load_model!(cfg::AbstractDict)
     haskey(cfg, "model") ||
-        error("The settings file has no `model = \"...\"` line naming the model file")
+        error("The settings file has no line `model: NAME` that names the model")
     path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
     f = get(cfg, "field", Dict{String,Any}())
     kernels = Dict{String,String}()
@@ -103,7 +122,7 @@ function _load_model!(cfg::AbstractDict)
     end
     for k in keys(cfg["parameters"])
         Symbol(k) in user_parameters(cfg["_model"]) || error(
-            "Parameter '$k' in [parameters] is not a parameter of model \"$(cfg["_model"].name)\". " *
+            "Parameter '$k' in the settings (parameters) is not a parameter of model \"$(cfg["_model"].name)\". " *
             "Known: $(join(user_parameters(cfg["_model"]), ", "))",
         )
     end
@@ -111,7 +130,7 @@ function _load_model!(cfg::AbstractDict)
 end
 
 # Options of `forca` that mean the same for every model in space, but that a PDE model
-# keeps in its [space] section: --2d or --1d, and --boundary
+# keeps in its `space` section: --2d or --1d, and --boundary
 function _use_space_options!(cfg::AbstractDict)
     for (option, name) in
         ("field.dimension" => "dimensions", "simulate_space.boundary" => "boundary")
@@ -180,8 +199,8 @@ end
 
 # TOML syntax if it parses (numbers, booleans, lists), else a plain string
 function _parse_value(val::AbstractString)
-    lowercase(val) in ("inf", "+inf") && return Inf
-    lowercase(val) == "-inf" && return -Inf
+    lowercase(val) in ("inf", "+inf", ".inf") && return Inf
+    lowercase(val) in ("-inf", "-.inf") && return -Inf
     try
         return TOML.parse("v = $val")["v"]
     catch
@@ -201,7 +220,7 @@ end
     model_params(model; values...)
 
 Parameters as a NamedTuple in the model's parameter order: the model file's
-defaults, replaced by `[parameters]` of the config (or by keyword
+defaults, replaced by the section `parameters` of the config (or by keyword
 arguments), with the hidden field-input weights set from the kernels.
 """
 function model_params(cfg::AbstractDict)
@@ -242,13 +261,13 @@ set_param(p::Parameters, name, value) = set(p, PropertyLens{Symbol(name)}(), val
 
 `results/<settings file name>[__<overrides>]/<kind>/` under the results
 root (default: `results/` in the working directory). Writes
-`params_used.toml` there, a complete settings file that reproduces the
+`params_used.yaml` there, a complete settings file that reproduces the
 result when passed back in as PARAMS.
 """
 function results_dir(cfg::AbstractDict, kind)
     dir = _results_path(cfg, kind)
     mkpath(dir)
-    write_param_file(cfg, joinpath(dir, "params_used.toml"))
+    write_param_file(cfg, joinpath(dir, "params_used.yaml"))
     return dir
 end
 
@@ -278,8 +297,9 @@ end
     write_param_file(cfg, path; values = Dict())
 
 Save `cfg` as a complete settings file, with `values` (parameter name =>
-value) written into `[parameters]`. The model path is stored as an absolute
-path so the file works from anywhere.
+value) written into its section `parameters`. The model path is stored as an absolute
+path so the file works from anywhere, and the settings in the model file are left out of
+account when it is read, so it always gives the same run.
 """
 function write_param_file(
     cfg::AbstractDict, path::AbstractString; values=Dict{String,Float64}()
@@ -297,9 +317,9 @@ function write_param_file(
     if haskey(c, "pipeline")
         c["pipeline"]["source"] = "current"
     end
-    mkpath(dirname(path))
-    open(io -> TOML.print(io, c; sorted=true), path, "w")
-    return path
+    filter!(((_, v),) -> !(v isa AbstractDict && isempty(v)), c)
+    c[USE_MODEL_SETTINGS] = false
+    return write_data(path, c)
 end
 
 _section(cfg::AbstractDict, name) = get(cfg, name, Dict{String,Any}())

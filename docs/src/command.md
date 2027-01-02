@@ -10,16 +10,17 @@ forca <command> [mode] [set] [settings file] [name=value â€¦] [--option value â€
 
 `forca help` lists the commands and `forca <command> --help` the options of one.
 
-## The settings file
+## The file to work with
 
 ```
 forca use neural-field-turing           # a file that comes with Forca, by name
-forca use ~/study/my.settings.toml        # your own, by path
+forca use ~/study/my-model.yaml         # your own, by path
 forca use                               # which one is it? and the names to choose from
 ```
 
-It is remembered until the next `forca use`. To use another just once, name it
-in the command: `forca continue morris-lecar` or `forca check -p file.toml`.
+It is a model file with [settings](parameters.md), or a settings file that names its model. Forca
+remembers it until the next `forca use`. To use another just once, name it
+in the command: `forca continue morris-lecar` or `forca check -p file.yaml`.
 
 Results go to `results/` in the Forca folder (or to the folder set as `FORCA_RESULTS`), whatever folder you are in. If
 the settings file is your own and lives elsewhere, they go to `results/` next
@@ -30,10 +31,10 @@ to it. `-o folder` chooses another place.
 | write | to change |
 |---|---|
 | `etaI=-14.5` | a model parameter |
-| `--t-end 3000` | a setting of the command (here `t_end` in `[simulate_space]` or `[simulate]`) |
+| `--t-end 3000` | a setting of the command (here `t_end` in `simulate_space` or `simulate`) |
 | `--gif`, `--no-gif` | an on/off setting |
 | `--range1 -20,0` | a list |
-| `--2d` | two space dimensions: `dimension = 2` in `[field]`, or for a PDE `dimensions = 2` in `[space]` |
+| `--2d` | two space dimensions: `field.dimension: 2`, or for a PDE `space.dimensions: 2` |
 | `--sample.decimals 2` | any other setting, with its section |
 | `--sample.ranges.etaI=-8,5` | the bounds of one parameter in a sweep |
 
@@ -90,7 +91,7 @@ seconds instead.
 
 | make | forca |
 |---|---|
-| `make sim MODE=space PARAMS=f.toml SET="simulate_space.set=turing:1 simulate_space.gif=true"` | `forca sim turing:1 --gif -p f.toml` |
+| `make sim MODE=space PARAMS=f.yaml SET="simulate_space.set=turing:1 simulate_space.gif=true"` | `forca sim turing:1 --gif -p f.yaml` |
 | `make explore MODE=regroup SET="sample.keep=[turing]"` | `forca regroup --keep turing` |
 | `make onset FROM=turing:1 VARY=etaI` | `forca onset turing:1 --vary etaI` |
 | `make continue MODE=pattern FROM=turing:1 VARY=etaI` | `forca continue pattern turing:1 --vary etaI` |

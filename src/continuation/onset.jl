@@ -351,7 +351,7 @@ function _checked_section(cfg::AbstractDict, name, known)
     sec = _section(cfg, name)
     bad = setdiff(keys(sec), known)
     isempty(bad) || error(
-        "Unknown [$name] setting(s): $(join(sort(collect(bad)), ", ")). Known: $(join(known, ", "))",
+        "Unknown $name setting(s): $(join(sort(collect(bad)), ", ")). Known: $(join(known, ", "))",
     )
     return sec
 end
@@ -361,7 +361,7 @@ onset_settings(cfg::AbstractDict) = _checked_section(cfg, "onset", ONSET_KEYS)
     use_set!(cfg, spec)
 
 Put parameter set `spec` into `cfg`: "bank:name"
-([`use_bank_entry!`](@ref)) or "label:number" of sets_by_regime.toml
+([`use_bank_entry!`](@ref)) or "label:number" of sets_by_regime.yaml
 ([`pick_regime_set`](@ref)). Parameter overrides from the command line apply
 on top. Returns a description of where the set came from.
 """
@@ -380,7 +380,7 @@ end
     load_set(cfg, section)
 
 The parameter set named by `set` in `section` of `cfg` ([`use_set!`](@ref);
-default: the file's own `[parameters]`) and the steady state to follow from
+default: the file's own `parameters`) and the steady state to follow from
 it: the least unstable one, which gives the set its label, or number
 `which_state` of the section. Returns `(model, parameters, level, state)`.
 """
@@ -406,8 +406,8 @@ function load_set(cfg::AbstractDict, section)
     return m, p, L, states[which]
 end
 
-# Range each varied parameter is moved over: onset.range, else [onset.ranges], else
-# [sample.ranges], else continuation.range1/range2, else ± 50 % of its value.
+# Range each varied parameter is moved over: onset.range, else onset.ranges, else
+# sample.ranges, else continuation.range1/range2, else ± 50 % of its value.
 # Always contains the current value.
 function _onset_range(cfg::AbstractDict, name, v0; section="onset")
     cont = _section(cfg, "continuation")
@@ -469,18 +469,18 @@ end
 """
     run_onset(cfg)
 
-`make onset`: the exact bifurcations around one parameter set. `[onset]
-set` is "label:number" of sets_by_regime.toml or "bank:name" (default: the
-file's own `[parameters]`), and `vary` the parameter to move, a list, or
-"all" (every parameter in `[onset.ranges]` or `[sample.ranges]`; the
-default). Each is moved alone over its range (`range = [lo, hi]`, else `[onset.ranges]`,
-`[sample.ranges]`, the continuation range, or ±50 % of its value) with
+`make onset`: the exact bifurcations around one parameter set. `onset.set`
+is "label:number" of sets_by_regime.yaml or "bank:name" (default: the
+file's own `parameters`), and `vary` the parameter to move, a list, or
+"all" (every parameter in `onset.ranges` or `sample.ranges`; the
+default). Each is moved alone over its range (`range = [lo, hi]`, else `onset.ranges`,
+`sample.ranges`, the continuation range, or ±50 % of its value) with
 [`find_onsets`](@ref); the results are listed by how small a change reaches them, as a share
 of the range. Of several steady states the least unstable one is followed (the one that
 gives the set its label) unless `which_state` gives its number.
 
 Saves onsets.csv and, for the nearest bifurcation of each parameter,
-onset_<parameter>.toml: a complete settings file sitting at the bifurcation.
+onset_<parameter>.yaml: a complete settings file sitting at the bifurcation.
 In results/<name>/onset/. Returns the [`Onset`](@ref)s.
 """
 function run_onset(cfg::AbstractDict)
@@ -568,7 +568,7 @@ function run_onset(cfg::AbstractDict)
     for os in found
         isempty(os) || write_param_file(
             plain,
-            joinpath(dir, "onset_$(os[1].name).toml");
+            joinpath(dir, "onset_$(os[1].name).yaml");
             values=Dict(os[1].name => os[1].param),
         )
     end

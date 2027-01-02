@@ -9,7 +9,7 @@ issue first, so that we can agree on it before you spend time on it.
 
 Open an [issue](https://github.com/Jamesafross/FORCA/issues) with
 
-- the model file (`.yaml`) and the settings file (`.toml`), as small as you can make them;
+- the model file (`.yaml`), with its settings, as small as you can make it;
 - the command you ran, what it printed, and what you expected;
 - your Julia version (`julia --version`) and operating system.
 
@@ -52,7 +52,7 @@ The map also follows one command, `forca continue`, from what you type to the sa
 
 ## Adding an example
 
-An example needs no change to the code: a model file, a settings file and a page. The steps are
+An example needs no change to the code: a model file, with its settings, and a page. The steps are
 in [Adding an example to Forca](docs/src/projects/index.md#adding-an-example-to-forca). A model
 with an answer that can be worked out by hand is the most useful, because it is also a test.
 

@@ -88,18 +88,18 @@ steady state kicked along the leading eigenvector, as for ODEs.
 | `delayed-neurons` | two neurons, three delays: Hopf points in the self-feedback delay, continued in the coupling |
 
 ```
-make check    PARAMS=examples/hutchinson/hutchinson.settings.toml
-make continue PARAMS=examples/hutchinson/hutchinson.settings.toml
-make sim      PARAMS=examples/hutchinson/hutchinson.settings.toml SET="tau=2.0"
-make continue PARAMS=examples/delayed-neurons/delayed-neurons.settings.toml
-make sim      PARAMS=examples/mackey-glass/mackey-glass.settings.toml SET="tau=17.0"
+make check    PARAMS=examples/hutchinson/hutchinson.yaml
+make continue PARAMS=examples/hutchinson/hutchinson.yaml
+make sim      PARAMS=examples/hutchinson/hutchinson.yaml SET="tau=2.0"
+make continue PARAMS=examples/delayed-neurons/delayed-neurons.yaml
+make sim      PARAMS=examples/mackey-glass/mackey-glass.yaml SET="tau=17.0"
 ```
 
 From Julia:
 
 ```julia
 using Forca
-m = load_model(joinpath(Forca.EXAMPLES_DIR, "hutchinson", "hutchinson.model.yaml"))
+m = load_model(joinpath(Forca.EXAMPLES_DIR, "hutchinson", "hutchinson.yaml"))
 p = model_params(m; tau = 1.6)
 u = find_steady_states(m, p)[1]
 λ, V = stability_eigen(u, m, p)          # rightmost roots and eigenvectors

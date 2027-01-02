@@ -1256,8 +1256,8 @@ end
 `make continue MODE=all | pattern | cycle | wave` (`what` is `:all`, `:pattern`, `:cycle` or
 `:wave`): find and name every bifurcation along one parameter, and follow the static
 patterns and limit cycles that start there ([`continue_all`](@ref)). From the
-`[continuation]` section: `set` is "label:number" or "bank:name" as in [`run_onset`](@ref)
-(default: the file's own `[parameters]`), `vary` the parameter (default `param1`) and
+`continuation` section: `set` is "label:number" or "bank:name" as in [`run_onset`](@ref)
+(default: the file's own `parameters`), `vary` the parameter (default `param1`) and
 `range` its range (default `range1` for `param1`, else as in `run_onset`). `from` gives the
 names to continue from, such as `T1` or `H1,H2`. With `line = [a1, b1, a2, b2]` and `vary =
 "a,b"` two parameters move together along the straight line between those points
@@ -1277,8 +1277,8 @@ domain unless given.
 `cycle` and `all` can also look for limit cycles that start at no Hopf point, such as an
 isola, by simulation: with `search_cycles = n` at n values spread over the range, from
 `search_starts` (6) states at each, and with `from = "set"` at the value of the set, where the
-`initial` state of `[simulate]` is one of the starts if it gives one. A run takes `t_end` of
-`[simulate]` to settle. Those on no other branch are named C1, C2, …
+`initial` state of `simulate` is one of the starts if it gives one. A run takes `t_end` of
+`simulate` to settle. Those on no other branch are named C1, C2, …
 ([`search_cycles`](@ref)).
 
 Saves summary.txt, results.json (everything in one file, [`save_results`](@ref)),
@@ -1325,7 +1325,7 @@ function run_continue(cfg::AbstractDict, what::Symbol)
         )
     end
     isnothing(name) && error(
-        "Which parameter? Give --vary NAME (continuation.vary), or param1 in [continuation]",
+        "Which parameter? Give --vary NAME (continuation.vary), or param1 in continuation",
     )
     what == :pattern &&
         isempty(m.inputs) &&

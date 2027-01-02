@@ -12,9 +12,9 @@ files in the same place as from the command line.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import tempfile
-import tomllib
 from pathlib import Path
 
 import streamlit as st
@@ -27,7 +27,7 @@ st.set_page_config(page_title="Forca", layout="wide")
 FORCA = forca.FORCA_DIR
 EXAMPLES = "Forca examples"
 SKIP_DIRS = {"results", "build", "node_modules", "__pycache__", "julia", "maps", "scripts"}
-SKIP_FILES = {"Project.toml", "Manifest.toml", "JuliaProject.toml", "params_used.toml", "pyproject.toml"}
+SKIP_FILES = {"Project.toml", "Manifest.toml", "JuliaProject.toml", "pyproject.toml"}
 MAX_IMAGES = 12
 CONTINUE_MODES = {
     "steady-state": "point model: folds, Hopf points, limit cycles; one or two parameters",
@@ -52,15 +52,29 @@ def project_dirs() -> dict[str, list[Path]]:
     yours = [Path(p).expanduser().resolve() for p in os.environ.get("FORCA_PROJECTS", "").split(os.pathsep) if p]
     for folder in dict.fromkeys([*yours, FORCA / "projects"]):
         for p in sorted(p for p in folder.glob("*") if p.is_dir()):
-            # settings files next to the models, or in params/ as in projects made for Forca 0.1
-            own = ([p] if any(p.glob("*.settings.toml")) else []) + ([p / "params"] if any(is_param_file(f.name) for f in p.glob("params/*")) else [])
+            # models with their settings, or params/ as in projects made for Forca 0.1
+            own = [d for d in (p, p / "params") if any(is_param_file(f) for f in d.glob("*"))]
             if own:
                 out.setdefault(p.name, own)
     return out
 
 
-def is_param_file(f: str) -> bool:
-    return f.endswith(".toml") and f not in SKIP_FILES and not f.startswith(("bank", "Manifest", "sets_by_regime"))
+def is_param_file(file: Path) -> bool:
+    """Whether a file has settings: a model file, a settings file, or a TOML file made for Forca 0.1."""
+    f = file.name
+    if f.endswith(".toml"):
+        return f not in SKIP_FILES and not f.startswith(("bank", "Manifest", "sets_by_regime", "params_used"))
+    return f.endswith(".settings.yaml") or is_model_file(file)
+
+
+def is_model_file(file: Path) -> bool:
+    """Whether a file is a model: YAML with equations."""
+    if not file.name.endswith(".yaml") or file.name.endswith(".settings.yaml"):
+        return False
+    try:
+        return any(line.startswith("equations:") for line in file.read_text().splitlines())
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 @st.cache_data(ttl=10)
@@ -68,11 +82,11 @@ def param_files(folders: tuple[Path, ...], recursive: bool) -> list[str]:
     out = []
     for folder in folders:
         if not recursive:
-            out += [str(folder / f) for f in sorted(os.listdir(folder)) if is_param_file(f)] if folder.is_dir() else []
+            out += [str(f) for f in sorted(folder.iterdir()) if is_param_file(f)] if folder.is_dir() else []
             continue
         for dirpath, dirnames, files in os.walk(folder):
             dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS)
-            out += [os.path.join(dirpath, f) for f in sorted(files) if is_param_file(f)]
+            out += [os.path.join(dirpath, f) for f in sorted(files) if is_param_file(Path(dirpath, f))]
     return out
 
 
@@ -81,7 +95,7 @@ def model_files(folders: list[Path]) -> list[str]:
     for folder in folders:
         for d in (folder.parent / "models", folder / "models", folder):
             if d.is_dir():
-                out += [str(p) for p in sorted(d.glob("*.y*ml"))]
+                out += [str(p) for p in sorted(d.glob("*.yaml")) if is_model_file(p)]
     return sorted(set(out))
 
 
@@ -93,8 +107,26 @@ def mtime(path) -> float:
 
 
 @st.cache_data(show_spinner=False)
-def describe(params_file: str, model: str | None, set_name: str, _stamp):
+def describe(params_file: str, model: str | None, set_name: str, stamp):
     return forca.describe(params_file, model, set_name)
+
+
+@st.cache_data(show_spinner=False)
+def bank_sets(params_file: str, stamp):
+    return forca.bank_sets(params_file)
+
+
+@st.cache_data(show_spinner=False)
+def settings(params_file: str, stamp):
+    return forca.settings(params_file)
+
+
+def in_file_order(names, file: str) -> list[str]:
+    """Names of sample.ranges in the order of the file, for they come from Forca in no order."""
+    text = Path(file).read_text()
+    text = text[max(text.find("ranges"), 0):]
+    place = {n: m.start() if (m := re.search(rf"^\s*{re.escape(n)}\s*[:=]", text, re.M)) else len(text) for n in names}
+    return sorted(names, key=place.get)
 
 
 def short(path) -> str:
@@ -106,7 +138,7 @@ def short(path) -> str:
 
 
 def default_range(name: str, value: float, info: forca.ModelInfo) -> tuple[float, float]:
-    """Range to move a parameter over: [sample.ranges] of the settings file, or the continuation range, or else around the value."""
+    """Range to move a parameter over: sample.ranges of the settings, or the continuation range, or else around the value."""
     r = info.ranges.get(name) or (info.range1 if name == info.param1 else info.range2 if name == info.param2 else None)
     if r:
         lo, hi = r
@@ -116,14 +148,6 @@ def default_range(name: str, value: float, info: forca.ModelInfo) -> tuple[float
         if value >= 0:
             lo = max(lo, 0.0)
     return float(min(lo, value)), float(max(hi, value))
-
-
-def read_toml(path: str) -> dict:
-    try:
-        with open(path, "rb") as io:
-            return tomllib.load(io)
-    except (OSError, tomllib.TOMLDecodeError):
-        return {}
 
 
 def pair(lo: float, hi: float) -> str:
@@ -145,20 +169,21 @@ project = st.sidebar.selectbox("Project", list(projects), help="The examples tha
 folders = projects[project]
 files = param_files(tuple(folders), recursive=project.startswith("Folder "))
 if not files:
-    st.sidebar.error("No settings files (.toml) here.")
+    st.sidebar.error("No model or settings files (.yaml) here.")
     st.stop()
-default_file = str(FORCA / "params" / "default.toml")
-params_file = st.sidebar.selectbox("Settings file", files, index=files.index(default_file) if default_file in files else 0,
+default_file = str(FORCA / "params" / "default.settings.yaml")
+params_file = st.sidebar.selectbox("Model or settings file", files, index=files.index(default_file) if default_file in files else 0,
                                    format_func=lambda p: short(p) if project.startswith("Folder ") else Path(p).name)
 
-bank = forca.bank_sets(params_file)
+with st.spinner("Starting Julia and loading Forca (the first time takes a while)…"):
+    bank = bank_sets(params_file, tuple(mtime(f) for f in forca.bank_files(params_file)))
 OWN = "(the settings file's values)"
 set_choice = OWN
 if bank:
     set_choice = st.sidebar.selectbox(
         "Parameter set", [OWN, *[f"bank:{n}" for n in bank]],
         format_func=lambda s: s if s == OWN else f"{s}  ({bank[s[5:]].get('label', '')})",
-        help="Saved sets of bank.toml and bank.local.toml next to the settings file.")
+        help="Saved sets of bank.yaml and bank.local.yaml next to the settings file.")
 typed_set = st.sidebar.text_input("Sampled set (optional)", placeholder="turing:1",
                                   help="label:n of the last `forca explore` with this settings file; it replaces the set above.")
 set_name = typed_set.strip() or ("" if set_choice == OWN else set_choice)
@@ -222,8 +247,8 @@ with right:
     commands = ["continue", "sim", "check"] + (["onset"] if info.field else []) + ["other"]
     command = st.pills("Command", commands, default="continue", key=key + "cmd") or "continue"
     params = info.parameters
-    # the parameter to move: [continuation] param1, else the first of [sample.ranges] in the file
-    sampled = list(read_toml(params_file).get("sample", {}).get("ranges", {}))
+    # the parameter to move: continuation.param1, else the first of sample.ranges in the file
+    sampled = in_file_order(settings(params_file, mtime(params_file)).get("sample", {}).get("ranges", {}), params_file)
     p1 = info.param1 if info.param1 in params else next((p for p in sampled if p in params), params[0])
     r1 = info.range1 or default_range(p1, info.values[p1], info)
     args: list[str] = [command]
@@ -322,7 +347,7 @@ with right:
             values = [f"{n}={forca.fmt(st.session_state[key + 'p:' + n])}" for n in params]
             save = ["bank", "add", bank_name.strip(), "-p", params_file, "-m", info.model_file, *values] + (["--note", note] if note else [])
             res = forca.run_command(save, tempfile.mktemp(suffix=".log"))
-            (st.success if res.ok else st.error)(f"Saved \"{bank_name}\" in bank.local.toml next to the settings file" if res.ok else res.message)
+            (st.success if res.ok else st.error)(f"Saved \"{bank_name}\" in bank.local.yaml next to the settings file" if res.ok else res.message)
             describe.clear()
 
 
@@ -343,7 +368,7 @@ def run_forca(args: list[str], shown: list[str], log_box):
     st.session_state["last_run"] = {"args": shown, "ok": res.ok, "message": res.message, "log": tail(log, 400),
                                     "seconds": res.seconds, "files": [str(f) for f in res.new_files]}
     if res.new_files:
-        st.session_state["folder"] = str(next((f.parent for f in res.new_files if f.suffix != ".toml"), res.new_files[0].parent))
+        st.session_state["folder"] = str(next((f.parent for f in res.new_files if f.suffix not in (".yaml", ".toml")), res.new_files[0].parent))
 
 
 if run_clicked:
@@ -362,7 +387,7 @@ if last:
         st.code(last["log"] or "(nothing)", language="text")
 
 root = Path(info.results_root)
-stem = Path(params_file).name.removesuffix(".toml").removesuffix(".settings")      # results/<settings file>[__<options>]/<command>/
+stem = Path(params_file).stem.removesuffix(".settings").removesuffix(".model")      # results/<settings file>[__<options>]/<command>/
 folders_found = [f for f in (forca.result_folders(root) if root.is_dir() else [])
                  if f.relative_to(root).parts[0].split("__")[0] == stem]
 if not folders_found:
@@ -386,7 +411,7 @@ def line_command(tp: diagram.TwoPar, dimension: int, ends: tuple[float, float, f
     names, line = [tp.param1, tp.param2], [x1, y1, x2, y2]
     if abs(x2 - x1) / (xhi - xlo) < abs(y2 - y1) / (yhi - ylo):     # the one that moves most goes along the axis
         names, line = names[::-1], [y1, x1, y2, x2]
-    used, now = read_toml(str(tp.folder / "params_used.toml")), read_toml(params_file)
+    used, now = forca.saved_settings(tp.folder), settings(params_file, mtime(params_file))
     args = ["continue", "all"] + ([set_name] if set_name else []) + ["-p", params_file]
     used_model = used.get("model", info.model_file)
     if model or Path(used_model).resolve() != Path(info.model_file).resolve():
@@ -449,7 +474,7 @@ elif tp is not None:
         run_forca(line_args, line_shown, line_log)
         st.rerun()
 if d is not None:
-    look = read_toml(params_file).get("diagram", {})
+    look = settings(params_file, mtime(params_file)).get("diagram", {})
     c1, c2, c3 = st.columns([2, 2, 1])
     y = c1.selectbox("Vertical axis", d.variables, key=f"y:{folder}",
                      index=d.variables.index(look["y"]) if look.get("y") in d.variables else 0)

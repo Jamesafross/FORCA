@@ -46,8 +46,8 @@ end
 """
     run_sensitivity(cfg)
 
-`make explore MODE=sensitivity`: sensitivity scan with `[continuation]`
-(param1, range1) and `[sensitivity]` (`parameters = "all"` or a list,
+`make explore MODE=sensitivity`: sensitivity scan with `continuation`
+(param1, range1) and `sensitivity` (`parameters = "all"` or a list,
 `rel_step`, `n_grid`, `level = "point"` or `"space"`). Saves
 sensitivity.csv in results/<name>/sensitivity/.
 """

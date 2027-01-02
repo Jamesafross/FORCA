@@ -42,7 +42,7 @@ Draw `n` parameter sets from `ranges` (Dict name => (lo, hi)), Latin
 hypercube or uniform random. For each: find the homogeneous steady states,
 take the one chosen by `sc["which_state"]`, compute its dispersion relation
 on `fs.ks`, simulate the field on a ring with [`simulate_space`](@ref)
-(settings `sc`, as in `[simulate_space]`; each run gets its own random
+(settings `sc`, as in `simulate_space`; each run gets its own random
 seed) and classify the last `window` time units with
 [`classify_dynamics`](@ref). Runs on all threads.
 
@@ -167,7 +167,7 @@ end
 """
     sim_sample_settings(cfg)
 
-`[sim_sample]` merged over [`field_sim_settings`](@ref), with the defaults
+`sim_sample` merged over [`field_sim_settings`](@ref), with the defaults
 of `make explore MODE=simulate` (`perturb = "random"`, `amplitude = 0.01`,
 `t_end = 1000`, `window = 300`, `save_every = 0.25`).
 """
@@ -194,10 +194,10 @@ end
     run_sim_sample(cfg)
 
 `make explore MODE=simulate`: draw `n` random parameter sets from
-`[sim_sample.ranges]` (or `[sample.ranges]`), simulate each as a field on
+`sim_sample.ranges` (or `sample.ranges`), simulate each as a field on
 a ring and classify the last `window` time units as steady, hopf, turing,
 turing_hopf or irregular ([`sample_dynamics`](@ref)). Ring settings come from
-`[simulate_space]`, overridden by `[sim_sample]`. Saves in
+`simulate_space`, overridden by `sim_sample`. Saves in
 results/<name>/sim_sample/: sim_samples.csv (one row per set, with the
 simulated and the linear label), counts.txt (simulated against linear
 labels), and with Plots loaded regimes.png (pairs of parameters coloured by
@@ -208,7 +208,7 @@ for a few runs of each outcome.
 With `keep = ["turing", "turing_hopf"]` (linear labels, as in `make explore
 MODE=sample`), `n_screen` sets are first labelled by the dispersion
 relation alone ([`sample_regimes`](@ref)); the kept ones are saved by
-label in sets_by_regime.toml ([`group_by_regime`](@ref)) and up to `n` of
+label in sets_by_regime.yaml ([`group_by_regime`](@ref)) and up to `n` of
 them are simulated.
 """
 function run_sim_sample(cfg::AbstractDict)
@@ -219,11 +219,11 @@ function run_sim_sample(cfg::AbstractDict)
     ss = _section(cfg, "sim_sample")
     rsec = haskey(ss, "ranges") ? ss["ranges"] : _section(_section(cfg, "sample"), "ranges")
     isempty(rsec) &&
-        error("Give the parameter ranges in [sim_sample.ranges] (or [sample.ranges])")
+        error("Give the parameter ranges in sim_sample.ranges (or sample.ranges)")
     ranges = Dict(String(k) => Tuple(Float64.(v)) for (k, v) in rsec)
     for nm in keys(ranges)
         is_parameter(m, nm) ||
-            error("[sim_sample.ranges] '$nm' is not a parameter of model \"$(m.name)\"")
+            error("sim_sample.ranges '$nm' is not a parameter of model \"$(m.name)\"")
     end
     sc = sim_sample_settings(cfg)
     fs = field_settings(cfg)
@@ -317,7 +317,7 @@ function _simulate_kept_sets(
     )
     groups = group_by_regime(names, X, screened; keep)
     save_regime_sets(
-        joinpath(results_dir(cfg, "sim_sample"), "sets_by_regime.toml"), groups
+        joinpath(results_dir(cfg, "sim_sample"), "sets_by_regime.yaml"), groups
     )
     for l in sort(collect(keys(groups)))
         @printf("  %-36s %5d\n", l, length(groups[l]))
@@ -380,7 +380,7 @@ end
 # One simulated set as an example of its label: settings file, space-time plot, dispersion
 function _save_example(cfg::AbstractDict, dir, label, row, values, res, fs)
     mkpath(dir)
-    write_param_file(cfg, joinpath(dir, "params.toml"); values)
+    write_param_file(cfg, joinpath(dir, "params.yaml"); values)
     title =
         "$label ($(row.detail)); " *
         join((@sprintf("%s=%.4g", nm, v) for (nm, v) in sort(collect(values))), ", ")

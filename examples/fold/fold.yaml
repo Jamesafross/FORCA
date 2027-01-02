@@ -1,0 +1,27 @@
+# The model, and below it the settings of the forca commands.
+#
+# The saddle-node (fold) normal form: two steady states x = ±√mu for mu > 0,
+# none for mu < 0.
+#
+#   forca continue fold
+name: fold
+description: "saddle-node normal form, dx/dt = mu - x^2"
+parameters:
+  mu: 1.0
+variables:
+  x: [-3.0, 3.0]
+equations:
+  x: mu - x^2
+
+# --------------------------------------------------------------------------
+# Settings of the forca commands
+#
+# The fold (saddle-node): continue in mu from -1 to 1.
+
+continuation:
+  param1: mu
+  range1: [-1.0, 1.0]
+  n_seeds: 3
+  ds: 0.005
+  dsmax: 0.02       # small steps: the whole range is only a few units wide
+  periodic_orbits: false

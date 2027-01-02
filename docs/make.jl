@@ -42,7 +42,7 @@ makedocs(;
         "Guide" => [
             "The forca command" => "command.md",
             "Model files" => "model_files.md",
-            "The settings file" => "parameters.md",
+            "Settings" => "parameters.md",
             "Continuation" => "continuation.md",
             "Using a diagram elsewhere" => "results.md",
             "Simulation" => "simulation.md",

@@ -10,7 +10,7 @@
 """
     SpaceSettings
 
-Settings for PDE models from the `[space]` section of the settings file:
+Settings for PDE models from the `space` section of the settings file:
 `points`, `boundary` and `dimensions` (override the model file), `max_patterns = 4`
 (pattern branches followed from Turing points), `max_steps_pattern = 400`
 and `ds_pattern = 0.01` (their continuation), `nev = 12` (eigenvalues
@@ -325,14 +325,14 @@ end
     run_space_continuation(cfg)
 
 `make continue` for a PDE model: [`explore_space`](@ref) with the
-`[continuation]` (`param1`, `range1`) and `[space]` sections; saves
+`continuation` (`param1`, `range1`) and `space` sections; saves
 summary.txt, results.json ([`save_results`](@ref)), the CSV files and (with Plots)
 patterns.png in results/<name>/continuation/.
 """
 function run_space_continuation(cfg::AbstractDict)
     m, p = cfg["_model"], model_params(cfg)
     e = _section(cfg, "continuation")
-    haskey(e, "param1") || error("[continuation] needs param1 and range1")
+    haskey(e, "param1") || error("continuation needs param1 and range1")
     res = explore_space(
         m,
         p;
@@ -544,9 +544,9 @@ end
 """
     run_pde_simulation(cfg)
 
-Simulate a PDE model with `[parameters]`, `[space]` and `[simulate_space]` (length of the run,
+Simulate a PDE model with `parameters`, `space` and `simulate_space` (length of the run,
 start, releases, colours, GIF: [`SpaceRunSettings`](@ref)). Settings that
-`[simulate_space]` leaves out are taken from `[simulate]`. Prints how the run ended and saves the final
+`simulate_space` leaves out are taken from `simulate`. Prints how the run ended and saves the final
 profile (final.csv), the space–time data of the first record variable (1D:
 spacetime.csv) and, with Plots, a figure in results/<name>/simulate_space/
 (and pattern.gif, the run as an animation, with `gif = true`).
