@@ -12,7 +12,7 @@ decreases the two folds move together and vanish at a **cusp point**.
 
 ## Files
 
-`examples/models/cusp.yaml`:
+`examples/cusp/cusp.model.yaml`:
 
 ```yaml
 name: cusp
@@ -26,10 +26,10 @@ equations:
   x: h + r*x - x^3
 ```
 
-`examples/params/cusp.toml` continues in `h` and follows the folds in `r`:
+`examples/cusp/cusp.settings.toml` continues in `h` and follows the folds in `r`:
 
 ```toml
-model = "../models/cusp.yaml"
+model = "cusp.model.yaml"
 
 [continuation]
 param1 = "h"
@@ -45,7 +45,7 @@ periodic_orbits = false
 ## Continue
 
 ```
-$ make continue PARAMS=examples/params/cusp.toml
+$ make continue PARAMS=examples/cusp/cusp.settings.toml
 == Equilibrium branches: 1
   branch 1: F2 fold at h = 0.3849
   branch 1: F1 fold at h = -0.3849

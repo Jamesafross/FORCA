@@ -179,7 +179,7 @@ function _add_options!(overrides, options, spec, settings)
     return overrides
 end
 
-# Words left over: the name for `bank add`, the file for `bank import`, then a parameter
+# Words left over: the name for `bank add`, the file for `bank import`, then a settings
 # file
 function _use_other_words!(overrides, W::Words, cmd, mode)
     words = W.others
@@ -199,13 +199,13 @@ function _use_other_words!(overrides, W::Words, cmd, mode)
         if isnothing(path)
             endswith(w, ".toml") && need_params(w)
             usage_error(
-                "\"$w\" is not a mode of forca $cmd or a parameter file.",
+                "\"$w\" is not a mode of forca $cmd or a settings file.",
                 suggest(w, vcat(filter(!isempty, mode_names(cmd)), first.(param_files()))),
                 " `forca $cmd --help` shows what it takes.",
             )
         end
         haskey(W.common, "params") &&
-            usage_error("Two parameter files given: $(W.common["params"]) and $w.")
+            usage_error("Two settings files given: $(W.common["params"]) and $w.")
         W.common["params"] = path
     end
     return overrides
@@ -216,7 +216,7 @@ end
 
 Turn the arguments of `forca <command> …` into a [`Run`](@ref). In any order:
 
-- the mode (`space`), a parameter set (`turing:1`, `bank:name`), a parameter
+- the mode (`space`), a parameter set (`turing:1`, `bank:name`), a settings
   file (path or name)
 - `name=value`: a model parameter; `section.key=value`: any setting
 - `--option value` / `--option=value`: a setting of this command;
@@ -271,7 +271,7 @@ function parse_args(args; state=load_state())
         return Run(;
             command=cmd,
             mode,
-            params=last_sim["params"],
+            params=moved_file(last_sim["params"]),
             results=last_sim["results"],
             debug,
             replayed=true,
@@ -303,13 +303,13 @@ function normalise(overrides)
 end
 
 """
-The parameter file used when none is given: the one of `forca use`, else
+The settings file used when none is given: the one of `forca use`, else
 params/default.toml.
 """
 function current_params(state=load_state())
-    path = get(state, "params", joinpath(ROOT, "params", "default.toml"))
+    path = moved_file(get(state, "params", joinpath(ROOT, "params", "default.toml")))
     isfile(path) || usage_error(
-        "The remembered parameter file is gone: $path\nChoose another with  forca use FILE",
+        "The remembered settings file is gone: $path\nChoose another with  forca use FILE",
     )
     return path
 end
@@ -346,20 +346,25 @@ end
 """
     use(args; io = stdout, file = state_file())
 
-`forca use FILE`: remember the parameter file for the next commands.
+`forca use FILE`: remember the settings file for the next commands.
 `forca use`: show it, and the files that come with Forca.
 """
 function use(args; io=stdout, file=state_file())
     state = load_state(file)
-    length(args) <= 1 || usage_error("forca use takes one parameter file.")
+    length(args) <= 1 || usage_error("forca use takes one settings file.")
     if isempty(args)
-        current = get(state, "params", joinpath(ROOT, "params", "default.toml"))
-        println(io, "Parameter file: ", current, isfile(current) ? "" : "  (gone!)")
+        current = moved_file(get(state, "params", joinpath(ROOT, "params", "default.toml")))
+        println(io, "Settings file: ", current, isfile(current) ? "" : "  (gone!)")
         println(io, "\nChange it with  forca use NAME  (or a path to your own .toml file):")
         folder = ""
         for (name, path) in param_files()
-            dirname(path) == folder || println(io, "  ", relpath(dirname(path), ROOT), ":")
-            folder = dirname(path)
+            # one heading for all the examples, and one for each project
+            now = dirname(path)
+            if dirname(now) == joinpath(ROOT, "examples")
+                now = dirname(now)
+            end
+            now == folder || println(io, "  ", relpath(now, ROOT), ":")
+            folder = now
             println(io, "    ", name)
         end
         return nothing
@@ -367,5 +372,5 @@ function use(args; io=stdout, file=state_file())
     path = need_params(args[1])
     state["params"] = path
     save_state(state, file)
-    return println(io, "Parameter file: ", path, "\nResults go to:  ", results_root(path))
+    return println(io, "Settings file: ", path, "\nResults go to:  ", results_root(path))
 end

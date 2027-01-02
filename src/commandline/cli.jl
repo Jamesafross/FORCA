@@ -3,7 +3,7 @@
 #
 #   forca sim turing:1 --2d --gif --t-end 3000
 #
-# into what `Forca.main` takes (command, mode, parameter file, overrides).
+# into what `Forca.main` takes (command, mode, settings file, overrides).
 # Only the standard library is used here, so scripts/forca_args.jl can load
 # this file alone: help, `forca use` and mistakes answer at once, before Forca
 # and its packages are loaded.
@@ -11,7 +11,7 @@
 """
     Forca.CLI
 
-The arguments, help and remembered parameter file of the `forca` command.
+The arguments, help and remembered settings file of the `forca` command.
 """
 module CLI
 
@@ -53,7 +53,7 @@ function forca_message(msg)
         " (same PARAMS and SET)" => " with the same options",
         "with the same PARAMS / SET" => "with the same options",
         "with the same PARAMS and SET" => "with the same options",
-        "with the same PARAMS" => "with the same parameter file",
+        "with the same PARAMS" => "with the same settings file",
     )
 end
 

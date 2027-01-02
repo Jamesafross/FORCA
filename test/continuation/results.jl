@@ -3,9 +3,7 @@
 @testset "results as a dictionary and JSON" begin
     # steady states and cycles: x² + y² = μ, period 2π
     cfg = load_config(
-        joinpath(ROOT, "examples", "params", "hopf.toml");
-        results_root=mktempdir(),
-        overrides=["continuation.param2="],
+        settings_file("hopf"); results_root=mktempdir(), overrides=["continuation.param2="]
     )
     d = check_results(run_continuation(cfg))
     @test isequal(load_results(results_dir(cfg, "continuation")), d)
@@ -26,11 +24,7 @@
     @test c["period"][end] ≈ 2π rtol = 1e-4
     # two parameters: the folds of the cusp, 27h² = 4r³
     d = check_results(
-        run_continuation(
-            load_config(
-                joinpath(ROOT, "examples", "params", "cusp.toml"); results_root=mktempdir()
-            ),
-        ),
+        run_continuation(load_config(settings_file("cusp"); results_root=mktempdir()))
     )
     @test d["param2_name"] == "r" &&
         d["curve_points"]["CP1"]["type"] == "cusp" &&

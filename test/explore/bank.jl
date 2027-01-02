@@ -55,16 +55,7 @@
         joinpath(dir, "bank.toml"),
         Dict(
             "example" => Dict{String,Any}(
-                "model" => relpath(
-                    joinpath(
-                        ROOT,
-                        "projects",
-                        "example-neural-field",
-                        "models",
-                        "gap-ii.yaml",
-                    ),
-                    dir,
-                ),
+                "model" => relpath(model_file("gap-ii"), dir),
                 "label" => "x",
                 "note" => "",
                 "parameters" => Dict("etaE" => 1.25),
@@ -139,11 +130,11 @@
     use_bank_entry!(cfg2, "mine")
     @test model_params(cfg2).etaE == 3.5 && cfg2["_model"].name == "gap-ii"
     # the project's shared bank loads and its sets are usable
-    nfcfg = load_config(joinpath(NF, "params", "neural-field-turing.toml"))
+    nfcfg = load_config(settings_file("neural-field-turing"))
     for (name, entry) in load_bank(shared_bank_file(nfcfg))
         c = deepcopy(nfcfg)
         use_bank_entry!(c, name)
         # each set brings its own model
-        @test c["_model"].name == first(splitext(basename(entry["model"])))
+        @test c["_model"].name == Forca.CLI.short_name(entry["model"])
     end
 end

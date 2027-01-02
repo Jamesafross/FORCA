@@ -140,7 +140,7 @@ Instead of a `length`, `region: outline.csv` gives a map-shaped domain
 side, and `boundary` holds all along the outline (`neumann` or `dirichlet`).
 
 `points` and `boundary` can be changed in the `[space]` section of the
-parameter file.
+settings file.
 """
 struct SpaceSpec
     length::Union{Symbol,Float64}

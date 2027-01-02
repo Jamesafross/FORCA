@@ -29,7 +29,7 @@ One command simulates every model in space, in 1D or 2D. The model file decides 
 
 Both take their settings from `[simulate_space]` and save in `results/<name>/simulate_space/`.
 A setting that the model does not use, such as `n_x` for a PDE, is an error on the
-command line and is left out if it stands in the parameter file, so one file can serve several models.
+command line and is left out if it stands in the settings file, so one file can serve several models.
 
 ## Neural field on a ring
 
@@ -149,7 +149,7 @@ Plots and animation:
   the plot settings do not change the results folder.
 
 `set = "turing:1"` simulates set 1 of that label from the newest
-`sets_by_regime.toml` of this parameter file (`sets_file` names another),
+`sets_by_regime.toml` of this settings file (`sets_file` names another),
 starting from the steady state that gave it the label. Unknown
 `[simulate_space]` settings are an error.
 
@@ -163,7 +163,7 @@ forca compare turing:1 neural-field-turing --2d --vary sigmaIE --factors 0.8,1,1
 simulates one set at each of the values of one parameter and draws the runs side
 by side: a column per value, a row per variable, and one colour scale along each
 row. (`make sim MODE=compare SET="compare.vary=etaI compare.values=[0,0.4,0.8]"`
-does the same, and a `[compare]` section in the parameter file sets defaults.)
+does the same, and a `[compare]` section in the settings file sets defaults.)
 It works in 1D and in 2D, with the options of `forca sim`.
 
 All runs share the domain, the grid and the starting noise. Each starts from the
@@ -191,7 +191,7 @@ The set itself is simulated only once.
 
 `all` takes every parameter of the model except those that are 0 or infinite in
 the set, which no factor changes. Give such a parameter, or one with a limited
-range, its own values in the parameter file; the set's own value is added to them:
+range, its own values in the settings file; the set's own value is added to them:
 
 ```toml
 [compare]

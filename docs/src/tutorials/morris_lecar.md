@@ -20,7 +20,7 @@ spans hundreds of units.
 
 ## Model file: many parameters, several expressions
 
-`examples/models/morris-lecar.yaml`:
+`examples/morris-lecar/morris-lecar.model.yaml`:
 
 ```yaml
 name: morris-lecar
@@ -54,12 +54,12 @@ equations:
 Expressions can use earlier expressions and any function from the list in
 [Model files](../model_files.md) (`tanh`, `cosh`, `exp`, …).
 
-## Parameter file: step sizes
+## Settings file: step sizes
 
-`examples/params/morris-lecar.toml`:
+`examples/morris-lecar/morris-lecar.settings.toml`:
 
 ```toml
-model = "../models/morris-lecar.yaml"
+model = "morris-lecar.model.yaml"
 
 [continuation]
 param1 = "I"
@@ -89,7 +89,7 @@ raise `max_steps_po` or `dsmax_po` a little at a time.
 ## Continue
 
 ```
-$ make continue PARAMS=examples/params/morris-lecar.toml
+$ make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml
 == Equilibrium branches: 1
   branch 1: H1 hopf at I = 93.8576  (ω ≈ 0.07978)
   branch 1: H2 hopf at I = 212.019  (ω ≈ 0.1486)
@@ -123,7 +123,7 @@ This is the classic picture of a class II neuron:
 ## Simulate repetitive firing
 
 ```
-$ make sim PARAMS=examples/params/morris-lecar.toml SET="I=150.0"
+$ make sim PARAMS=examples/morris-lecar/morris-lecar.settings.toml SET="I=150.0"
 Leading eigenvalue λ = 0.26387 +0i (predicted growth rate 0.2639)
 Final 500 time units: V in [-42.54, 35.26]
 Oscillating: amplitude(V) = 77.8, period ≈ 66.17

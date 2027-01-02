@@ -516,12 +516,12 @@ can_redraw(result) = result isa Tuple && first(result) isa Union{NamedTuple,Shee
 """
     find_regime_sets(cfg)
 
-The sets_by_regime.toml files written for this parameter file by `make
+The sets_by_regime.toml files written for this settings file by `make
 explore MODE=sample` or `MODE=simulate`, newest first: results/<name>*/
 sample/ and sim_sample/ (any overrides).
 """
 function find_regime_sets(cfg::AbstractDict)
-    base = splitext(basename(cfg["_source"]))[1]
+    base = CLI.short_name(cfg["_source"])
     root = cfg["_results_root"]
     isdir(root) || return String[]
     files = String[]
@@ -538,7 +538,7 @@ end
 
 Parameter values of set `spec` = "label:number" (e.g. "turing_hopf:3",
 numbered from 1 in file order) from `simulate_space.sets_file`, or else the
-newest sets_by_regime.toml of this parameter file ([`find_regime_sets`](@ref)).
+newest sets_by_regime.toml of this settings file ([`find_regime_sets`](@ref)).
 Returns `(values, label, number, file)`.
 """
 function pick_regime_set(cfg::AbstractDict, spec)
@@ -551,7 +551,7 @@ function pick_regime_set(cfg::AbstractDict, spec)
     if isempty(file)
         found = find_regime_sets(cfg)
         isempty(found) && error(
-            "No sets_by_regime.toml for this parameter file under $(cfg["_results_root"]): " *
+            "No sets_by_regime.toml for this settings file under $(cfg["_results_root"]): " *
             "run make explore MODE=sample first, or give simulate_space.sets_file=path",
         )
         file = first(found)
@@ -601,7 +601,7 @@ function labelled_state(
     return best
 end
 
-# The parameter set of `simulate_space.set` ("" = the parameter file's own values),
+# The parameter set of `simulate_space.set` ("" = the settings file's own values),
 # printed: (; m, p, fs, state, spec, bank), `state` the steady state its label belongs to
 function field_simulation_set!(cfg::AbstractDict, sc::AbstractDict, steady)
     m, p, fs = cfg["_model"], model_params(cfg), field_settings(cfg)

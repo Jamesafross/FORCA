@@ -1,0 +1,37 @@
+# The model: its equations, and the default values of its parameters.
+#
+# The diffusive delayed logistic equation on an interval with hostile
+# (Dirichlet) boundaries: a spatially extended DDE.
+#
+#   ∂u/∂t = D ∂²u/∂x² + r u (1 - u(t - tau)),   u = 0 at x = 0, L
+#
+# For r above the first Dirichlet eigenvalue D π²/L² a positive,
+# non-homogeneous steady state exists; as the delay grows it loses
+# stability in a Hopf bifurcation (Busenberg & Huang, J. Differential
+# Equations 124, 1996): the population oscillates in time while keeping
+# its spatial profile.
+#   make continue PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.settings.toml
+name: diffusive-logistic-delay
+description: "delayed logistic growth with diffusion (spatial DDE)"
+
+parameters:
+  r: 1.0
+  D: 0.1
+  tau: 1.0
+  L: 3.0
+
+variables:
+  u:
+    range: [0.01, 2.0]
+    positive: true
+
+equations:
+  u: r*u*(1 - u(t - tau))
+
+diffusion:
+  u: D
+
+space:
+  length: L
+  points: 30
+  boundary: dirichlet

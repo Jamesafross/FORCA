@@ -3,9 +3,9 @@
 
 const EXAMPLES = """
 Examples:
-  forca use neural-field-turing           use this parameter file from now on
+  forca use neural-field-turing           use this settings file from now on
   forca check                             its steady states
-  forca continue morris-lecar             another parameter file, just this once
+  forca continue morris-lecar             another settings file, just this once
   forca explore --n 2000                  sample parameter space
   forca explore --2d --static             the same in 2D, and simulate which Turing sets stay static
   forca sim turing:1 --2d --gif           simulate the first Turing set found, in 2D
@@ -22,13 +22,13 @@ Examples:
 function print_help(io=stdout)
     println(
         io,
-        "forca <command> [mode] [set] [parameter file] [name=value …] [--option value …]\n",
+        "forca <command> [mode] [set] [settings file] [name=value …] [--option value …]\n",
     )
     println(
         io,
         "  ",
         rpad("use [FILE]", 15),
-        "choose the parameter file for the next commands; alone: show it",
+        "choose the settings file for the next commands; alone: show it",
     )
     for (cmd, (summary, _, modes)) in COMMANDS
         println(
@@ -69,7 +69,7 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
         cmd,
         several ? " [mode]" : "",
         takes_set ? " [set]" : "",
-        " [parameter file] [name=value …] [--option value …]\n\n",
+        " [settings file] [name=value …] [--option value …]\n\n",
         summary,
     )
     if several
@@ -132,15 +132,15 @@ function print_help(cmd::AbstractString, mode=nothing; io=stdout)
     println(io, "\nEvery command:")
     println(
         io,
-        "  -p, --params FILE       parameter file for this run (default: the one of `forca use`)",
+        "  -p, --params FILE       settings file for this run (default: the one of `forca use`)",
     )
     println(io, "  -m, --model NAME        another model")
     println(io, "  -o, --results FOLDER    where to save results")
     println(io, "  --threads N             Julia threads (default: all)")
-    println(io, "  --section.key value     any other setting of the parameter file")
+    println(io, "  --section.key value     any other setting of the settings file")
     println(io, "  --debug                 full error messages")
     return println(
         io,
-        "\nAn on/off option is --gif or --no-gif; a list is a,b. [value]: the one in params/default.toml,\nwhich documents every setting; your own parameter file may have another.",
+        "\nAn on/off option is --gif or --no-gif; a list is a,b. [value]: the one in params/default.toml,\nwhich documents every setting; your own settings file may have another.",
     )
 end

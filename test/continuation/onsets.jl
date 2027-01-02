@@ -18,9 +18,7 @@
 
     # a Turing–Hopf onset: the solved point satisfies Re λ = 0 at a maximum over
     # continuous k
-    cfg = load_config(
-        joinpath(NF, "params", "neural-field-shunting.toml"); overrides=["etaE=0.4"]
-    )
+    cfg = load_config(settings_file("neural-field-shunting"); overrides=["etaE=0.4"])
     m, p = cfg["_model"], model_params(cfg)
     L = field_level(m, field_settings(cfg))
     states = Forca.level_states(L, p)
@@ -51,10 +49,7 @@ end
     dir = mktempdir()
     pf = joinpath(dir, "shunting.toml")
     write_param_file(
-        load_config(
-            joinpath(NF, "params", "neural-field-shunting.toml"); overrides=["etaE=0.4"]
-        ),
-        pf,
+        load_config(settings_file("neural-field-shunting"); overrides=["etaE=0.4"]), pf
     )
     cfg = load_config(pf; results_root=joinpath(dir, "results"))
     bank_add!(cfg; name="waves")
@@ -81,7 +76,7 @@ end
 @testset "exact onsets use the dimension of the field" begin
     onset(dim) = begin
         cfg = load_config(
-            joinpath(NF, "params", "neural-field-shunting.toml");
+            settings_file("neural-field-shunting");
             overrides=[
                 "field.dimension=$dim", "etaE=0.4", "field.k_max=4.0", "field.n_k=30"
             ],
@@ -110,7 +105,7 @@ end
     # near etaE = -2 the uniform state climbs steeply, and the branch takes steps that
     # Newton cannot follow at once
     cfg = load_config(
-        joinpath(NF, "params", "neural-field-sweep.toml");
+        settings_file("neural-field-sweep");
         overrides=["continuation.set=bank:hysteresis", "field.n_k=60"],
     )
     m, p, L, u = Forca.load_set(cfg, "continuation")

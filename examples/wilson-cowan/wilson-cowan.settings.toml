@@ -1,0 +1,23 @@
+# Settings for the model in wilson-cowan.model.yaml: what the forca commands do with it.
+#
+# Wilson–Cowan: continue in the input P to the excitatory cells, then follow
+# the fold and Hopf curves in (P, Q).   forca continue wilson-cowan
+model = "wilson-cowan.model.yaml"
+
+[continuation]
+param1 = "P"
+range1 = [0.0, 2.5]
+param2 = "Q"
+range2 = [-2.0, 1.0]
+n_seeds = 7
+dsmax = 0.02
+dsmax_po = 0.02
+switch_at_codim2 = false   # the Hopf curve already runs into its BT point
+
+[diagram]
+y = "E"
+
+[simulate]
+t_end = 100.0
+t_plot = 100.0
+save_every = 0.05

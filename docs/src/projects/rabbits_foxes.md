@@ -1,7 +1,7 @@
 # [An example project: rabbits and foxes](@id project_rabbits_foxes)
 
 This page goes through a complete, small Forca project: one model file and one
-parameter file, for two animals. At the end you copy it and turn it into your
+settings file, for two animals. At the end you copy it and turn it into your
 own. It needs Forca installed with `make setup` and `make install`
 ([Getting started](../getting_started.md)).
 
@@ -23,11 +23,11 @@ at the rate ``m``. The question is when the foxes die out.
 ```
 projects/example-rabbits-foxes/
   README.md
-  models/rabbits-foxes.yaml       the equations
-  params/rabbits-foxes.toml       parameter values, and what to do with them
+  rabbits-foxes.model.yaml        the equations
+  rabbits-foxes.settings.toml     parameter values, and what to do with them
 ```
 
-`models/rabbits-foxes.yaml` is the model:
+`rabbits-foxes.model.yaml` is the model:
 
 ```yaml
 name: rabbits-foxes
@@ -48,11 +48,11 @@ equations:
 
 `[0.0, 1.5]` is where Forca looks for steady states.
 
-`params/rabbits-foxes.toml` says which model to use and holds the settings of
+`rabbits-foxes.settings.toml` says which model to use and holds the settings of
 each command, one section per command:
 
 ```toml
-model = "../models/rabbits-foxes.yaml"
+model = "rabbits-foxes.model.yaml"
 
 [parameters]             # replace the defaults of the model file
 m = 0.2
@@ -76,7 +76,7 @@ t_plot = 150.0
 
 ```
 $ forca use rabbits-foxes
-Parameter file: …/projects/example-rabbits-foxes/params/rabbits-foxes.toml
+Settings file: …/projects/example-rabbits-foxes/rabbits-foxes.settings.toml
 Results go to:  …/results
 ```
 
@@ -164,7 +164,7 @@ Settled to a steady state: R = 0.2
 
 ## Where the results are
 
-Each run has its own folder, named after the parameter file and what you
+Each run has its own folder, named after the settings file and what you
 changed:
 
 ```
@@ -175,7 +175,7 @@ results/
 ```
 
 Each also holds `params_used.toml`, the complete settings of that run. It is a
-parameter file itself, so `forca sim -p …/params_used.toml` repeats the run.
+settings file itself, so `forca sim -p …/params_used.toml` repeats the run.
 
 ## Make it your own
 
@@ -184,27 +184,27 @@ Copy the folder to wherever you keep your work, and rename the two files:
 ```
 cp -r projects/example-rabbits-foxes ~/lake
 cd ~/lake
-mv models/rabbits-foxes.yaml models/lake.yaml
-mv params/rabbits-foxes.toml params/lake.toml
+mv rabbits-foxes.model.yaml lake.model.yaml
+mv rabbits-foxes.settings.toml lake.settings.toml
 ```
 
-1. In `models/lake.yaml`, write your own `parameters`, `variables` and
+1. In `lake.model.yaml`, write your own `parameters`, `variables` and
    `equations`.
-2. In `params/lake.toml`, change the `model` line to `"../models/lake.yaml"`,
+2. In `lake.settings.toml`, change the `model` line to `"lake.model.yaml"`,
    and set `param1` and `range1` to the parameter you want to vary. Remove the
    `[diagram]` section and the `initial` line, or change them to fit your
    variables. Without `initial`, a simulation starts next to a steady state.
 3. Choose it and check it:
 
 ```
-forca use ~/lake/params/lake.toml
+forca use ~/lake/lake.settings.toml
 forca check
 ```
 
-The results of a project outside the Forca folder go next to its parameter
-file, here `~/lake/params/results/`.
+The results of a project outside the Forca folder go next to its settings
+file, here `~/lake/results/`.
 
-[Model files](../model_files.md) and [The parameter file](../parameters.md)
+[Model files](../model_files.md) and [The settings file](../parameters.md)
 list everything the two files can hold.
 
 Next: [rabbits and foxes in space](@ref project_rabbits_foxes_space). In this

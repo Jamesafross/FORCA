@@ -1,0 +1,44 @@
+# The model: its equations, and the default values of its parameters.
+#
+# The Brusselator reaction–diffusion system: the textbook Turing pattern.
+#
+#   ∂u/∂t = a - (b + 1) u + u² v + Du ∂²u/∂x²
+#   ∂v/∂t = b u - u² v           + Dv ∂²v/∂x²
+#
+# The homogeneous state (a, b/a) has a Turing instability at
+# b = (1 + a √(Du/Dv))² (≈ 2.91 here), with wavenumber k² = a/√(Du Dv),
+# and a Hopf instability at b = 1 + a² = 5.
+#   make continue PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+#   make sim MODE=space PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+name: brusselator-turing
+description: "Brusselator with diffusion (PDE; Turing patterns)"
+
+parameters:
+  a: 2.0
+  b: 3.2
+  Du: 1.0
+  Dv: 8.0
+  L: 20.0      # domain length
+
+variables:
+  u:
+    range: [0.01, 10.0]
+    positive: true
+  v:
+    range: [0.01, 10.0]
+    positive: true
+
+equations:
+  u: a - (b + 1)*u + u^2*v
+  v: b*u - u^2*v
+
+diffusion:
+  u: Du
+  v: Dv
+
+space:
+  length: L
+  points: 80
+  boundary: neumann
+
+record: [u, v]

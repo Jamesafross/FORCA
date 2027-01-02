@@ -1,0 +1,30 @@
+# Settings for the model in brusselator-turing.model.yaml: what the forca commands do with it.
+#
+# Brusselator: Turing bifurcation of the homogeneous state at b ≈ 2.91 and
+# the branches of patterns that start there.
+#   make check    PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+#   make continue PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+#   make sim MODE=space PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+model = "brusselator-turing.model.yaml"
+
+[parameters]
+b = 2.5
+
+[continuation]
+param1 = "b"
+range1 = [2.5, 3.4]
+ds = 0.002
+dsmax = 0.005
+max_steps = 600
+
+[space]               # override the model file's grid
+points = 80
+boundary = "neumann"
+max_patterns = 2
+max_steps_pattern = 150
+
+[simulate]
+t_end = 300.0
+save_every = 1.0
+perturb = "random"
+amplitude = 0.01

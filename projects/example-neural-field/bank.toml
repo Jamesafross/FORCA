@@ -1,0 +1,92 @@
+# Parameter-set bank (Forca). One table per set; edit the notes freely.
+# Simulate one: forca sim bank:<name> neural-field-turing
+
+[stripes]
+added = "2026-12-30"
+label = "turing"
+model = "gap-ii.model.yaml"
+note = "Static stripes on a ring, holes in 2D. The uniform state becomes stable again at etaE = 6.452; the stripes survive beyond that."
+runs = []
+source = "found by sampling neural-field-turing"
+
+    [stripes.parameters]
+    DeltaE = 0.947
+    DeltaI = 1.2
+    alphaEE = 0.605
+    alphaEI = 0.697
+    alphaIE = 0.575
+    alphaII = 0.481
+    c = 6.724
+    etaE = 4.544
+    etaI = -4.321
+    kappaEE = 32.651
+    kappaEI = -25.568
+    kappaIE = 23.137
+    kappaII = -11.635
+    kappavI = 0.121
+    sigmaEE = 1.678
+    sigmaEI = 0.904
+    sigmaIE = 6.489
+    sigmaII = 0.886
+    tauE = 0.782
+    tauI = 0.765
+
+[front]
+added = "2026-12-30"
+label = "stable"
+model = "gap-ii.model.yaml"
+note = "Two stable uniform states, a quiet and an active one (RE 0.055 and 1.61), with an unstable one between them. Start the middle in the active one to get a front: --patch-state 3."
+runs = []
+source = "random search of gap-ii for sets with two stable uniform states"
+
+    [front.parameters]
+    DeltaE = 1.0
+    DeltaI = 0.5
+    alphaEE = 0.6
+    alphaEI = 0.6
+    alphaIE = 0.4
+    alphaII = 0.5
+    c = 8.0
+    etaE = -9.5
+    etaI = -7.4
+    kappaEE = 24.3
+    kappaEI = -6.0
+    kappaIE = 11.3
+    kappaII = -9.1
+    kappavI = 0.2
+    sigmaEE = 1.5
+    sigmaEI = 1.0
+    sigmaIE = 2.5
+    sigmaII = 0.5
+    tauE = 1.0
+    tauI = 1.0
+
+[hysteresis]
+added = "2026-12-31"
+label = "turing"
+model = "gap-ii.model.yaml"
+note = "Stripes, from the tutorial From a sweep to bifurcations. Along etaE: Turing points at -2.202 and 3.408, Hopf points at -2.018 and 0.577, and stripes next to a stable uniform state at both ends."
+runs = []
+source = "found by sampling neural-field-sweep (turing:1)"
+
+    [hysteresis.parameters]
+    DeltaE = 1.0
+    DeltaI = 1.0
+    alphaEE = 0.5
+    alphaEI = 0.6
+    alphaIE = 0.5
+    alphaII = 0.5
+    c = 8.0
+    etaE = 1.621
+    etaI = -2.953
+    kappaEE = 25.0
+    kappaEI = -20.0
+    kappaIE = 21.341
+    kappaII = -10.0
+    kappavI = 0.421
+    sigmaEE = 1.5
+    sigmaEI = 1.0
+    sigmaIE = 7.844
+    sigmaII = 1.0
+    tauE = 1.0
+    tauI = 1.0

@@ -23,7 +23,7 @@
 # system is an ODE (or DDE) of size n × points, with an exact sparse
 # Jacobian assembled from the model's symbolic local Jacobian, so it can be
 # continued with BifurcationKit (homogeneous states, Turing bifurcations,
-# branches of patterns) and simulated with the same parameter file.
+# branches of patterns) and simulated with the same settings file.
 
 """
     SpaceGrid
@@ -180,7 +180,7 @@ end
 
 The grid of PDE model `m` on the unit domain (the Laplacian is scaled by
 1/L² at run time, see [`domain_length`](@ref)), from the model's `space` section; `points`,
-`boundary` and `dimensions` override it (from the `[space]` section of the parameter file).
+`boundary` and `dimensions` override it (from the `[space]` section of the settings file).
 """
 function space_grid(
     m::Model, p::Parameters; points=nothing, boundary=nothing, dimensions=nothing

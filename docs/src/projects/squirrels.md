@@ -21,7 +21,7 @@ question is when the two can share a wood.
 
 ## The two files
 
-`projects/example-squirrels/models/squirrels.yaml`:
+`projects/example-squirrels/squirrels.model.yaml`:
 
 ```yaml
 name: squirrels
@@ -45,10 +45,10 @@ The values are those of table 1 of
 [arXiv:2304.10383](https://arxiv.org/abs/2304.10383), a model of the squirrels
 of Scotland, which took them from field studies.
 
-`projects/example-squirrels/params/squirrels.toml`:
+`projects/example-squirrels/squirrels.settings.toml`:
 
 ```toml
-model = "../models/squirrels.yaml"
+model = "squirrels.model.yaml"
 
 [parameters]             # replace the defaults of the model file
 c_G = 1.65

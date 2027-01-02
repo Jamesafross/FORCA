@@ -5,16 +5,16 @@ another folder) and tells you if that folder is not on your PATH. The command
 then works from any folder, and follows this copy of Forca when you update it.
 
 ```
-forca <command> [mode] [set] [parameter file] [name=value …] [--option value …]
+forca <command> [mode] [set] [settings file] [name=value …] [--option value …]
 ```
 
 `forca help` lists the commands and `forca <command> --help` the options of one.
 
-## The parameter file
+## The settings file
 
 ```
 forca use neural-field-turing           # a file that comes with Forca, by name
-forca use ~/study/my-params.toml        # your own, by path
+forca use ~/study/my.settings.toml        # your own, by path
 forca use                               # which one is it? and the names to choose from
 ```
 
@@ -22,7 +22,7 @@ It is remembered until the next `forca use`. To use another just once, name it
 in the command: `forca continue morris-lecar` or `forca check -p file.toml`.
 
 Results go to `results/` in the Forca folder (or to the folder set as `FORCA_RESULTS`), whatever folder you are in. If
-the parameter file is your own and lives elsewhere, they go to `results/` next
+the settings file is your own and lives elsewhere, they go to `results/` next
 to it. `-o folder` chooses another place.
 
 ## Changing values

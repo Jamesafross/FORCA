@@ -35,17 +35,17 @@ rate and ``V_A`` the mean voltage:
 ``U_{AB}`` is the drive onto A from B, which arrives with a conduction delay.
 The gap junctions are ``\kappa_{v,I}``, `kappavI` in the files; E cells have none,
 ``\kappa_{v,E} = 0``. The model file is
-`projects/example-neural-field/models/gap-ii.yaml`, described in
+`projects/example-neural-field/gap-ii.model.yaml`, described in
 [Example: neural field models](@ref).
 
 ## Step 1: bounds
 
 Three things have to be decided: which parameters may vary and how far, what the
-others are, and where the variables may start. The first two are in the parameter
-file, `projects/example-neural-field/params/neural-field-sweep.toml`:
+others are, and where the variables may start. The first two are in the settings
+file, `projects/example-neural-field/neural-field-sweep.settings.toml`:
 
 ```toml
-model = "../models/gap-ii.yaml"
+model = "gap-ii.model.yaml"
 
 [parameters]             # fixed values, and starting values of the five below
 tauE = 1.0
@@ -158,7 +158,7 @@ label. The numbers change with the next sweep, so save what you want to keep in 
 
 ```
 $ forca bank add oscillation hopf:2 --note "the whole ring goes up and down together"
-Saved "oscillation" (hopf) in …/params/bank.local.toml
+Saved "oscillation" (hopf) in …/example-neural-field/bank.local.toml
 ```
 
 `turing:1` is the set that the rest of this tutorial follows. It comes with Forca, under
@@ -167,7 +167,7 @@ the name `bank:hysteresis`, so you can also start here without the sweep.
 ## Step 3: what does the field really do?
 
 A label says how a *small* disturbance starts to grow, not where it ends. For that,
-simulate. The starting condition is set in the same parameter file:
+simulate. The starting condition is set in the same settings file:
 
 ```toml
 [simulate_space]         # forca sim: starting condition and length
@@ -401,7 +401,7 @@ the diagram of step 6 is a horizontal cut through it at the height of the black 
 ## Things to try
 
 - Follow another parameter of the same set: `forca continue all bank:hysteresis --vary kappaIE --range 10,30`.
-- Do the same with your own model. Copy the parameter file, change `model` and the bounds,
+- Do the same with your own model. Copy the settings file, change `model` and the bounds,
   and start at step 2. [Your own projects](@ref) says where to put the files.
 - Continue from `bank:oscillation` instead. What happens to it when `sigmaIE` grows?
 

@@ -1,9 +1,9 @@
 # config.jl
-# The shared parameter file: one TOML file drives every command
+# The shared settings file: one TOML file drives every command
 # (continuation, simulation, field analysis, sampling, pipeline), so a
 # simulation always uses exactly the parameters of the diagram it checks.
 #
-#   model = "../models/fold.yaml"      # model file, relative to this file
+#   model = "fold.model.yaml"          # model file, relative to this file
 #   [parameters]                       # values that replace the model's defaults
 #   [continuation] [simulate] [field] [simulate_space] [sample] [sweep]
 #   [sensitivity] [instabilities] [pipeline]
@@ -11,7 +11,7 @@
 """
     load_config(path; overrides = String[], results_root = joinpath(pwd(), "results"))
 
-Read a TOML parameter file, apply `overrides`, and load its model.
+Read a TOML settings file, apply `overrides`, and load its model.
 Overrides look like `name=value` (a model parameter), `section.key=value`,
 or `model=path/to/model.yaml`. Values use TOML syntax, e.g. `mu=-0.5`,
 `continuation.range1=[-20.0,0.0]`, `field.kernel=gaussian`.
@@ -22,7 +22,8 @@ Returns a `Dict` with the file's sections, plus `"_model"` (the compiled
 function load_config(
     path::AbstractString; overrides=String[], results_root=joinpath(pwd(), "results")
 )
-    isfile(path) || error("Parameter file not found: $path")
+    path = CLI.moved_file(path)
+    isfile(path) || error("Settings file not found: $path")
     cfg = CLI.rename_sections!(TOML.parsefile(path))
     cfg["_source"] = abspath(path)
     cfg["_overrides"] = String[]
@@ -61,25 +62,27 @@ end
 """
     resolve_model_path(name, base_dir)
 
-Path of a model given in a parameter file or as `MODEL=...`: an existing
-path (relative to `base_dir` or the working directory), or the name of one
-of the models found by name: `examples/models/<name>.yaml`, or
-`<project>/models/<name>.yaml` ([`model_dirs`](@ref)).
+Path of a model given in a settings file or as `MODEL=...`: an existing
+path (relative to `base_dir` or the working directory), or the name of a model that comes
+with Forca or is in a project (`forca models` lists them).
 """
 function resolve_model_path(name, base_dir)
-    cands = [isabspath(name) ? name : joinpath(base_dir, name), name]
-    for d in model_dirs()
-        push!(cands, joinpath(d, name), joinpath(d, name * ".yaml"))
+    paths = unique([isabspath(name) ? name : joinpath(base_dir, name), name])
+    for path in CLI.moved_file.(paths)
+        isfile(path) && return abspath(path)
     end
-    i = findfirst(isfile, cands)
-    isnothing(i) &&
-        error("Model '$name' not found (looked for $(join(unique(cands), ", ")))")
-    return abspath(cands[i])
+    models = CLI.model_files()
+    i = findfirst(((known, file),) -> name in (known, basename(file)), models)
+    isnothing(i) && error(
+        "Model '$name' not found: no file $(join(paths, " or ")), and no model of that " *
+        "name (`forca models` lists them)",
+    )
+    return last(models[i])
 end
 
 function _load_model!(cfg::AbstractDict)
     haskey(cfg, "model") ||
-        error("The parameter file has no `model = \"...\"` line naming the model file")
+        error("The settings file has no `model = \"...\"` line naming the model file")
     path = resolve_model_path(cfg["model"], dirname(cfg["_source"]))
     f = get(cfg, "field", Dict{String,Any}())
     kernels = Dict{String,String}()
@@ -237,9 +240,9 @@ set_param(p::Parameters, name, value) = set(p, PropertyLens{Symbol(name)}(), val
 """
     results_dir(cfg, kind)
 
-`results/<parameter file name>[__<overrides>]/<kind>/` under the results
+`results/<settings file name>[__<overrides>]/<kind>/` under the results
 root (default: `results/` in the working directory). Writes
-`params_used.toml` there, a complete parameter file that reproduces the
+`params_used.toml` there, a complete settings file that reproduces the
 result when passed back in as PARAMS.
 """
 function results_dir(cfg::AbstractDict, kind)
@@ -251,7 +254,7 @@ end
 
 # The folder of results_dir, for the overrides as they are or as `rename` writes them
 function _results_path(cfg::AbstractDict, kind; rename=identity)
-    base = splitext(basename(cfg["_source"]))[1]
+    base = CLI.short_name(cfg["_source"])
     # plot options only change how results are drawn, not which results they are
     plot_only(o) =
         startswith(o, "diagram.") || any(
@@ -274,7 +277,7 @@ end
 """
     write_param_file(cfg, path; values = Dict())
 
-Save `cfg` as a complete parameter file, with `values` (parameter name =>
+Save `cfg` as a complete settings file, with `values` (parameter name =>
 value) written into `[parameters]`. The model path is stored as an absolute
 path so the file works from anywhere.
 """

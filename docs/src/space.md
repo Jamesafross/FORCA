@@ -46,7 +46,7 @@ space:
     u: 1.0
 ```
 
-`points`, `boundary` and `dimensions` can be changed from the parameter file
+`points`, `boundary` and `dimensions` can be changed from the settings file
 (`[space] points = 120`, or `SET="space.points=120"`).
 
 ### [Derivatives in the equations](@id derivatives_in_space)
@@ -151,7 +151,7 @@ of `true` and `false` ([`SpaceGrid`](@ref)).
 
 ### Releases, start time and GIFs
 
-The settings of `make sim MODE=space` are in a section of the parameter file (`t_end`,
+The settings of `make sim MODE=space` are in a section of the settings file (`t_end`,
 `save_every`, `initial` and the others of `[simulate]` can be given here too, and then win):
 
 ```toml
@@ -223,9 +223,9 @@ Turing point is the smallest b(q) = (1 + Du q)(a² + Dv q)/(Dv q) over the
 eigenvalues q of the discrete −∇²; Forca locates it to 1e-8.
 
 ```
-make check    PARAMS=examples/params/brusselator-turing.toml
-make continue PARAMS=examples/params/brusselator-turing.toml
-make sim MODE=space PARAMS=examples/params/brusselator-turing.toml SET="b=3.3"
+make check    PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+make continue PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml
+make sim MODE=space PARAMS=examples/brusselator-turing/brusselator-turing.settings.toml SET="b=3.3"
 ```
 
 ## Spatial DDEs
@@ -241,8 +241,8 @@ boundaries, whose positive profile loses stability in a Hopf bifurcation as
 the delay grows:
 
 ```
-make continue PARAMS=examples/params/diffusive-logistic-delay.toml
-make sim MODE=space PARAMS=examples/params/diffusive-logistic-delay.toml SET="tau=3.0"
+make continue PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.settings.toml
+make sim MODE=space PARAMS=examples/diffusive-logistic-delay/diffusive-logistic-delay.settings.toml SET="tau=3.0"
 ```
 
 **Neural fields with delays.** Neural field models (`field.inputs`) already
@@ -273,6 +273,6 @@ rightmost roots come from the same collocation and Newton steps
 the field on a ring with DelayDiffEq.
 
 ```
-make instabilities PARAMS=examples/params/delayed-neural-field.toml
-make sim MODE=space PARAMS=examples/params/delayed-neural-field.toml SET="kappa=4.0"
+make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml
+make sim MODE=space PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml SET="kappa=4.0"
 ```

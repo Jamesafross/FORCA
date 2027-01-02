@@ -322,7 +322,7 @@ end
     run_static(cfg)
 
 `make explore MODE=static` with `field.dimension = 2`: [`find_static_sets`](@ref)
-on the newest sets_by_regime.toml of this parameter file, without searching
+on the newest sets_by_regime.toml of this settings file, without searching
 again. `make explore MODE=sample` with `sample.static = true` does the same
 right after the search.
 """
@@ -341,7 +341,7 @@ function run_static(cfg::AbstractDict)
     )
     i = findfirst(on_sheet, files)
     isnothing(i) && error(
-        "No 2D search for this parameter file under $(cfg["_results_root"]): run make explore MODE=sample first, with field.dimension=2",
+        "No 2D search for this settings file under $(cfg["_results_root"]): run make explore MODE=sample first, with field.dimension=2",
     )
     println("Sets from ", files[i])
     return find_static_sets(cfg, files[i])

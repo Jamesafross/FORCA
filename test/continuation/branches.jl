@@ -3,7 +3,7 @@
 @testset "steady-state branches do not jump at a fold (Wilson–Cowan)" begin
     # Near the lower fold a step could converge to the upper steady state: the branch then
     # crossed the gap and reported Hopf points that are not there
-    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    cfg = load_config(settings_file("wilson-cowan"))
     m, settings = cfg["_model"], Forca.continuation_settings(cfg)
     kinds(b) = [s.type for s in b.specialpoint if s.type != :endpoint]
     # how often a branch passes the parameter value P
@@ -38,7 +38,7 @@ end
 
 @testset "no jumps at large steps, and sharp turns are followed" begin
     # At these steps a jump can be shorter than the step, so its length does not show it
-    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    cfg = load_config(settings_file("wilson-cowan"))
     m = cfg["_model"]
     settings = Forca.setproperties(Forca.continuation_settings(cfg); dsmax=0.1)
     for (change, n_hopf) in ((Q=0.0,) => 1, (Q=-0.5,) => 1, (Q=-0.1,) => 1, (Q=0.4,) => 2)
@@ -71,7 +71,7 @@ end
 end
 
 @testset "no bifurcation is lost in a step with two, or at the edge of the range" begin
-    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    cfg = load_config(settings_file("wilson-cowan"))
     m = cfg["_model"]
     for (change, bifurcations) in (
         # a fold and a Hopf point 3e-6 apart

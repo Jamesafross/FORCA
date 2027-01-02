@@ -59,7 +59,5 @@
         @test Forca._field_run_folder(cfg) == before
     end
 
-    @test_throws "has no space" run(
-        joinpath(ROOT, "examples", "params", "morris-lecar.toml")
-    )
+    @test_throws "has no space" run(settings_file("morris-lecar"))
 end

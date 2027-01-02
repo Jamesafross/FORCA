@@ -1,9 +1,9 @@
 # files.jl
-# What `forca` remembers between runs, where parameter files are found, the results folder,
+# What `forca` remembers between runs, where settings files are found, the results folder,
 # and suggestions for a mistyped name.
 
 """
-File with the remembered parameter file and last simulation in space
+File with the remembered settings file and last simulation in space
 (`~/.config/forca/state.toml`).
 """
 function state_file()
@@ -23,7 +23,7 @@ function save_state(state, file=state_file())
 end
 
 # --------------------------------------------------------------------------
-# Parameter files and the results folder
+# Settings files and the results folder
 
 """
     project_roots()
@@ -40,10 +40,7 @@ function project_roots()
     )
 end
 
-"""
-Every project, a folder with models/ and params/ in one of [`project_roots`](@ref); yours
-first.
-"""
+"Every project, a folder in one of [`project_roots`](@ref); yours first."
 function project_dirs()
     return [
         joinpath(root, p) for root in project_roots() for
@@ -51,35 +48,110 @@ function project_dirs()
     ]
 end
 
+"The folders of the examples that come with Forca, one for each model."
+function example_dirs()
+    return filter(isdir, readdir(joinpath(ROOT, "examples"); join=true))
+end
+
+"How the name of a model file ends: fold.model.yaml holds the model `fold`."
+const MODEL_ENDING = ".model.yaml"
+
+"How the name of a settings file ends: fold.settings.toml holds the settings `fold`."
+const SETTINGS_ENDING = ".settings.toml"
+
 """
-The parameter files found by name, as `name => path`: params/, examples/params/ and the
-params/ of every project.
+    short_name(file)
+
+What a model or settings file is called on the command line and in the names of its
+results: `fold` for fold.model.yaml and fold.settings.toml, and for fold.yaml and fold.toml.
 """
-function param_files()
-    dirs = [
-        joinpath(ROOT, "params");
-        joinpath(ROOT, "examples", "params");
-        joinpath.(project_dirs(), "params")
-    ]
-    out = Pair{String,String}[]
-    for d in filter(isdir, dirs), f in readdir(d)
-        endswith(f, ".toml") &&
-            !startswith(f, "bank") &&
-            push!(out, splitext(f)[1] => joinpath(d, f))
+function short_name(file)
+    name = basename(file)
+    for ending in (MODEL_ENDING, SETTINGS_ENDING)
+        endswith(name, ending) && return String(chopsuffix(name, ending))
     end
-    return out
+    return splitext(name)[1]
+end
+
+# The files of `folder` with this ending, then those of its subfolder `old` (models/ or
+# params/, where projects made for Forca 0.1 keep them) with the plain `extension`
+function _named_files(folder, ending, old, extension)
+    files = filter(endswith(ending), readdir(folder; join=true))
+    subfolder = joinpath(folder, old)
+    isdir(subfolder) &&
+        append!(files, filter(endswith(extension), readdir(subfolder; join=true)))
+    return files
+end
+
+_is_bank(file) = startswith(basename(file), "bank")
+
+"""
+The model files found by name, as `name => path`: those of the examples, then those of
+every project.
+"""
+function model_files()
+    return [
+        short_name(f) => f for folder in [example_dirs(); project_dirs()] for
+        f in _named_files(folder, MODEL_ENDING, "models", ".yaml")
+    ]
 end
 
 """
-Path of a parameter file given as a path, or by the name of one of [`param_files`](@ref);
+The settings files found by name, as `name => path`: params/default.toml, those of the
+examples, then those of every project.
+"""
+function param_files()
+    general = filter(endswith(".toml"), readdir(joinpath(ROOT, "params"); join=true))
+    others = [
+        f for folder in [example_dirs(); project_dirs()] for
+        f in _named_files(folder, SETTINGS_ENDING, "params", ".toml") if !_is_bank(f)
+    ]
+    return [short_name(f) => f for f in [general; others]]
+end
+
+"""
+    moved_file(path)
+
+`path`, or where that file is now if it is one of Forca's own that Forca 0.1 kept in
+examples/ or a project under models/ or params/. Such paths are in the saved settings of
+old runs, in parameter sets and in the state of `forca use`.
+"""
+function moved_file(path)
+    isfile(path) && return path
+    full = normpath(abspath(path))
+    folder = dirname(dirname(full))
+    dirname(folder) == joinpath(ROOT, "projects") ||
+        folder == joinpath(ROOT, "examples") ||
+        return path
+    kind = basename(dirname(full))
+    files = if kind == "models"
+        model_files()
+    elseif kind == "params"
+        param_files()
+    else
+        return path
+    end
+    name = short_name(full)
+    name = get(OLD_PARAM_FILES, name, name)
+    for (now, file) in files
+        now == name && startswith(file, joinpath(folder, "")) && return file
+    end
+    return path
+end
+
+"""
+Path of a settings file given as a path, or by the name of one of [`param_files`](@ref);
 `nothing` if there is none.
 """
 function find_params(name)
-    path = expanduser(name)
+    path = moved_file(expanduser(name))
     isfile(path) && endswith(path, ".toml") && return abspath(path)
+    if endswith(name, ".toml") && !occursin('/', name)
+        name = short_name(name)
+    end
     name = get(OLD_PARAM_FILES, name, name)
     for (nm, f) in param_files()
-        (name == nm || name == nm * ".toml") && return f
+        name == nm && return f
     end
     return nothing
 end
@@ -89,7 +161,7 @@ function need_params(name)
     isnothing(path) || return path
     names = first.(param_files())
     return usage_error(
-        "No parameter file \"$name\".",
+        "No settings file \"$name\".",
         suggest(name, names),
         "\n`forca use` lists the files that come with Forca; for your own, give the path to a .toml file.",
     )
@@ -98,10 +170,10 @@ end
 """
     results_root(params)
 
-Where results of parameter file `params` go, whatever folder the command
+Where results of settings file `params` go, whatever folder the command
 runs in: `results/` in the Forca folder for the files in it (as the make
 commands do from there) and in a project of `FORCA_PROJECTS`, else `results/` next to the
-parameter file. The environment variable `FORCA_RESULTS` names another folder than the one
+settings file. The environment variable `FORCA_RESULTS` names another folder than the one
 in the Forca folder. A file that is itself inside a results folder uses that folder.
 """
 function results_root(params)

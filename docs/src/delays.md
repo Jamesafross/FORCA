@@ -28,7 +28,7 @@ equations:
 - Each distinct delay expression is one delay of the model; `make check`
   lists them with their values.
 
-Nothing else changes: the same parameter file drives every command.
+Nothing else changes: the same settings file drives every command.
 
 ## What Forca does with a DDE
 
@@ -88,18 +88,18 @@ steady state kicked along the leading eigenvector, as for ODEs.
 | `delayed-neurons` | two neurons, three delays: Hopf points in the self-feedback delay, continued in the coupling |
 
 ```
-make check    PARAMS=examples/params/hutchinson.toml
-make continue PARAMS=examples/params/hutchinson.toml
-make sim      PARAMS=examples/params/hutchinson.toml SET="tau=2.0"
-make continue PARAMS=examples/params/delayed-neurons.toml
-make sim      PARAMS=examples/params/mackey-glass.toml SET="tau=17.0"
+make check    PARAMS=examples/hutchinson/hutchinson.settings.toml
+make continue PARAMS=examples/hutchinson/hutchinson.settings.toml
+make sim      PARAMS=examples/hutchinson/hutchinson.settings.toml SET="tau=2.0"
+make continue PARAMS=examples/delayed-neurons/delayed-neurons.settings.toml
+make sim      PARAMS=examples/mackey-glass/mackey-glass.settings.toml SET="tau=17.0"
 ```
 
 From Julia:
 
 ```julia
 using Forca
-m = load_model(joinpath(Forca.EXAMPLES_DIR, "models", "hutchinson.yaml"))
+m = load_model(joinpath(Forca.EXAMPLES_DIR, "hutchinson", "hutchinson.model.yaml"))
 p = model_params(m; tau = 1.6)
 u = find_steady_states(m, p)[1]
 λ, V = stability_eigen(u, m, p)          # rightmost roots and eigenvectors

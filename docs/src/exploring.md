@@ -77,7 +77,7 @@ stability within one step (1/`onset.n_steps` of the range, default 100) is
 missed.
 
 `results/<name>/onset/` has `onsets.csv` (all of them, with the steady
-state and the growth at `k_max`) and `onset_<parameter>.toml`, a parameter
+state and the growth at `k_max`) and `onset_<parameter>.toml`, a settings
 file sitting at that parameter's nearest bifurcation. Simulate just past it
 with
 
@@ -86,7 +86,7 @@ make sim MODE=space PARAMS=results/<name>/onset/onset_etaI.toml SET="etaI=<sligh
 ```
 
 With `SET="field.dimension=2"` the onsets are those in 2D, which in
-general differ from those in 1D (`neural-field-shunting.toml`: Turing–Hopf at etaE = 0.312 in
+general differ from those in 1D (`neural-field-shunting.settings.toml`: Turing–Hopf at etaE = 0.312 in
 1D, 0.454 in 2D). Labels such as `turing_hopf:3` belong to the
 dimension that was screened.
 
@@ -395,10 +395,10 @@ without screening again (`sample.file=…` names another). `MODE=sample` also wr
 
 ### Example ranges
 
-- `projects/example-neural-field/params/neural-field-sweep.toml`: `gap-ii` with five parameters free,
+- `projects/example-neural-field/neural-field-sweep.settings.toml`: `gap-ii` with five parameters free,
   used in [From a sweep to bifurcations](@ref tutorial_sweep)
-- `projects/example-neural-field/params/neural-field.toml`: `gap-ii` with four parameters free
-- `projects/example-neural-field/params/neural-field-turing.toml`: `gap-ii` with every parameter free, in
+- `projects/example-neural-field/neural-field.settings.toml`: `gap-ii` with four parameters free
+- `projects/example-neural-field/neural-field-turing.settings.toml`: `gap-ii` with every parameter free, in
   ranges where static Turing patterns are common (about 1 set in 30)
 
 ## Sweep: `make explore MODE=sweep`
@@ -418,7 +418,7 @@ or `-1` for no rounding. `make explore MODE=simulate` uses
 
 ## The set bank
 
-Sets worth keeping go in a bank, two TOML files next to the parameter file:
+Sets worth keeping go in a bank, two TOML files next to the settings file:
 `bank.local.toml` holds your own sets and the record of every run (git
 ignores it, so pulling never clashes with it; `[bank] file` names another),
 and `bank.toml` holds shared examples kept in the repository, which Forca
@@ -438,7 +438,7 @@ make sim MODE=space PARAMS=… SET="simulate_space.set=bank:chevrons simulate_sp
 ```
 
 `FROM=label:n` takes set n of that label from the newest
-`sets_by_regime.toml` of the parameter file, as `simulate_space.set` does.
+`sets_by_regime.toml` of the settings file, as `simulate_space.set` does.
 Simulating `bank:name` uses the set's model, kernels and parameters
 (parameter overrides in `SET` still apply on top), starts from the steady
 state with the set's label, and appends what happened (end state, dominant

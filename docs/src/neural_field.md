@@ -13,7 +13,7 @@ which Forca was extracted from.
 | `gap-all` | E–E, I–I, E–I (κv_EI = κv_IE) | current |
 | `gap-ii-conductance` | I–I | conductance (voltage shunts) |
 
-Four parameter files go with them: `neural-field` (the bulk Hopf of `gap-ii`), `neural-field-turing` (static Turing
+Four settings files go with them: `neural-field` (the bulk Hopf of `gap-ii`), `neural-field-turing` (static Turing
 patterns), `neural-field-sweep` (a wide search, step by step in
 [From a sweep to bifurcations](@ref tutorial_sweep)) and `neural-field-shunting` (Turing–Hopf waves of
 `gap-ii-conductance`). Their bank has the sets `stripes`, `front` and `hysteresis`.
@@ -41,7 +41,7 @@ continuation results were checked against the original hand-written code
 Bogdanov–Takens points). Values computed independently in Python are
 part of the test suite: the Hopf of `gap-ii` at `etaI ≈ −14.0206` with
 ω ≈ 3.991, and the Turing–Hopf onset of `gap-ii-conductance`
-(`neural-field-shunting.toml`) at `etaE ≈ 0.3126` with k ≈ 1.5, ω ≈ 0.141.
+(`neural-field-shunting.settings.toml`) at `etaE ≈ 0.3126` with k ≈ 1.5, ω ≈ 0.141.
 
 ```
 forca use neural-field

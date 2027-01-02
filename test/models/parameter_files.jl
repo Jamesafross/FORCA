@@ -1,6 +1,6 @@
-# Parameter files, overrides and defaults (src/models/config.jl)
+# Settings files, overrides and defaults (src/models/config.jl)
 
-@testset "general default parameter file" begin
+@testset "general default settings file" begin
     cfg = load_config(joinpath(ROOT, "params", "default.toml"))
     @test startswith(cfg["_model"].file, joinpath(ROOT, "examples"))
     @test only(find_steady_states(cfg["_model"], model_params(cfg))) ≈ [1.0, 1.5] atol =
@@ -20,7 +20,7 @@
     )
 end
 
-@testset "parameter file and overrides" begin
+@testset "settings file and overrides" begin
     cfg = load_config(GAP_II; results_root=mktempdir())
     p0 = model_params(cfg)
     @test cfg["_model"].name == "gap-ii"
@@ -50,7 +50,7 @@ end
     @test m2.inputs[1].kernel == :exponential
     # any other model takes every kernel, however many sources its inputs have
     @test model("delayed-neural-field").inputs[1].kernel == :wizard_hat
-    text = read(joinpath(NF, "models", "gap-ii.yaml"), String)
+    text = read(model_file("gap-ii"), String)
     free = load_model(tmp_model(replace(text, r"\n  nonnegative_kernels.*" => "")))
     @test m2.nonnegative_kernels && !free.nonnegative_kernels
     @test all(i -> i.kernel == :wizard_hat, set_kernel!(free, "wizard_hat").inputs)
@@ -65,14 +65,11 @@ end
     @test model_params(again) == model_params(cfg2)
 end
 
-@testset "parameter file in a folder with = in its name" begin
+@testset "settings file in a folder with = in its name" begin
     file = joinpath(
         mkpath(joinpath(mktempdir(), "rabbits-foxes__m=1.2")), "params_used.toml"
     )
-    cp(
-        joinpath(ROOT, "projects", "example-rabbits-foxes", "params", "rabbits-foxes.toml"),
-        file,
-    )
+    cp(settings_file("rabbits-foxes"), file)
     cfg = redirect_stdout(
         () -> Forca.config_from_args([file, "model=rabbits-foxes", "m=0.3"]), devnull
     )
@@ -82,22 +79,19 @@ end
 @testset "project defaults: excitation reaches further than inhibition" begin
     longer(p, lo, hi) =
         min(lo(p["sigmaEE"]), lo(p["sigmaIE"])) >= max(hi(p["sigmaEI"]), hi(p["sigmaII"]))
-    for project in readdir(joinpath(ROOT, "projects"); join=true)
-        for f in files_in(joinpath(project, "models"))
-            p = model_params(load_model(f))
-            hasproperty(p, :sigmaEE) &&
-                @test min(p.sigmaEE, p.sigmaIE) > max(p.sigmaEI, p.sigmaII)
-        end
-        # no draw from a search can break it either
-        for f in files_in(joinpath(project, "params")), section in ("sample", "sim_sample")
-            endswith(f, ".toml") && !startswith(basename(f), "bank") || continue
-            ranges = get(get(Forca.TOML.parsefile(f), section, Dict()), "ranges", Dict())
-            haskey(ranges, "sigmaEE") && @test longer(ranges, first, last)
-        end
+    for (_, f) in Forca.CLI.model_files()
+        p = model_params(load_model(f))
+        hasproperty(p, :sigmaEE) &&
+            @test min(p.sigmaEE, p.sigmaIE) > max(p.sigmaEI, p.sigmaII)
+    end
+    # no draw from a search can break it either
+    for (_, f) in Forca.CLI.param_files(), section in ("sample", "sim_sample")
+        ranges = get(get(Forca.TOML.parsefile(f), section, Dict()), "ranges", Dict())
+        haskey(ranges, "sigmaEE") && @test longer(ranges, first, last)
     end
 end
 
-@testset "parameter files of Forca 0.1" begin
+@testset "settings files of Forca 0.1" begin
     file = joinpath(mktempdir(), "old.toml")
     write(
         file,

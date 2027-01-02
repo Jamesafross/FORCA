@@ -95,7 +95,7 @@ This neuron cannot fire slowly. It jumps from rest to about 7 Hz, which is calle
 ## Step 5: a second neuron
 
 With four parameters changed (Rinzel and Ermentrout, 1989) the same model starts to fire in another way. They are in
-`examples/params/morris-lecar-class1.toml`:
+`examples/morris-lecar/morris-lecar-class1.settings.toml`:
 
 ```toml
 [parameters]

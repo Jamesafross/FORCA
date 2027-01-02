@@ -240,9 +240,7 @@ end
     @test stripe_growth(m, pv, o.k, q.U) ≈ worst atol = 1e-6
     # with delays: "stripes" without any contrast grow like the exact modes of the uniform
     # state
-    cfg = load_config(
-        joinpath(NF, "params", "neural-field-turing.toml"); overrides=["field.dimension=2"]
-    )
+    cfg = load_config(settings_file("neural-field-turing"); overrides=["field.dimension=2"])
     use_bank_entry!(cfg, "stripes")
     w, pw = cfg["_model"], model_params(cfg)
     field_dimension(w) == 2 || set_field_dimension!(w, 2)

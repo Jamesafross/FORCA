@@ -19,7 +19,7 @@
     ContinuationSettings(; kwargs...)
 
 Numerical settings for [`explore`](@ref). All can be set in the
-`[continuation]` section of the parameter file:
+`[continuation]` section of the settings file:
 
 - `n_seeds = 9`: values of the main parameter at which all steady states are
   searched for (more seeds = more chance to find isolated branches)

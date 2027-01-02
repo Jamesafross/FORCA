@@ -225,7 +225,7 @@ record: [x]
     # is zero at both values, and a line along one parameter is the same as moving that one
     # alone
     ring(ov...) = load_config(
-        joinpath(NF, "params", "neural-field-turing.toml");
+        settings_file("neural-field-turing");
         overrides=["continuation.set=bank:stripes", "continuation.from=T1", ov...],
         results_root=dir,
     )
@@ -255,7 +255,7 @@ end
 @testset "curves in two parameters do not jump or get lost (Wilson–Cowan)" begin
     # The fold curve used to jump to its other half next to the cusp, and was lost where
     # Newton ran away and its linear equations became singular
-    cfg = load_config(joinpath(ROOT, "examples", "params", "wilson-cowan.toml"))
+    cfg = load_config(settings_file("wilson-cowan"))
     m, defaults = cfg["_model"], Forca.continuation_settings(cfg)
     settings = Forca.setproperties(defaults; periodic_orbits=false)
     curves(change) = explore(
