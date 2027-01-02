@@ -1446,6 +1446,7 @@ function _search_options(cfg::AbstractDict, m::Model, p::Parameters, v0, range, 
 end
 
 function _save_continue(cfg::AbstractDict, found::BranchMap, what, tests, p::Parameters)
+    look = (; found, colors=diagram_colors(cfg))
     dir = results_dir(cfg, "continue-$what")
     describe(io) = (describe_branches(io, found); foreach(t -> println(io, t), tests))
     println()
@@ -1454,7 +1455,7 @@ function _save_continue(cfg::AbstractDict, found::BranchMap, what, tests, p::Par
     save_branches(found, dir)
     foreach(w -> _save_wave(found.model, p, w.second, found.set, dir, w.first), found.waves)
     foreach(
-        ext -> save_plot(:branches, found, joinpath(dir, "diagram.$ext")), ("png", "pdf")
+        ext -> save_plot(:branches, look, joinpath(dir, "diagram.$ext")), ("png", "pdf")
     )
     _save_results_file(found, dir)
     return found

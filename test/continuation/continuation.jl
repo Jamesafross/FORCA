@@ -70,3 +70,26 @@ end
     @test any(q -> q.label == "GH", d.points2)
     @test_throws ErrorException diagram_data(dir, DiagramSettings(y="z"))
 end
+
+@testset "colours of the diagrams: three sets, the same in the app" begin
+    chosen(name...) = Forca.diagram_colors(
+        load_config(settings_file("hopf"); overrides=["diagram.colors=$n" for n in name]),
+    )
+    @test chosen() == chosen("xpp") == Forca.DIAGRAM_COLORS["xpp"]
+    @test chosen("colour-blind") == Forca.DIAGRAM_COLORS["colour-blind"]
+    @test_throws "colour-blind" chosen("auto")
+    @test Forca.point_color(chosen("forca"), :real) == chosen("forca").points["bp"]
+    # a marked point never has the colour of a line that it can lie on
+    for colors in values(Forca.DIAGRAM_COLORS), kind in ("hopf", "fold", "fold_po", "pd")
+        @test !(colors.points[kind] in (colors.steady..., colors.cycle...))
+    end
+    app = read(joinpath(pkgdir(Forca), "app", "diagram.py"), String)
+    table = Forca.YAML.load(match(r"^DIAGRAM_COLORS = (\{.*?^\})"ms, app).captures[1])
+    @test keys(table) == keys(Forca.DIAGRAM_COLORS)
+    for (name, colors) in Forca.DIAGRAM_COLORS
+        @test table[name]["steady"] == [colors.steady...]
+        @test table[name]["cycle"] == [colors.cycle...]
+        @test table[name]["pattern"] == colors.pattern && table[name]["wave"] == colors.wave
+        @test table[name]["points"] == colors.points
+    end
+end

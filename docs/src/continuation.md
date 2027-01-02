@@ -117,15 +117,26 @@ summary says so. If that is still not enough there is a warning. `--po-mesh-max 
 
 The diagram is drawn the way XPP/AUTO draws it:
 
-- steady states: **stable thick solid**, unstable thin dashed;
+- steady states: **stable thick solid, in red**, unstable thin dashed, in black;
 - limit cycles: their **max and min** over the orbit (`diagram.orbits =
   "maxmin"`), or the amplitude max − min (`"amplitude"`), with **filled
-  circles where stable and open circles where unstable** (from the Floquet
-  multipliers);
+  green circles where stable and open blue circles where unstable** (from the
+  Floquet multipliers);
 - special points labelled HB (Hopf), LP (fold), BP (branch point) and, on
   cycles, LPC (fold of cycles), PD (period doubling), NS (Neimark–Sacker);
 - a second panel with the two-parameter curves: LP and HB curves, curves
   from codim-2 points, and the BT, CP, GH, ZH and HH points.
+
+The colours are those of XPP. `colors` in `diagram`, or `--colors` for one run, changes them, in `continue all`, `pattern`,
+`cycle` and `wave` too:
+
+| `colors` | steady states | limit cycles |
+|---|---|---|
+| `xpp` (default) | stable red, unstable black | stable green, unstable blue |
+| `forca` | black | red, and orange after a period doubling |
+| `colour-blind` | stable black, unstable grey | stable blue, unstable orange-red |
+
+Lines also differ in style, so a diagram can be read without the colours.
 
 `make diagram` redraws it in seconds from the saved CSV files, with the same
 `PARAMS` and `SET` as the `make continue` it belongs to plus any

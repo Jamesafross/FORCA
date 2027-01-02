@@ -41,6 +41,7 @@ diagram:             # XPP-style diagram, drawn by make continue and redrawn by 
   panels: both       # "1" (one-parameter), "2" (two-parameter) or "both"
   # xlims: [1.0, 3.0]       # axis limits of the one-parameter panel (default: automatic)
   # ylims: [0.0, 3.0]
+  colors: xpp        # "xpp" (stable: steady red, cycles green; unstable: black, blue), "forca" (steady black, cycles red) or "colour-blind"
   labels: true       # label HB, LP, BP, LPC, PD, NS and codim-2 points
   format: png        # png, pdf or svg
 

@@ -82,6 +82,7 @@ Options of the XPP-style diagram, from the `diagram` section:
 - `panels = "both"`: `"1"` (1-parameter only), `"2"` (2-parameter only) or `"both"`
 - `xlims`, `ylims`: axis limits of the 1-parameter panel (default: automatic)
 - `xlims2`, `ylims2`: axis limits of the 2-parameter panel (default: `range1`, `range2`)
+- `colors = "xpp"`: the colours: `"xpp"`, `"forca"` or `"colour-blind"`
 - `labels = true`: label special points (HB, LP, BP, LPC, PD, NS; BT, CP, GH, ZH, HH)
 - `format = "png"`: file format: png, pdf or svg
 """
@@ -93,6 +94,7 @@ Base.@kwdef struct DiagramSettings
     ylims::Union{Tuple{Float64,Float64},Nothing} = nothing
     xlims2::Union{Tuple{Float64,Float64},Nothing} = nothing
     ylims2::Union{Tuple{Float64,Float64},Nothing} = nothing
+    colors::NamedTuple = DIAGRAM_COLORS["xpp"]
     labels::Bool = true
     format::String = "png"
 end
@@ -124,6 +126,7 @@ function diagram_settings(cfg::AbstractDict)
         ylims=_lims(get(d, "ylims", nothing)),
         xlims2=_lims(get(d, "xlims2", get(c, "range1", nothing))),
         ylims2=_lims(get(d, "ylims2", get(c, "range2", nothing))),
+        colors=diagram_colors(cfg),
         labels=Bool(get(d, "labels", true)),
         format=fmt,
     )

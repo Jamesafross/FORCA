@@ -329,14 +329,14 @@ stopped too soon, the summary would end with a line `Warning: …`.
 
 Follow the diagram from left to right:
 
-- With little drive, the uniform state (black) is quiet and stable. At **T1** it becomes
-  unstable, and it is stable again only after **T2**, where it is active everywhere.
-- The **stripes** (blue: their highest and lowest rate) are one closed branch from T1 to T2.
+- With little drive, the uniform state (red) is quiet and stable. At **T1** it becomes
+  unstable (black), and it is stable again only after **T2**, where it is active everywhere.
+- The **stripes** (orange: their highest and lowest rate) are one closed branch from T1 to T2.
   Both ends are **subcritical**: the branch starts backwards and unstable, and turns
   stable at a fold. So stripes do not grow gradually from nothing. They appear at full size.
-- The **oscillation** (red) is one branch as well, from **H1** to **H2**, so it is found
+- The **oscillation** (green and blue) is one branch as well, from **H1** to **H2**, so it is found
   twice, once from each end. It lies inside the range where stripes grow too. The
-  red line is solid where *uniform* changes die out. It does not say that the oscillation
+  line is green and solid where *uniform* changes die out. It does not say that the oscillation
   survives next to the stripes: only a simulation can.
 - The set (dashed line) sits between H2 and T2, where the stripes are the only stable
   state here. That is why its simulation was so clear.

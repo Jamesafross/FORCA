@@ -93,6 +93,7 @@ include("stability/events.jl")
 # continuation of the point model
 include("continuation/cycles.jl")
 include("continuation/continuation.jl")
+include("continuation/colors.jl")
 include("continuation/diagram.jl")
 
 # PDEs on a grid

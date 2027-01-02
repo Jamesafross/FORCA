@@ -475,13 +475,16 @@ elif tp is not None:
         st.rerun()
 if d is not None:
     look = settings(params_file, mtime(params_file)).get("diagram", {})
-    c1, c2, c3 = st.columns([2, 2, 1])
+    c1, c2, c3, c4 = st.columns([2, 2, 1.2, 0.8])
     y = c1.selectbox("Vertical axis", d.variables, key=f"y:{folder}",
                      index=d.variables.index(look["y"]) if look.get("y") in d.variables else 0)
     orbit_mode = c2.radio("Cycles and patterns", ["maxmin", "amplitude", "none"], horizontal=True,
                           format_func={"maxmin": "max and min", "amplitude": "amplitude", "none": "hide"}.get)
-    labels = c3.checkbox("Labels", value=True)
-    fig1, fig2 = diagram.one_parameter(d, y, orbit_mode, labels), diagram.two_parameter(d, labels)
+    schemes = list(diagram.DIAGRAM_COLORS)
+    colors = c3.selectbox("Colours", schemes, index=schemes.index(look["colors"]) if look.get("colors") in schemes else 0,
+                          format_func={"xpp": "XPP", "forca": "Forca", "colour-blind": "colour-blind safe"}.get)
+    labels = c4.checkbox("Labels", value=True)
+    fig1, fig2 = diagram.one_parameter(d, y, orbit_mode, labels, colors), diagram.two_parameter(d, labels, colors)
     if look.get("xlims") and d.kind == "steady-state":
         fig1.update_xaxes(range=look["xlims"])
     if look.get("ylims") and y == look.get("y", d.variables[0]):
