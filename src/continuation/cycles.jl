@@ -374,20 +374,23 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
         apart .< min(2 * apart[1], maximum(apart) / 4)
     end
     at, events = _cycle_events(values, period, low, high, μ, small)
+    uncertain = ""
     if !isnothing(ending)
         type, value, error_ = ending
         push!(events, CycleEvent(type, value, low[end, :], high[end, :]))
+        # say so if not all of the six digits that are printed are certain
+        if error_ > 5e-6 * max(abs(value), maximum(values) - minimum(values))
+            uncertain = @sprintf(
+                "warning: %s is uncertain by about %.1g, because the last cycle is still at %.6g. More steps (max_steps_po) may get closer.",
+                name,
+                error_,
+                values[end]
+            )
+        end
     end
     c = CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
-    # say so if not all of the six digits that are printed are certain
-    if !isnothing(ending) &&
-        error_ > 5e-6 * max(abs(value), maximum(values) - minimum(values))
-        c.notes[length(events)] = @sprintf(
-            "warning: %s is uncertain by about %.1g, because the last cycle is still at %.6g. More steps (max_steps_po) may get closer.",
-            name,
-            error_,
-            values[end]
-        )
+    if !isempty(uncertain)
+        c.notes[length(events)] = uncertain
     end
     # the cycle nearest to a period doubling
     near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
