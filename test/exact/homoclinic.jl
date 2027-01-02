@@ -4,9 +4,9 @@
 # crosses y = 0, x³/3 - x²/2 = μ.
 # The period grows without bound there, which must not be taken for a canard explosion.
 
-file = tempname()
+file = tempname() * ".settings.toml"
 write(
-    file * ".toml",
+    file,
     """
     model = '$(tmp_model("""
     name: homoclinic

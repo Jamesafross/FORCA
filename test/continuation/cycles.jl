@@ -331,7 +331,7 @@ end
 @testset "a mesh too coarse for a canard explosion" begin
     # Morris–Lecar, class I, with very slow potassium: on 30 intervals the solver turns back
     # in the explosion next to the Hopf point at I = 125.3
-    file = joinpath(ROOT, "examples", "params", "morris-lecar-class1.toml")
+    file = settings_file("morris-lecar-class1")
     function last_cycles(most)
         change = [
             "parameters.phi=0.005",
@@ -362,7 +362,7 @@ end
 @testset "long steps do not turn the solver round" begin
     # Morris–Lecar, class I, with slow potassium. With the direction from the last two cycles,
     # which are on different meshes, the solver came back from I = 41.7 to the Hopf point.
-    file = joinpath(ROOT, "examples", "params", "morris-lecar-class1.toml")
+    file = settings_file("morris-lecar-class1")
     change = ["parameters.phi=0.02", "continuation.vary=I", "continuation.po_mesh_max=0"]
     cfg = load_config(file; overrides=change, results_root=mktempdir())
     c = only(f.cycle for f in run_continue(cfg, :all).followed if !isnothing(f.cycle))
