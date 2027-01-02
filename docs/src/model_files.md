@@ -120,7 +120,7 @@ exponential and gaussian kernels, 0 for the balanced wizard hat), which is
 what the point (mass) model uses: `make check`, `make continue` and
 `make sim` work on that point model, and `make instabilities`, `make sim MODE=space`
 and `level = "space"` options use the full spatial structure. The kernel of
-every input can be changed from the parameter file (`[field] kernel = ...`,
+every input can be changed from the settings file (`[field] kernel = ...`,
 or `kernel_PsiEI = ...` for one input) without editing the model. See
 [Field instabilities](@ref) for how delays become extra linear states.
 
@@ -189,12 +189,12 @@ built-in one cannot. There are four limits:
   one that changes the shape of a kernel (here `a` or `wide`). Its scale, its
   speed and the parameters outside the formula are fine, and with `c: inf` all are.
 
-`examples/models/own-kernel.yaml` is a complete model, with a kernel that
+`examples/own-kernel/own-kernel.model.yaml` is a complete model, with a kernel that
 oscillates:
 
 ```
-forca instabilities examples/params/own-kernel.toml
-forca sim space examples/params/own-kernel.toml theta=0.8
+forca instabilities examples/own-kernel/own-kernel.settings.toml
+forca sim space examples/own-kernel/own-kernel.settings.toml theta=0.8
 ```
 
 ## Delays and space

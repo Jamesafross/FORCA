@@ -3,7 +3,7 @@
 # model, kernels, every parameter value (full precision), its linear label,
 # a note, and a record of what each simulation of it did.
 #
-# Two files next to the parameter file: bank.toml, a shared set of examples
+# Two files next to the settings file: bank.toml, a shared set of examples
 # kept in git and never written by Forca, and bank.local.toml, your own sets
 # and run records (git ignores it). Names are looked up in both, yours first.
 #
@@ -21,23 +21,28 @@ function _bank_path(cfg::AbstractDict, key, default)
         "Unknown [bank] setting(s): $(join(sort(collect(bad)), ", ")). Known: $(join(BANK_KEYS, ", "))",
     )
     f = String(get(bc, key, default))
-    return isabspath(f) ? f : normpath(joinpath(dirname(cfg["_source"]), f))
+    isabspath(f) && return f
+    folder = dirname(cfg["_source"])
+    path = normpath(joinpath(folder, f))
+    # your bank may still be in params/, where Forca 0.1 had the settings files
+    old = joinpath(folder, "params", f)
+    return !haskey(bc, key) && !isfile(path) && isfile(old) ? old : path
 end
 
 """
     bank_file(cfg)
 
-Your own bank for this parameter file, where new sets and run records go:
-`[bank] file` (relative to the parameter file's folder), default
-`bank.local.toml` next to the parameter file (ignored by git).
+Your own bank for this settings file, where new sets and run records go:
+`[bank] file` (relative to the settings file's folder), default
+`bank.local.toml` next to the settings file (ignored by git).
 """
 bank_file(cfg::AbstractDict) = _bank_path(cfg, "file", "bank.local.toml")
 
 """
     shared_bank_file(cfg)
 
-The shared bank of examples for this parameter file, read but never written:
-`[bank] shared`, default `bank.toml` next to the parameter file.
+The shared bank of examples for this settings file, read but never written:
+`[bank] shared`, default `bank.toml` next to the settings file.
 """
 shared_bank_file(cfg::AbstractDict) = _bank_path(cfg, "shared", "bank.toml")
 
@@ -61,7 +66,7 @@ function save_bank(file, bank)
         )
         println(
             io,
-            "# Simulate one: make sim MODE=space PARAMS=<a parameter file next to this one> SET=\"simulate_space.set=bank:<name>\"",
+            "# Simulate one: make sim MODE=space PARAMS=<a settings file next to this one> SET=\"simulate_space.set=bank:<name>\"",
         )
         return TOML.print(io, bank; sorted=true)
     end
@@ -73,7 +78,7 @@ end
 function _entry_model(entry, file)
     path = normpath(joinpath(dirname(file), entry["model"]))
     isfile(path) && return path
-    return resolve_model_path(splitext(basename(entry["model"]))[1], dirname(file))
+    return resolve_model_path(CLI.short_name(entry["model"]), dirname(file))
 end
 
 # a copy of `entry` (read from `from`) whose model path is relative to `to`
@@ -217,7 +222,7 @@ function bank_entry(cfg::AbstractDict, name)
     names = sort(collect(keys(_all_bank_entries(cfg))))
     return error(
         if isempty(names)
-            "No bank sets for this parameter file (make bank MODE=add NAME=… first)"
+            "No bank sets for this settings file (make bank MODE=add NAME=… first)"
         else
             "No \"$name\" in $(bank_file(cfg)) or $(shared_bank_file(cfg)). Sets: $(join(names, ", "))"
         end,

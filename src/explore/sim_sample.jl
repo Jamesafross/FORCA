@@ -202,7 +202,7 @@ results/<name>/sim_sample/: sim_samples.csv (one row per set, with the
 simulated and the linear label), counts.txt (simulated against linear
 labels), and with Plots loaded regimes.png (pairs of parameters coloured by
 outcome), dispersion.png (every dispersion curve, by outcome) and, in
-examples/, a space-time plot, the dispersion relation and a parameter file
+examples/, a space-time plot, the dispersion relation and a settings file
 for a few runs of each outcome.
 
 With `keep = ["turing", "turing_hopf"]` (linear labels, as in `make explore
@@ -377,7 +377,7 @@ function _print_outcomes(io::IO, rows, labels)
     return nothing
 end
 
-# One simulated set as an example of its label: parameter file, space-time plot, dispersion
+# One simulated set as an example of its label: settings file, space-time plot, dispersion
 function _save_example(cfg::AbstractDict, dir, label, row, values, res, fs)
     mkpath(dir)
     write_param_file(cfg, joinpath(dir, "params.toml"); values)

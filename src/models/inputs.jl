@@ -54,7 +54,7 @@ end
 
 Put the neural field `m` in one (`d = 1`, the default) or
 two (`d = 2`) dimensions. Every field analysis (dispersion relation, regimes,
-sampling) then uses the kernels of that dimension. In a parameter file:
+sampling) then uses the kernels of that dimension. In a settings file:
 `dimension = 2` in `[field]`.
 """
 function set_field_dimension!(m::Model, d)

@@ -159,7 +159,7 @@ end
 end
 
 @testset "a kernel of one's own in the whole field model" begin
-    text = read(joinpath(NF, "models", "gap-ii.yaml"), String)
+    text = read(model_file("gap-ii"), String)
     mine = replace(
         text,
         "kernel: exponential" => "kernel: mine",

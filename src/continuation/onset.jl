@@ -480,7 +480,7 @@ of the range. Of several steady states the least unstable one is followed (the o
 gives the set its label) unless `which_state` gives its number.
 
 Saves onsets.csv and, for the nearest bifurcation of each parameter,
-onset_<parameter>.toml: a complete parameter file sitting at the bifurcation.
+onset_<parameter>.toml: a complete settings file sitting at the bifurcation.
 In results/<name>/onset/. Returns the [`Onset`](@ref)s.
 """
 function run_onset(cfg::AbstractDict)
@@ -563,7 +563,7 @@ function run_onset(cfg::AbstractDict)
             ]
         end,
     )
-    # a parameter file at each parameter's nearest bifurcation, without the set it came from
+    # a settings file at each parameter's nearest bifurcation, without the set it came from
     plain = Dict{String,Any}(k => v for (k, v) in cfg if k != "onset")
     for os in found
         isempty(os) || write_param_file(

@@ -19,11 +19,11 @@ automatic bifurcation exploration on top of
 - spatial DDEs: delays on a grid, and neural fields with both conduction and fixed delays
 - simulation of the point model, of the field in 1D (a ring) or 2D, and of PDEs on their grid
 
-One TOML parameter file drives every command, so simulations always use the
+One TOML settings file drives every command, so simulations always use the
 parameters of the diagram they check.
 
 ```yaml
-# examples/models/fold.yaml
+# examples/fold/fold.model.yaml
 name: fold
 parameters:
   mu: 1.0
@@ -39,7 +39,7 @@ equations:
 make setup                            # first time: install packages
 make install                          # first time: put the forca command on your PATH
 
-forca use morris-lecar                # the parameter file to work with, until you change it
+forca use morris-lecar                # the settings file to work with, until you change it
 forca check                           # steady states + stability (instant)
 forca continue                        # automatic bifurcation diagram
 forca sim I=100                       # time series, with one parameter changed
@@ -63,7 +63,7 @@ forca continue two-par turing:1 --vary etaE,sigmaIE --both   # onset curves in t
 `forca help` lists the commands, `forca sim --help` the options of one. It
 works from any folder. Results go to
 `results/<params>[__<overrides>]/<command>/` in this folder (next to the
-parameter file if that is elsewhere), with a `params_used.toml` that
+settings file if that is elsewhere), with a `params_used.toml` that
 reproduces them.
 
 Every command is also a make command, run from this folder:
@@ -74,7 +74,7 @@ From Julia:
 
 ```julia
 using Forca, Plots
-m = load_model("examples/models/brusselator.yaml")
+m = load_model("examples/brusselator/brusselator.model.yaml")
 p = model_params(m; a = 1.2)
 find_steady_states(m, p)
 res = explore(m, p; param1 = "b", range1 = (1.0, 3.5), param2 = "a", range2 = (0.5, 1.5))
@@ -94,7 +94,7 @@ forca app-setup                       # first time: Python packages + the app's 
 forca app                             # opens in your browser (or: make app-setup, make app)
 ```
 
-Choose a project, a parameter file and a saved parameter set, type the
+Choose a project, a settings file and a saved parameter set, type the
 parameter values in, and run `forca continue` (steady-state, all,
 pattern, cycle, two-par), `onset`, `sim` or `check` with a button. Each run
 is an ordinary `forca` command, shown above the button to copy into a
@@ -106,7 +106,7 @@ bifurcations); pictures and animations are shown as they are. See
 ## Examples and tutorials
 
 Start with the example projects, each a small folder with one model file,
-one parameter file and a tutorial: `projects/example-rabbits-foxes/` (a prey
+one settings file and a tutorial: `projects/example-rabbits-foxes/` (a prey
 and its predator, [tutorial](docs/src/projects/rabbits_foxes.md)) and
 `projects/example-rabbits-foxes-space/` (the same two spreading in space, a
 simple PDE, [tutorial](docs/src/projects/rabbits_foxes_space.md)),
@@ -117,29 +117,29 @@ simple PDE, [tutorial](docs/src/projects/rabbits_foxes_space.md)),
 epidemic that spreads and comes back, travelling waves in a PDE,
 [tutorial](docs/src/projects/epidemic.md)). Copy one to begin a project of your own.
 
-Classic models, each with a parameter file in `examples/params/` and a
-step-by-step tutorial in the docs (from YAML to the diagram), simplest
+Classic models, each in a folder of `examples/` with its model file (such as
+`fold.model.yaml`) and its settings file (`fold.settings.toml`), and with a step-by-step tutorial in the docs (from YAML to the diagram), simplest
 first: `fold`, `pitchfork`, `hopf` and `cusp` (normal forms),
 `brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar`,
 `lorenz` and `roessler` (period doublings to chaos). `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
-tutorial yet. Try `make continue PARAMS=examples/params/morris-lecar.toml`.
+tutorial yet. Try `make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml`.
 
 `projects/example-neural-field/` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
 Nicks & Coombes 2022, *Brain Topography* 35:36–53): `nogap`, `gap-ii`, `gap-all` and `gap-ii-conductance`. They
 reproduce the hand-written code of [Neural_Field_with_gaps](https://github.com/Jamesafross/Neural_Field_with_gaps),
 which Forca grew out of, to round-off.
 
-Your own projects do not have to be in this folder. Set `FORCA_PROJECTS` to a folder of them, each with `models/` and
-`params/`, and they are found by name too (see [the docs](docs/src/projects/index.md)).
+Your own projects do not have to be in this folder. Set `FORCA_PROJECTS` to a folder of projects, each with
+`NAME.model.yaml` and `NAME.settings.toml` files in it, and they are found by name too (see [the docs](docs/src/projects/index.md)).
 
 Delays and space: `hutchinson`, `mackey-glass` and `delayed-neurons` (DDEs),
 `brusselator-turing` (Turing patterns), `diffusive-logistic-delay` (a DDE on a
 grid), `delayed-neural-field` (conduction and synaptic delays) and `own-kernel` (a neural
 field whose kernel is a formula in the model file), each with
-a parameter file in `examples/params/`:
+a folder in `examples/`:
 
 ```yaml
-# examples/models/hutchinson.yaml
+# examples/hutchinson/hutchinson.model.yaml
 name: hutchinson
 parameters:
   r: 1.0

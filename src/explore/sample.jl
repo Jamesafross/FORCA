@@ -319,14 +319,14 @@ end
     run_regroup(cfg)
 
 `make explore MODE=regroup`: rebuild sets_by_regime.toml from the newest
-samples.csv of this parameter file (or `sample.file`) with the current
+samples.csv of this settings file (or `sample.file`) with the current
 `[sample] keep`, without screening again. Writes it next to samples.csv.
 """
 function run_regroup(cfg::AbstractDict)
     sc = _section(cfg, "sample")
     file = String(get(sc, "file", ""))
     if isempty(file)
-        base = splitext(basename(cfg["_source"]))[1]
+        base = CLI.short_name(cfg["_source"])
         root = cfg["_results_root"]
         found = if isdir(root)
             [
@@ -338,7 +338,7 @@ function run_regroup(cfg::AbstractDict)
             String[]
         end
         isempty(found) && error(
-            "No samples.csv for this parameter file under $root: run make explore MODE=sample first, or give sample.file=path",
+            "No samples.csv for this settings file under $root: run make explore MODE=sample first, or give sample.file=path",
         )
         file = first(sort(found; by=mtime, rev=true))
     end

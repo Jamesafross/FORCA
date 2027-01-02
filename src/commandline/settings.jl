@@ -38,7 +38,7 @@ const EXTRA_SETTINGS = Dict(
         Setting("replace", "overwrite a set of that name", true, false),
         Setting(
             "file",
-            "your bank (default: bank.local.toml next to the parameter file)",
+            "your bank (default: bank.local.toml next to the settings file)",
             false,
             false,
         ),
@@ -212,7 +212,7 @@ const EXTRA_SETTINGS = Dict(
 """
     read_settings(file)
 
-`section => [Setting…]` of a parameter file, from its `key = value  # comment`
+`section => [Setting…]` of a settings file, from its `key = value  # comment`
 lines, commented-out ones (`# key = value`) included.
 """
 function read_settings(file)

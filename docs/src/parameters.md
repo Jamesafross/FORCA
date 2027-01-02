@@ -1,4 +1,4 @@
-# The parameter file
+# The settings file
 
 One TOML file drives every command. `params/default.toml` is a complete,
 commented example for a small model, the Brusselator; the sections are:
@@ -24,7 +24,7 @@ commented example for a small model, the Brusselator; the sections are:
 ## Names of Forca 0.1
 
 Some names said "field" or "mass" though they serve every model. The old ones keep working in
-parameter files, on the command line and in Julia. New results go to the new folders and files;
+settings files, on the command line and in Julia. New results go to the new folders and files;
 `forca replot` still finds old ones.
 
 | old | now |
@@ -36,11 +36,12 @@ parameter files, on the command line and in Julia. New results go to the new fol
 | `[field_scan]` | `[instabilities]` |
 | `level = "mass"`, `level = "field"` | `level = "point"`, `level = "space"` |
 | `simulate_field(…)`, `run_field(…)` | `simulate_space(…)`, `run_instabilities(…)` |
-| the parameter file `epidemic-sheet` | `epidemic-2d` |
+| `examples/models/fold.yaml`, `examples/params/fold.toml` | `examples/fold/fold.model.yaml`, `examples/fold/fold.settings.toml` |
+| the settings file `epidemic-sheet` | `epidemic-2d` |
 | pictures of a 2D neural field: `sheet.png`, `sheet.gif` | `pattern.png`, `pattern.gif`, as for a PDE |
 | `results/…/simulate_field/`, `results/…/field/` | `results/…/simulate_space/`, `results/…/instabilities/` |
 
-In Julia, a loaded parameter file has the new names: `cfg["simulate_space"]`.
+In Julia, a loaded settings file has the new names: `cfg["simulate_space"]`.
 
 ## Overrides
 
@@ -50,7 +51,7 @@ values for one run without editing the file:
 - `b=2.5`: a model parameter (anything in the model's `parameters`)
 - `continuation.range1=[-20.0,0.0]`: any setting, as `section.key=value` in TOML syntax
 - `sample.ranges.b=[1.0,2.0]`: the range of one parameter in `[sample.ranges]`; the others stay
-- `model=gap-all`: another model with the same parameter file
+- `model=gap-all`: another model with the same settings file
 - `field.kernel=gaussian` (or the name of a kernel of your own, from the model file), `c=inf`
 
 Unknown parameter names are refused with the list of valid ones. The

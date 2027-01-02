@@ -1,0 +1,17 @@
+# Settings for the model in mackey-glass.model.yaml: what the forca commands do with it.
+#
+# Mackey–Glass: Hopf bifurcation in the delay, then complex oscillations.
+#   make sim PARAMS=examples/mackey-glass/mackey-glass.settings.toml SET="tau=17.0"
+model = "mackey-glass.model.yaml"
+
+[continuation]
+param1 = "tau"
+range1 = [1.0, 12.0]
+n_seeds = 1
+periodic_orbits = false
+
+[simulate]
+t_end = 1000.0
+t_plot = 300.0
+perturb = "relative"
+amplitude = 0.1

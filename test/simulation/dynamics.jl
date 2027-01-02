@@ -60,7 +60,7 @@ end
     # both the uniform state and stripes are stable here: a large start keeps the
     # stripes, a smaller one loses them
     cfg = load_config(
-        joinpath(NF, "params", "neural-field-sweep.toml");
+        settings_file("neural-field-sweep");
         overrides=["simulate_space.set=bank:hysteresis", "etaE=5.5"],
     )
     m, p, L, u = Forca.load_set(cfg, "simulate_space")

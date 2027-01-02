@@ -14,10 +14,10 @@ with ``b = 0.2`` and ``c = 5.7``. The state spirals outwards in ``(x, y)``, fast
 Then ``z`` shoots up and folds it back towards the middle. In [the Lorenz system](@ref tutorial_lorenz) chaos starts next to a subcritical
 Hopf point. Here a stable cycle turns into chaos step by step, and Forca can follow the steps.
 
-The files are `examples/models/roessler.yaml` and `examples/params/roessler.toml`:
+The files are `examples/roessler/roessler.model.yaml` and `examples/roessler/roessler.settings.toml`:
 
 ```toml
-model = "../models/roessler.yaml"
+model = "roessler.model.yaml"
 
 [continuation]
 param1 = "a"
@@ -37,7 +37,7 @@ lyapunov = true
 ## Continue: one doubling after another
 
 ```
-$ make continue PARAMS=examples/params/roessler.toml
+$ make continue PARAMS=examples/roessler/roessler.settings.toml
 == Equilibrium branches: 2
   branch 1: H1 hopf at a = 0.00598027  (ω ≈ 1.001)
 == Periodic-orbit branches: 4
@@ -71,7 +71,7 @@ doublings fit below a finite value of ``a``: if the ratio stays at 4.669, the re
 Past the last doubling every cycle found here is unstable, but continuation does not say where the system goes instead. That takes a simulation:
 
 ```
-$ make sim PARAMS=examples/params/roessler.toml
+$ make sim PARAMS=examples/roessler/roessler.settings.toml
 Final 200 time units: x in [-9.101, 11.43]
 Oscillating: amplitude(x) = 20.53, period ≈ 5.872
 Largest Lyapunov exponent: 0.0746 (positive, so nearby runs separate: chaos)
@@ -94,7 +94,7 @@ and measures the Lyapunov exponent. It takes a few minutes. Save it as `chaos.jl
 ```julia
 using Forca, Plots
 
-m = load_model("examples/models/roessler.yaml")
+m = load_model("examples/roessler/roessler.model.yaml")
 d = load_results("results/roessler/continuation")
 as = range(0.1, 0.2; length=601)
 

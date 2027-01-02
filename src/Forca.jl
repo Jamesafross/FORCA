@@ -5,7 +5,7 @@ A modern XPP/AUTO equivalent in Julia: define a model in a YAML file and get
 automatic bifurcation exploration on top of BifurcationKit.jl.
 
 - [`load_model`](@ref): read and compile a YAML model (exact Jacobians via Symbolics)
-- [`load_config`](@ref): read the shared TOML parameter file that drives every command
+- [`load_config`](@ref): read the shared TOML settings file that drives every command
 - [`find_steady_states`](@ref): all steady states, without a starting guess
 - [`explore`](@ref) / [`run_continuation`](@ref): 1- and 2-parameter continuation
   (folds, Hopfs, codim-2 points, periodic orbits)
@@ -54,25 +54,20 @@ using Logging: Logging, AbstractLogger, NullLogger, current_logger, with_logger
 using FFTW: FFTW
 using SIMD: Vec, VecRange, vload, vstore
 
-"Folder with the example models and parameter files shipped with Forca."
+"Folder with the example models and settings files shipped with Forca."
 const EXAMPLES_DIR = joinpath(dirname(@__DIR__), "examples")
 
 """
-Folders searched for a model given by name: examples/models, then the models/ of every
-project ([`Forca.CLI.project_dirs`](@ref)).
+Folders with the models that are found by name: one for each example, then the projects
+([`Forca.CLI.project_dirs`](@ref)).
 """
-function model_dirs()
-    return [
-        joinpath(EXAMPLES_DIR, "models");
-        filter(isdir, joinpath.(CLI.project_dirs(), "models"))
-    ]
-end
+model_dirs() = unique(dirname.(last.(CLI.model_files())))
 
 # In the order the files need each other; README.md in this folder says what is in each folder.
 
 include("output.jl")
 
-# models and parameter files
+# models and settings files
 include("continuation/line.jl")
 include("models/kernels.jl")
 include("models/own_kernels.jl")

@@ -12,7 +12,7 @@ several Python threads, and Streamlit runs each page refresh on a new one.
 Nothing here knows about Streamlit, so it can be used from plain Python:
 
     import forca_bridge as forca
-    info = forca.describe("projects/example-rabbits-foxes/params/rabbits-foxes.toml")
+    info = forca.describe("projects/example-rabbits-foxes/rabbits-foxes.settings.toml")
     run = forca.run_command(["continue", "-p", info.params_file], "/tmp/log.txt")
     print(run.results, run.new_files)
 """
@@ -132,7 +132,7 @@ def start():
 
 @dataclass
 class ModelInfo:
-    """What the app needs to know about a parameter file (and set) and its model."""
+    """What the app needs to know about a settings file (and set) and its model."""
 
     params_file: str
     name: str
@@ -158,7 +158,7 @@ def _range(v):
 
 
 def describe(params_file: str, model: str | None = None, set_name: str = "") -> ModelInfo:
-    """The model and parameter values of a parameter file, with another model file and a parameter set if given."""
+    """The model and parameter values of a settings file, with another model file and a parameter set if given."""
 
     def work():
         jl = _start_julia()
@@ -237,7 +237,7 @@ def result_folders(root: Path) -> list[Path]:
 
 
 def bank_sets(params_file: str) -> dict[str, dict]:
-    """Saved parameter sets next to a parameter file: bank.local.toml (yours) first, then bank.toml."""
+    """Saved parameter sets next to a settings file: bank.local.toml (yours) first, then bank.toml."""
     out = {}
     folder = Path(params_file).parent
     for name in ("bank.local.toml", "bank.toml"):

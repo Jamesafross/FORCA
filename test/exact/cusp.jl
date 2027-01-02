@@ -2,7 +2,7 @@
 # a cusp at h = r = 0
 
 cfg = load_config(
-    joinpath(ROOT, "examples", "params", "cusp.toml");
+    settings_file("cusp");
     overrides=[
         "continuation.vary=h,r", "continuation.range=[-2,2]", "continuation.range2=[-1,2]"
     ],

@@ -46,7 +46,7 @@ and [`load_results`](@ref) reads it back:
 
 ```julia
 using Forca
-m = load_model("examples/models/morris-lecar.yaml")
+m = load_model("examples/morris-lecar/morris-lecar.model.yaml")
 res = explore(m, model_params(m); param1 = "I", range1 = (0.0, 250.0))
 
 d = results_dict(res)

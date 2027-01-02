@@ -18,7 +18,7 @@ project instead: `] add https://github.com/Jamesafross/FORCA`. That gives you th
 ## The forca command
 
 ```
-forca use morris-lecar      # the parameter file to work with, until you change it
+forca use morris-lecar      # the settings file to work with, until you change it
 forca check                 # steady states + stability (instant)
 forca continue              # automatic bifurcation diagram
 forca sim I=100             # time series, with one parameter changed
@@ -46,7 +46,7 @@ Every command takes the same options:
 
 | option | meaning |
 |---|---|
-| `PARAMS=file.toml` | the parameter file (default `params/default.toml`) |
+| `PARAMS=file.toml` | the settings file (default `params/default.toml`) |
 | `MODEL=name` or `MODEL=path.yaml` | the model: an example name (`make models`) or your own file |
 | `SET="a=1 section.b=2"` | one-off changes: a model parameter (`b=2.5`) or a setting (`continuation.range1=[1.0,3.0]`) |
 | `MODE=…` | the mode of `sim` and `explore` |
@@ -72,7 +72,7 @@ make help                           # everything above
 
 Without make: `julia --project=cli -t auto scripts/run.jl <command> [mode] [file.toml] [name=value ...]`.
 
-Results go to `results/<parameter file>[__<overrides>]/<command>/` in the
+Results go to `results/<settings file>[__<overrides>]/<command>/` in the
 working directory, always with a `params_used.toml` that you can pass back as
 `PARAMS=` to reproduce the run.
 
@@ -83,14 +83,14 @@ make check                                   # what steady states are there?
 make continue                                # where do they change stability?
 make sim SET="b=2.5"                         # what happens just past that Hopf?
 make explore MODE=sensitivity                # which parameters matter?
-make instabilities PARAMS=examples/params/delayed-neural-field.toml   # spatial instabilities of a neural field
+make instabilities PARAMS=examples/delayed-neural-field/delayed-neural-field.settings.toml   # spatial instabilities of a neural field
 ```
 
 ## From Julia
 
 ```julia
 using Forca, Plots          # Plots is optional: figures are drawn when it is loaded
-m = load_model("examples/models/brusselator.yaml")
+m = load_model("examples/brusselator/brusselator.model.yaml")
 p = model_params(m; a = 1.2)
 states = find_steady_states(m, p)
 res = explore(m, p; param1 = "b", range1 = (1.0, 3.5),

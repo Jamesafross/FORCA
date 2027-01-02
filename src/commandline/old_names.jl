@@ -1,6 +1,6 @@
 # old_names.jl
 # Names of Forca 0.1 that keep working: modes, commands and sections of the
-# parameter file that were named after neural fields, though they serve every model.
+# settings file that were named after neural fields, though they serve every model.
 
 "Commands that have a new name: old => new."
 const OLD_COMMANDS = Dict("field" => "instabilities")
@@ -8,7 +8,7 @@ const OLD_COMMANDS = Dict("field" => "instabilities")
 "Modes of a command that have a new name: (command, old) => new."
 const OLD_MODES = Dict(("sim", "mass") => "point", ("sim", "field") => "space")
 
-"Sections of the parameter file that have a new name: old => new."
+"Sections of the settings file that have a new name: old => new."
 const OLD_SECTIONS = Dict(
     "simulate_field" => "simulate_space", "field_scan" => "instabilities"
 )
@@ -16,7 +16,7 @@ const OLD_SECTIONS = Dict(
 "Values of the setting `level` that have a new name: old => new."
 const OLD_LEVELS = Dict("mass" => "point", "field" => "space")
 
-"Parameter files that come with Forca and have a new name: old => new."
+"Settings files that come with Forca and have a new name: old => new."
 const OLD_PARAM_FILES = Dict("epidemic-sheet" => "epidemic-2d")
 
 new_command(cmd::AbstractString) = get(OLD_COMMANDS, cmd, cmd)
@@ -41,7 +41,7 @@ end
 """
     rename_sections!(cfg)
 
-Give the sections of a parameter file their present names. Where a file has both the old
+Give the sections of a settings file their present names. Where a file has both the old
 and the new section, a setting in the new one wins.
 """
 function rename_sections!(cfg::AbstractDict)

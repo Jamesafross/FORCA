@@ -1,0 +1,35 @@
+# The model: its equations, and the default values of its parameters.
+#
+# Morris–Lecar model of a barnacle muscle fibre (Rinzel & Ermentrout 1989
+# parameters, class II excitability). As the applied current I grows, the rest
+# state loses stability at a subcritical Hopf bifurcation; the unstable cycles
+# turn round at a fold of limit cycles (LPC), so there is a range of I where
+# rest and repetitive firing coexist (bistability). Firing stops again at a
+# second Hopf bifurcation at large I.
+#   make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml
+name: morris-lecar
+description: "Morris–Lecar neuron: subcritical Hopf, fold of cycles, bistability"
+parameters:
+  I: 60.0        # applied current (µA/cm²)
+  C: 20.0        # membrane capacitance (µF/cm²)
+  gL: 2.0        # leak conductance (mS/cm²)
+  gCa: 4.4       # calcium conductance
+  gK: 8.0        # potassium conductance
+  VL: -60.0      # reversal potentials (mV)
+  VCa: 120.0
+  VK: -84.0
+  V1: -1.2       # calcium activation midpoint and slope
+  V2: 18.0
+  V3: 2.0        # potassium activation midpoint and slope
+  V4: 30.0
+  phi: 0.04      # potassium rate
+variables:
+  V: [-80.0, 60.0]     # membrane potential (mV)
+  w: [0.0, 1.0]        # fraction of open potassium channels
+expressions:
+  m_inf: 0.5*(1 + tanh((V - V1)/V2))
+  w_inf: 0.5*(1 + tanh((V - V3)/V4))
+  tau_w: 1/cosh((V - V3)/(2*V4))
+equations:
+  V: (I - gL*(V - VL) - gCa*m_inf*(V - VCa) - gK*w*(V - VK))/C
+  w: phi*(w_inf - w)/tau_w

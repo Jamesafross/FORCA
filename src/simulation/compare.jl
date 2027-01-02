@@ -288,7 +288,7 @@ end
     run_compare(cfg)
 
 `make sim MODE=compare`: simulate one set (`simulate_space.set`, or the
-parameter file's own values) at a few values of the parameter `vary` in
+settings file's own values) at a few values of the parameter `vary` in
 `[compare]` with [`compare_field`](@ref). The values are `values`, or the set's
 own value times each of `factors`. Saves in results/<name>/compare/:
 compare.csv (end state, size of the pattern and range of each variable, by

@@ -3,7 +3,7 @@
 These tutorials start with the smallest possible model, one equation and one
 parameter, and add one idea at a time. Each one goes from the model file,
 through `make continue`, to the XPP-style diagram, and every model and
-parameter file used here ships with Forca in `examples/`. Tutorial 9 is different: a
+settings file used here ships with Forca in `examples/`. Tutorial 9 is different: a
 model with twenty parameters, where the first question is where to look. It uses the
 `forca` command and the files in `projects/example-neural-field/`. Tutorial 10 starts where a diagram is finished, and
 needs only tutorial 7. Tutorial 11 carries on from the Lorenz system.

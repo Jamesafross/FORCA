@@ -1,7 +1,7 @@
 # The browser app
 
 A small app that runs in your browser on your own computer. Choose a project,
-a parameter file and a parameter set, type in parameter values, run a
+a settings file and a parameter set, type in parameter values, run a
 `forca` command with one button, and look at what it made: an interactive
 bifurcation diagram, the pictures and animations, the summary and the tables.
 
@@ -26,7 +26,7 @@ installed (`make install`):
 ```
 forca app-setup                # first time only: Python packages + the app's Julia environment
 forca app                      # opens http://localhost:8501 in your browser
-forca app ~/my-models          # also list the parameter files of another folder
+forca app ~/my-models          # also list the settings files of another folder
 ```
 
 or from the Forca folder, `make app-setup` and `make app [ROOT=~/my-models]`.
@@ -44,13 +44,13 @@ the terminal.
 
 ## A first diagram
 
-1. Start the app with `forca app`. Leave **Project** at *Forca examples* and choose `wilson-cowan.toml` as the
-   **Parameter file**. The model's parameters appear, with the values of that file.
+1. Start the app with `forca app`. Leave **Project** at *Forca examples* and choose `wilson-cowan.settings.toml` as the
+   **Settings file**. The model's parameters appear, with the values of that file.
 2. `continue` is already chosen under **Command**, with the parameter `P`, its range, and `Q` as the second parameter.
    The box above the button shows the command that will run.
 3. Press **Run**. The first run takes about two minutes, most of it compiling; the next one takes seconds.
 
-![The controls: project and parameter file on the left, one box for each parameter in the middle, and the command with its options and the Run button on the right](assets/app/controls.png)
+![The controls: project and settings file on the left, one box for each parameter in the middle, and the command with its options and the Run button on the right](assets/app/controls.png)
 
 The diagram appears below the controls. Zoom, pan, or hold the pointer over a line to read its values:
 
@@ -61,28 +61,28 @@ the app part by part.
 
 ## Choosing what to work on (left sidebar)
 
-- **Project**: the examples that come with Forca (`params/`,
-  `examples/params/`) or one of the `projects/` folders. A project's README is
+- **Project**: the examples that come with Forca (`examples/`
+  and `params/default.toml`) or one of the `projects/` folders. A project's README is
   under *About …* at the top of the page. With `forca app FOLDER`, that
   folder comes first.
-- **Parameter file**: one of the project's parameter files.
+- **Settings file**: one of the project's settings files.
 - **Parameter set**: the file's own values, or a saved set of the bank
-  (`bank.toml` and your `bank.local.toml` next to the parameter file; see
+  (`bank.toml` and your `bank.local.toml` next to the settings file; see
   [`forca bank`](command.md)). Its note is under *About this set*.
 - **Sampled set**: a set of the last `forca explore` with this file, such as
   `turing:1`; it replaces the bank set.
 - **Model**: another model file of the project, instead of the one the
-  parameter file names.
+  settings file names.
 
 The sidebar also says what kind of model it is (ODE, PDE or neural field) and
 where its results go.
 
 ## Parameters
 
-One box for each model parameter, starting at the value of the parameter file
+One box for each model parameter, starting at the value of the settings file
 (or set): type in a new value. Every value you change is passed on as
 `name=value`. *Reset* puts them all back. To start from other values, choose
-another parameter file or set in the sidebar.
+another settings file or set in the sidebar.
 
 *Save these values as a bank set* saves the values as a set of your
 `bank.local.toml` (as `forca bank add`), so you can come back to them, from the
@@ -113,7 +113,7 @@ For `sim`, tick *Animation (GIF)* to watch the solution change in time. This is 
 
 ## Results
 
-*Results* lists the result folders of the parameter file, newest first; after
+*Results* lists the result folders of the settings file, newest first; after
 a run it shows the folder that run wrote. For a continuation the diagram is
 drawn interactively (zoom, pan, hover for values), in the XPP/AUTO style of
 Forca's own `diagram.png`:
@@ -141,7 +141,7 @@ This is `bank:hysteresis` of `projects/example-neural-field`, from [Tutorial 9](
 three minutes.
 
 The vertical axis and its limits start from the `[diagram]` section of the
-parameter file. Below come the text files (`summary.txt` opened), the pictures
+settings file. Below come the text files (`summary.txt` opened), the pictures
 and animations of the folder, its tables, and buttons that download the PDF figure
 and `results.json`, [the whole diagram in one file](@ref using_results).
 
@@ -152,7 +152,7 @@ the app:
 
 ```python
 import forca_bridge as forca
-info = forca.describe("projects/example-rabbits-foxes/params/rabbits-foxes.toml")
+info = forca.describe("projects/example-rabbits-foxes/rabbits-foxes.settings.toml")
 run = forca.run_command(["continue", "-p", info.params_file, "m=0.3"], "/tmp/forca.log")
 print(run.ok, run.new_files)
 ```

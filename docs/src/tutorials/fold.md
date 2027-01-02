@@ -13,7 +13,7 @@ saddle-node or limit point, LP).
 
 ## The model file
 
-A model is a YAML file. This one is `examples/models/fold.yaml`:
+A model is a YAML file. This one is `examples/fold/fold.model.yaml`:
 
 ```yaml
 name: fold
@@ -32,17 +32,17 @@ equations:
 - `equations` gives ``\dot x`` for each variable, written as you would on
   paper (`^` for powers, `*` for products).
 
-To make your own model, copy this file and its parameter file (below), and
+To make your own model, copy this file and its settings file (below), and
 change both.
 
-## The parameter file
+## The settings file
 
-Every command reads a parameter file: which model, any parameter values that
+Every command reads a settings file: which model, any parameter values that
 differ from the model's defaults, and the settings of each command. This one is
-`examples/params/fold.toml`:
+`examples/fold/fold.settings.toml`:
 
 ```toml
-model = "../models/fold.yaml"
+model = "fold.model.yaml"
 
 [continuation]
 param1 = "mu"
@@ -66,7 +66,7 @@ a smooth curve. There are no cycles to look for in one dimension, hence
 says whether each is stable:
 
 ```
-$ make check PARAMS=examples/params/fold.toml
+$ make check PARAMS=examples/fold/fold.settings.toml
 Model("fold": 1 variables, 1 parameters)
   saddle-node normal form, dx/dt = mu - x^2
 2 steady state(s):
@@ -77,13 +77,13 @@ Model("fold": 1 variables, 1 parameters)
 `growth` is the real part of the leading eigenvalue of the Jacobian: negative
 means small perturbations decay. With ``\mu = 1`` this is exactly
 ``x = \pm 1``. `SET` changes a value for one run only:
-`make check PARAMS=examples/params/fold.toml SET="mu=-1.0"` finds no steady
+`make check PARAMS=examples/fold/fold.settings.toml SET="mu=-1.0"` finds no steady
 states at all.
 
 ## Continue
 
 ```
-$ make continue PARAMS=examples/params/fold.toml
+$ make continue PARAMS=examples/fold/fold.settings.toml
 == Equilibrium branches: 1
   branch 1: F1 fold at mu = -4.03675e-13
 == Periodic-orbit branches: 0
@@ -122,7 +122,7 @@ Everything `make` does is a Julia function:
 
 ```julia
 using Forca
-m = load_model("examples/models/fold.yaml")
+m = load_model("examples/fold/fold.model.yaml")
 p = model_params(m; mu = 1.0)
 find_steady_states(m, p)             # the two steady states
 res = explore(m, p; param1 = "mu", range1 = (-1.0, 1.0))

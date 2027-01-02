@@ -5,12 +5,12 @@
 #   detected by BifurcationKit → branches of patterned states from each of
 #   them (automatic branch switching), with stability of every state.
 #   simulate_space: the method-of-lines system in time, from a kicked
-#   homogeneous state, with the same parameter file.
+#   homogeneous state, with the same settings file.
 
 """
     SpaceSettings
 
-Settings for PDE models from the `[space]` section of the parameter file:
+Settings for PDE models from the `[space]` section of the settings file:
 `points`, `boundary` and `dimensions` (override the model file), `max_patterns = 4`
 (pattern branches followed from Turing points), `max_steps_pattern = 400`
 and `ds_pattern = 0.01` (their continuation), `nev = 12` (eigenvalues
