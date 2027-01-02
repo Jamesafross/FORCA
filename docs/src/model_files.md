@@ -111,7 +111,7 @@ field:
 - `nonnegative_kernels: true` (next to `inputs`): refuse the wizard hat, which
   changes sign, for every input of this model. Use it when the populations
   are separate and the sign of a connection belongs in its synaptic strength,
-  as the excitatory–inhibitory models in `projects/` do. A kernel of your own
+  as the excitatory–inhibitory models in `examples/neural-field` do. A kernel of your own
   is then refused wherever its formula is negative. Without this line every
   kernel is allowed
 

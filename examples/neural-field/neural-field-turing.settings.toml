@@ -7,7 +7,7 @@
 #
 # Of 300 sets, 3 % were labelled turing and 9 % hopf+turing. For more sets,
 # raise n; to see only the plain ones, look at the turing group.
-#   make explore MODE=sample PARAMS=projects/example-neural-field/neural-field-turing.settings.toml
+#   make explore MODE=sample PARAMS=examples/neural-field/neural-field-turing.settings.toml
 model = "gap-ii.model.yaml"
 
 [parameters]

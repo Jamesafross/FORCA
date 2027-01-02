@@ -48,7 +48,7 @@ function project_dirs()
     ]
 end
 
-"The folders of the examples that come with Forca, one for each model."
+"The folders of the examples that come with Forca."
 function example_dirs()
     return filter(isdir, readdir(joinpath(ROOT, "examples"); join=true))
 end
@@ -85,58 +85,80 @@ end
 
 _is_bank(file::AbstractString) = startswith(basename(file), "bank")
 
-"""
-The model files found by name, as `name => path`: those of the examples, then those of
-every project.
-"""
-function model_files()
+function _models_in(folders)
     return [
-        short_name(f) => f for folder in [example_dirs(); project_dirs()] for
+        short_name(f) => f for folder in folders for
         f in _named_files(folder, MODEL_ENDING, "models", ".yaml")
     ]
 end
 
+function _settings_in(folders)
+    return [
+        short_name(f) => f for folder in folders for
+        f in _named_files(folder, SETTINGS_ENDING, "params", ".toml") if !_is_bank(f)
+    ]
+end
+
 """
-The settings files found by name, as `name => path`: params/default.toml, those of the
-examples, then those of every project.
+The model files found by name, as `name => path`: those of your projects, then the
+examples.
+"""
+model_files() = _models_in([project_dirs(); example_dirs()])
+
+"""
+The settings files found by name, as `name => path`: params/default.toml, those of your
+projects, then the examples.
 """
 function param_files()
     general = filter(endswith(".toml"), readdir(joinpath(ROOT, "params"); join=true))
-    others = [
-        f for folder in [example_dirs(); project_dirs()] for
-        f in _named_files(folder, SETTINGS_ENDING, "params", ".toml") if !_is_bank(f)
+    return [
+        short_name.(general) .=> general;
+        _settings_in([project_dirs(); example_dirs()])
     ]
-    return [short_name(f) => f for f in [general; others]]
 end
 
 """
     moved_file(path)
 
-`path`, or where that file is now if it is one of Forca's own that Forca 0.1 kept in
-examples/ or a project under models/ or params/. Such paths are in the saved settings of
-old runs, in parameter sets and in the state of `forca use`.
+`path`, or where that file is now if it is one of the examples and had that path in an
+earlier Forca: in examples/models, examples/params or projects/example-NAME. Such paths are
+in the saved settings of old runs, in parameter sets and in the state of `forca use`.
 """
 function moved_file(path::AbstractString)::String
     isfile(path) && return path
     full = normpath(abspath(path))
-    folder = dirname(dirname(full))
-    dirname(folder) == joinpath(ROOT, "projects") ||
-        folder == joinpath(ROOT, "examples") ||
-        return path
-    kind = basename(dirname(full))
-    files = if kind == "models"
-        model_files()
-    elseif kind == "params"
-        param_files()
+    startswith(full, joinpath(ROOT, "")) || return path
+    parts = splitpath(relpath(full, ROOT))
+    folders = if parts[1] == "projects" && startswith(get(parts, 2, ""), "example-")
+        [joinpath(ROOT, "examples", chopprefix(parts[2], "example-"))]
+    elseif parts[1] == "examples" && get(parts, 2, "") in ("models", "params")
+        example_dirs()
     else
         return path
     end
+    filter!(isdir, folders)
+    files = endswith(full, ".yaml") ? _models_in(folders) : _settings_in(folders)
     name = short_name(full)
     name = get(OLD_PARAM_FILES, name, name)
     for (now, file) in files
-        now == name && startswith(file, joinpath(folder, "")) && return file
+        now == name && return file
     end
     return path
+end
+
+"""
+    old_folders(folder)
+
+Where the files of `folder` were in earlier versions of Forca, the latest first. Your own
+sets (bank.local.toml), which are not in git, may still be there.
+"""
+function old_folders(folder::AbstractString)
+    old = [joinpath(folder, "params")]
+    if dirname(folder) == joinpath(ROOT, "examples")
+        project = joinpath(ROOT, "projects", "example-" * basename(folder))
+        append!(empty!(old), [project, joinpath(project, "params")])
+    end
+    return old
 end
 
 """

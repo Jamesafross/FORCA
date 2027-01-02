@@ -24,9 +24,12 @@ function _bank_path(cfg::AbstractDict, key, default)
     isabspath(f) && return f
     folder = dirname(cfg["_source"])
     path = normpath(joinpath(folder, f))
-    # your bank may still be in params/, where Forca 0.1 had the settings files
-    old = joinpath(folder, "params", f)
-    return !haskey(bc, key) && !isfile(path) && isfile(old) ? old : path
+    if !haskey(bc, key) && !isfile(path)
+        for old in CLI.old_folders(folder)
+            isfile(joinpath(old, f)) && return joinpath(old, f)
+        end
+    end
+    return path
 end
 
 """
@@ -74,7 +77,7 @@ function save_bank(file, bank)
 end
 
 # absolute model path of an entry read from `file`; falls back to the model's
-# name (examples/ and projects/) when the relative path no longer exists
+# name (projects and examples) when the relative path no longer exists
 function _entry_model(entry, file)
     path = normpath(joinpath(dirname(file), entry["model"]))
     isfile(path) && return path

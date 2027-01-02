@@ -53,7 +53,7 @@ def project_dirs() -> dict[str, list[Path]]:
     for folder in dict.fromkeys([*yours, FORCA / "projects"]):
         for p in sorted(p for p in folder.glob("*") if p.is_dir()):
             # settings files next to the models, or in params/ as in projects made for Forca 0.1
-            own = ([p] if any(p.glob("*.settings.toml")) else []) + [d for d in [p / "params"] if d.is_dir()]
+            own = ([p] if any(p.glob("*.settings.toml")) else []) + ([p / "params"] if any(is_param_file(f.name) for f in p.glob("params/*")) else [])
             if own:
                 out.setdefault(p.name, own)
     return out
@@ -141,7 +141,7 @@ def range_inputs(label: str, default: tuple[float, float], key: str) -> tuple[fl
 
 st.sidebar.title("Forca")
 projects = project_dirs()
-project = st.sidebar.selectbox("Project", list(projects), help="projects/ of the Forca folder and of FORCA_PROJECTS, and the examples that come with Forca.")
+project = st.sidebar.selectbox("Project", list(projects), help="The examples that come with Forca, and your own projects: those in FORCA_PROJECTS and in projects/ of the Forca folder.")
 folders = projects[project]
 files = param_files(tuple(folders), recursive=project.startswith("Folder "))
 if not files:
@@ -172,7 +172,7 @@ model = None if model_choice == FROM_FILE else model_choice
 
 try:
     with st.spinner("Starting Julia and loading Forca (the first time takes a while)…"):
-        stamp = (mtime(params_file), mtime(model or ""), *(mtime(Path(params_file).parent / b) for b in ("bank.toml", "bank.local.toml")))
+        stamp = (mtime(params_file), mtime(model or ""), *(mtime(b) for b in forca.bank_files(params_file)))
         info = describe(params_file, model, set_name, stamp)
 except Exception as err:  # noqa: BLE001  (show Julia's message in the page)
     st.error(f"Could not load this settings file, set or model:\n\n{err}")
@@ -186,9 +186,12 @@ st.sidebar.caption(f"Model `{short(info.model_file)}` ({kind})  \nResults go to 
 st.title(info.name)
 if info.description:
     st.caption(info.description)
-readme = Path(folders[0]).parent / "README.md"
-if not project.startswith("Folder ") and project != EXAMPLES and readme.is_file():
-    with st.expander(f"About {project}"):
+about = Path(params_file).parent
+if about.name == "params":   # a project made for Forca 0.1
+    about = about.parent
+readme = about / "README.md"
+if about != FORCA and readme.is_file():
+    with st.expander(f"About {about.name}"):
         st.markdown(readme.read_text())
 
 key = f"{params_file}|{model}|{set_name}|"   # widgets start again when any of these change

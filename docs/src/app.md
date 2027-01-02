@@ -62,7 +62,7 @@ the app part by part.
 ## Choosing what to work on (left sidebar)
 
 - **Project**: the examples that come with Forca (`examples/`
-  and `params/default.toml`) or one of the `projects/` folders. A project's README is
+  and `params/default.toml`), or one of [your own](@ref "Your own projects"). The README next to a settings file is
   under *About …* at the top of the page. With `forca app FOLDER`, that
   folder comes first.
 - **Settings file**: one of the project's settings files.
@@ -137,7 +137,7 @@ parameters of the two-parameter diagram and shows the new diagram.
 
 ![A two-parameter diagram of a neural field with its coloured regions, an arrow drawn across it, and the command that follows this line](assets/app/two_parameters.png)
 
-This is `bank:hysteresis` of `projects/example-neural-field`, from [Tutorial 9](@ref tutorial_sweep). The map took about
+This is `bank:hysteresis` of `examples/neural-field`, from [Tutorial 9](@ref tutorial_sweep). The map took about
 three minutes.
 
 The vertical axis and its limits start from the `[diagram]` section of the
@@ -152,7 +152,7 @@ the app:
 
 ```python
 import forca_bridge as forca
-info = forca.describe("projects/example-rabbits-foxes/rabbits-foxes.settings.toml")
+info = forca.describe("examples/rabbits-foxes/rabbits-foxes.settings.toml")
 run = forca.run_command(["continue", "-p", info.params_file, "m=0.3"], "/tmp/forca.log")
 print(run.ok, run.new_files)
 ```

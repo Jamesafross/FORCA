@@ -12,7 +12,7 @@ several Python threads, and Streamlit runs each page refresh on a new one.
 Nothing here knows about Streamlit, so it can be used from plain Python:
 
     import forca_bridge as forca
-    info = forca.describe("projects/example-rabbits-foxes/rabbits-foxes.settings.toml")
+    info = forca.describe("examples/rabbits-foxes/rabbits-foxes.settings.toml")
     run = forca.run_command(["continue", "-p", info.params_file], "/tmp/log.txt")
     print(run.results, run.new_files)
 """
@@ -236,12 +236,22 @@ def result_folders(root: Path) -> list[Path]:
 # ------------------------------------------------------------------ files
 
 
+def bank_files(params_file: str) -> list[Path]:
+    """The banks of a settings file: bank.local.toml (yours), then bank.toml, next to it. Yours may still be
+    where an earlier Forca had the settings file (`old_folders` in src/commandline/files.jl)."""
+    folder = Path(params_file).resolve().parent
+    old = [folder / "params"]
+    if folder.parent == FORCA_DIR / "examples":
+        project = FORCA_DIR / "projects" / f"example-{folder.name}"
+        old = [project, project / "params"]
+    yours = [d / "bank.local.toml" for d in (folder, *old)]
+    return [next((f for f in yours if f.is_file()), yours[0]), folder / "bank.toml"]
+
+
 def bank_sets(params_file: str) -> dict[str, dict]:
     """Saved parameter sets next to a settings file: bank.local.toml (yours) first, then bank.toml."""
     out = {}
-    folder = Path(params_file).parent
-    for name in ("bank.local.toml", "bank.toml"):
-        f = folder / name
+    for f in bank_files(params_file):
         if f.is_file():
             try:
                 bank = tomllib.loads(f.read_text())

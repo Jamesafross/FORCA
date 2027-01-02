@@ -18,4 +18,4 @@ forca sim space b=1.45    # stripes
 
 The tutorial [Animal coat patterns](../../docs/src/projects/coat_patterns.md)
 goes through every step. Start with
-[`example-rabbits-foxes`](../example-rabbits-foxes) if you are new to Forca.
+[`rabbits-foxes`](../rabbits-foxes) if you are new to Forca.

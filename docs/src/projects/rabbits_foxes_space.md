@@ -1,6 +1,6 @@
 # [Rabbits and foxes in space](@id project_rabbits_foxes_space)
 
-The second example project is a PDE. It has the same three files as
+The second example is a PDE. It has the same three files as
 [the first one](@ref project_rabbits_foxes) and uses the same commands, so read
 that page first.
 
@@ -19,7 +19,7 @@ The question is how large the wood has to be.
 
 ## The model file
 
-`projects/example-rabbits-foxes-space/rabbits-foxes-space.model.yaml`:
+`examples/rabbits-foxes-space/rabbits-foxes-space.model.yaml`:
 
 ```yaml
 name: rabbits-foxes-space
@@ -58,7 +58,7 @@ The length is a parameter like any other, so it can be varied.
 
 ## The settings file
 
-`projects/example-rabbits-foxes-space/rabbits-foxes-space.settings.toml`:
+`examples/rabbits-foxes-space/rabbits-foxes-space.settings.toml`:
 
 ```toml
 model = "rabbits-foxes-space.model.yaml"
@@ -187,9 +187,9 @@ CSV files.
   `forca continue D=2 L=10 --range1 3,11`. Both critical lengths grow by a
   factor ``\sqrt{2}``, to 4.44 and 6.99.
 - Nothing crosses the ends: `forca sim space --boundary neumann`. Both animals
-  then spread evenly, at the steady state of the first project.
+  then spread evenly, at the steady state of the first example.
 - Make it your own, as in [the first example](@ref project_rabbits_foxes): copy
-  `projects/example-rabbits-foxes-space`, rename the two files and change the
+  `examples/rabbits-foxes-space`, rename the two files and change the
   equations.
 
 When two variables spread at different speeds, patterns can appear by

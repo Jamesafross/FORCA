@@ -37,6 +37,7 @@ settings files, on the command line and in Julia. New results go to the new fold
 | `level = "mass"`, `level = "field"` | `level = "point"`, `level = "space"` |
 | `simulate_field(…)`, `run_field(…)` | `simulate_space(…)`, `run_instabilities(…)` |
 | `examples/models/fold.yaml`, `examples/params/fold.toml` | `examples/fold/fold.model.yaml`, `examples/fold/fold.settings.toml` |
+| `projects/example-epidemic/`, with `models/` and `params/` | `examples/epidemic/` |
 | the settings file `epidemic-sheet` | `epidemic-2d` |
 | pictures of a 2D neural field: `sheet.png`, `sheet.gif` | `pattern.png`, `pattern.gif`, as for a PDE |
 | `results/…/simulate_field/`, `results/…/field/` | `results/…/simulate_space/`, `results/…/instabilities/` |

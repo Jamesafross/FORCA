@@ -396,10 +396,10 @@ without screening again (`sample.file=…` names another). `MODE=sample` also wr
 
 ### Example ranges
 
-- `projects/example-neural-field/neural-field-sweep.settings.toml`: `gap-ii` with five parameters free,
+- `examples/neural-field/neural-field-sweep.settings.toml`: `gap-ii` with five parameters free,
   used in [From a sweep to bifurcations](@ref tutorial_sweep)
-- `projects/example-neural-field/neural-field.settings.toml`: `gap-ii` with four parameters free
-- `projects/example-neural-field/neural-field-turing.settings.toml`: `gap-ii` with every parameter free, in
+- `examples/neural-field/neural-field.settings.toml`: `gap-ii` with four parameters free
+- `examples/neural-field/neural-field-turing.settings.toml`: `gap-ii` with every parameter free, in
   ranges where static Turing patterns are common (about 1 set in 30)
 
 ## Sweep: `make explore MODE=sweep`

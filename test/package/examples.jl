@@ -1,4 +1,4 @@
-# Every example settings file and project, and the make commands (examples/, projects/)
+# Every example, and the make commands
 
 @testset "example settings files" begin
     for (name, f) in Forca.CLI.param_files()
@@ -22,7 +22,7 @@
     @test length(st) == 3 && any(u -> isapprox(u[1], 0.4 / 0.6; atol=1e-8), st)
 end
 
-@testset "example projects" begin
+@testset "studies from biology" begin
     # rabbits and foxes: both live on at R = m/(ab), F = (r/a)(1 - R/K); the foxes die
     # out at m = abK
     cfg = load_config(settings_file("rabbits-foxes"))

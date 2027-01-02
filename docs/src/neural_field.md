@@ -1,6 +1,6 @@
 # Example: neural field models
 
-`projects/example-neural-field/` holds E–I next-generation neural field models with
+`examples/neural-field/` holds E–I next-generation neural field models with
 gap junctions (Byrne, Ross, Nicks & Coombes 2022, *Brain Topography*
 35:36–53). These were the models of
 [Neural_Field_with_gaps](https://github.com/Jamesafross/Neural_Field_with_gaps),

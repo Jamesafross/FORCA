@@ -18,4 +18,4 @@ forca sim                 # foxes and rabbits chase each other, then settle
 The tutorial [An example project: rabbits and foxes](../../docs/src/projects/rabbits_foxes.md)
 goes through every step and shows how to turn a copy of this folder into a
 project of your own. The next one, with space, is
-[`example-rabbits-foxes-space`](../example-rabbits-foxes-space).
+[`rabbits-foxes-space`](../rabbits-foxes-space).

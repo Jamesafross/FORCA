@@ -8,7 +8,7 @@ const ROOT = pkgdir(Forca)
 # a model or settings file that comes with Forca, by name
 model_file(name) = Forca.resolve_model_path(name, pwd())
 settings_file(name) = Forca.CLI.find_params(name)
-const NF = joinpath(ROOT, "projects", "example-neural-field")
+const NF = joinpath(ROOT, "examples", "neural-field")
 # the neural field setup of these tests
 const GAP_II = settings_file("neural-field")
 model(name; kw...) = load_model(model_file(name); kw...)
