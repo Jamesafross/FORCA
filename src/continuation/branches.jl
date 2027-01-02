@@ -738,7 +738,7 @@ end
 What [`continue_all`](@ref) may have missed, one sentence or two each: branches that stopped
 before they turned round, at the edge of the range, at the step limit or because the solver
 stopped converging, and patterns that could not be started. Also folds of cycles where the
-size of the cycle is uncertain.
+size of the cycle is uncertain, and cycles that need a finer mesh.
 """
 function branch_warnings(found::BranchMap)
     out = String[]
@@ -756,6 +756,8 @@ function branch_warnings(found::BranchMap)
         isempty(w) ||
             (doubles && startswith(w, "the limit cycle was still unstable")) ||
             push!(out, "$(q.name): " * w)
+        q.cycle.coarse &&
+            push!(out, "$(q.name): " * chopprefix(_describe_mesh(q.cycle), "warning: "))
         for (i, e) in enumerate(q.cycle.events)
             e.type in (:fold, :homoclinic) && haskey(q.cycle.notes, i) || continue
             push!(out, "$(q.points[i]): " * chopprefix(q.cycle.notes[i], "warning: "))
@@ -788,6 +790,9 @@ function _describe_cycle(io::IO, q, m::Model, name)
         name,
         c.values[i]
     )
+    if c.refined > 0 && !c.coarse
+        println(io, "  ", uppercasefirst(_describe_mesh(c)), ".")
+    end
     for a in c.abrupt
         println(io, "  ", uppercasefirst(describe_abrupt(a, c, name, m.record)), ".")
     end

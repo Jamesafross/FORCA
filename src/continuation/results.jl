@@ -71,6 +71,12 @@ function _add_cycle!(d, m::Model, q)
             has_delays(m) ? fill(NaN, length(c.values)) : copy(c.multiplier),
         "stable" => collect(Bool, is_stable(c)),
     )
+    if c.refined > 0
+        d["branches"][name]["mesh_intervals"] = c.refined
+    end
+    if c.coarse
+        d["branches"][name]["note"] = _describe_mesh(c)
+    end
     isempty(c.abrupt) || (
         d["branches"][name]["abrupt_growth"] = map(c.abrupt) do a
             ends = [a.from, a.to]

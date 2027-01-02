@@ -51,8 +51,8 @@ ends = forca_points(forca, "homoclinic")
 @test !any(haskey(e, "note") for e in ends)
 @test !any(haskey(b, "abrupt_growth") for b in values(forca["branches"]))
 
-# stopped earlier, the last cycle of one branch is still at 14.14: the end is worked out from
+# stopped earlier, the last cycle is still at 14.09: the end is worked out from
 # the cycles, and the result says how uncertain it is
-ends = forca_points(long_steps(60), "homoclinic")
+ends = forca_points(long_steps(57), "homoclinic")
 @test all(isapprox(e["param"], 13.9266; atol=1e-3) for e in ends)
 @test any(occursin("uncertain by about", get(e, "note", "")) for e in ends)

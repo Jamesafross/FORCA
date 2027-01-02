@@ -77,6 +77,11 @@ perturbations grow more than a thousandfold on part of the cycle, which means th
 Abrupt growth without the last two is listed as such, without the name. In `results.json` it is under `abrupt_growth` of the
 branch of cycles.
 
+Such cycles need a fine mesh: where small perturbations grow a millionfold or more, a small error is enough for the solver to
+turn back before the explosion, or to find branch points that are not there. Forca therefore checks the error of the mesh on
+those cycles. If it is too large, the whole branch is solved again on twice as many intervals, up to `po_mesh_max = 160`, and the
+summary says so. If that is still not enough there is a warning. `--po-mesh-max 0` keeps the mesh you gave.
+
 ## XPP-style diagrams: `make diagram`
 
 The diagram is drawn the way XPP/AUTO draws it:

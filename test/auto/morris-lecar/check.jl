@@ -72,15 +72,15 @@ compare("homoclinic: SNICs", length(forca_points(forca, "snic")), 0; rtol=0)
 compare("homoclinic: canards", length(canards(cycles)), 0; rtol=0)
 
 # phi = 0.005: a canard explosion. Only its position is compared: the size of the cycles is
-# not well defined in it. Forca needs a fine mesh to get through, and short steps along the
+# not well defined in it. Forca has to refine its mesh to get through, and needs short steps along the
 # steady states: the first Hopf point is so close to the fold that steps of 1 pass over both.
-forca, cycles = class1(
-    31,
-    0.005,
-    "continuation.po_mesh=[80, 4]",
-    "continuation.dsmax_po=0.3",
-    "continuation.dsmax=0.1",
-)
+forca, cycles = class1(31, 0.005, "continuation.dsmax_po=0.3", "continuation.dsmax=0.1")
 compare("canard explosions", length(canards(cycles)), 1; rtol=0)
+compare(
+    "canard: branch points",
+    length(forca_points(forca, "branch_point_of_cycles")),
+    0;
+    rtol=0,
+)
 auto_canard = first(auto_points(auto, "UZ"; branch=32))     # the first cycle of period 250
 compare("canard explosion: I", only(canards(cycles))["param"], auto_canard["I"]; rtol=1e-5)

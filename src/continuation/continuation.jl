@@ -34,6 +34,9 @@ Numerical settings for [`explore`](@ref). All can be set in the
 - `max_steps_codim2 = 2000`: steps per fold / Hopf curve
 - `periodic_orbits = true`: continue periodic orbits from every Hopf point
 - `po_mesh = [40, 4]`: collocation mesh (number of intervals, polynomial degree)
+- `po_mesh_max = 160`: a branch of cycles that needs a finer mesh, as next to a canard
+  explosion, is solved again on twice the intervals, up to this many. `po_mesh_max = 0`
+  keeps the mesh as it is, and a warning says so if it is too coarse
 - `max_steps_po = 300`: steps per periodic-orbit branch
 - `dsmax_po = 0.05`: maximum step along periodic-orbit branches (raise it when
   the main parameter spans a wide range, e.g. tens or hundreds of units)
@@ -62,6 +65,7 @@ Base.@kwdef struct ContinuationSettings
     max_steps_codim2::Int = 2000
     periodic_orbits::Bool = true
     po_mesh::Tuple{Int,Int} = (40, 4)
+    po_mesh_max::Int = 160
     max_steps_po::Int = 300
     dsmax_po::Float64 = 0.05
     period_doublings::Int = 3
@@ -79,6 +83,7 @@ function continuation_settings(cfg::AbstractDict)
         "max_steps",
         "max_steps_codim2",
         "max_steps_po",
+        "po_mesh_max",
         "period_doublings",
         "verbosity",
         "delay_nodes",
@@ -729,6 +734,8 @@ function summarize(res; io=stdout)
                 haskey(q.cycle.notes, i) ? ": $(q.cycle.notes[i])" : "",
             )
         end
+        mesh = _describe_mesh(q.cycle)
+        isempty(mesh) || println(io, "  from $from: ", mesh)
         for a in q.cycle.abrupt
             println(io, "  from $from: ", describe_abrupt(a, q.cycle, s1, res.model.record))
         end

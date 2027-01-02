@@ -170,6 +170,12 @@ const EXTRA_SETTINGS = Dict(
             false,
         ),
         Setting("po_mesh", "intervals,degree of the periodic-orbit mesh", false, true),
+        Setting(
+            "po_mesh_max",
+            "most intervals when delicate cycles are solved again (default 160; 0: never)",
+            false,
+            false,
+        ),
         Setting("verbosity", "0 to 3: how much BifurcationKit prints", false, false),
     ],
     "diagram" => [
