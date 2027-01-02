@@ -70,7 +70,7 @@ each kind of curve in `two_par/`), stability, and what is printed and saved (`ou
 | name | meaning |
 |---|---|
 | `m` | the [`Model`](models/model.jl) |
-| `p` | its parameter values, a named tuple |
+| `p` | its parameter values ([`ParameterValues`](models/parameters.jl)), used like a named tuple |
 | `u` | a state: one number for each variable, in the order of the model file |
 | `cfg` | the settings as a dictionary, with the loaded model in `cfg["_model"]` |
 | `fs` | `FieldSettings`: the wavenumbers `ks` that are looked at |

@@ -219,7 +219,7 @@ end
     model_params(cfg)
     model_params(model; values...)
 
-Parameters as a NamedTuple in the model's parameter order: the model file's
+Parameters ([`ParameterValues`](@ref)) in the model's parameter order: the model file's
 defaults, replaced by the section `parameters` of the config (or by keyword
 arguments), with the hidden field-input weights set from the kernels.
 """
@@ -233,7 +233,7 @@ function model_params(m::Model; values...)
     for (k, v) in values
         Symbol(k) in m.parameter_names ||
             error("Unknown parameter '$k' of model \"$(m.name)\"")
-        p = merge(p, NamedTuple{(Symbol(k),)}((Float64(v),)))
+        p = set_param(p, k, Float64(v))
     end
     return kernel_weights(m, p)
 end
@@ -250,11 +250,14 @@ function param_lens(m::Model, name)
     is_parameter(m, name) || error(
         "Unknown parameter '$name' of model \"$(m.name)\". Known: $(join(user_parameters(m), ", "))",
     )
-    return PropertyLens{Symbol(name)}()
+    i = findfirst(==(Symbol(name)), m.parameter_names)
+    return IndexLens((ParameterName(Symbol(name), i),))
 end
 
-"Set parameter `name` of `p` to `value` (returns a new NamedTuple)."
-set_param(p::Parameters, name, value) = set(p, PropertyLens{Symbol(name)}(), value)
+"Parameters `p` with `name` set to `value` (a copy: `p` does not change)."
+function set_param(p::Parameters, name, value)
+    return _with_value(p, _known_position(p, Symbol(name)), value)
+end
 
 """
     results_dir(cfg, kind)

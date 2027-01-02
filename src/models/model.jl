@@ -160,7 +160,7 @@ A compiled model. Build it with [`load_model`](@ref). Fields:
 - `variables::Vector{StateVariable}`: the states, in order
 - `parameter_names::Vector{Symbol}`: user parameters (YAML `parameters`),
   followed by one hidden weight parameter per field input
-- `defaults::NamedTuple`: default value of every parameter
+- `defaults::ParameterValues`: default value of every parameter
 - `inputs::Vector{FieldInput}`: the nonlocal inputs of a neural field
 - `diffusion::Dict{Symbol,String}`: the diffusion coefficient of each variable that has one,
   from the `diffusion` section or from `laplacian(…)` in its own equation
@@ -181,7 +181,7 @@ struct Model
     file::String
     variables::Vector{StateVariable}
     parameter_names::Vector{Symbol}
-    defaults::NamedTuple
+    defaults::ParameterValues{Float64}
     inputs::Vector{FieldInput}
     diffusion::Dict{Symbol,String}
     formulas::Dict{Symbol,KernelFormula}
@@ -262,7 +262,7 @@ end
     rhs!(du, u, m, p)
 
 Right-hand side of the point (mass) model `m` at state `u` with parameters
-`p` (a NamedTuple from [`model_params`](@ref)). Writes into `du` and returns it.
+`p` (from [`model_params`](@ref)). Writes into `du` and returns it.
 """
 rhs!(du, u::AbstractVector, m::Model, p::Parameters) = (m.rhs_iip(du, u, p); du)
 

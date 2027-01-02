@@ -31,6 +31,10 @@ PYTHON = $(VENV)/bin/python
 ROOT ?= .
 RUN = $(JULIA) --project=cli -t $(THREADS) scripts/run.jl
 
+# After a change Julia compiles Forca for some minutes. For the longest part it would use half of
+# the processors: give it four
+export JULIA_IMAGE_THREADS ?= 4
+
 # make install: the folder on your PATH that gets the forca command
 BIN ?= $(HOME)/.local/bin
 

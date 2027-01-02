@@ -216,25 +216,41 @@ function _sum_error(step, b, c, y)
     return isfinite(worst) ? worst : Inf
 end
 
-# w(r) σ^d as a function of z = r/σ, at the parameters p
-function _scaled_formula(f::KernelFormula, σ, d, p::Parameters)
-    return z -> f.value(σ * z, σ, p) * σ^d
+# When one parameter is a dual number all of them are, most with derivative 0: those are
+# constants, and a kernel that depends on constants only is made as from ordinary numbers
+_is_constant(x::Real) = true
+function _is_constant(x::ForwardDiff.Dual)
+    return all(iszero, ForwardDiff.partials(x)) && _is_constant(ForwardDiff.value(x))
+end
+_constant(x::Real) = Float64(x)
+_constant(x::ForwardDiff.Dual) = _constant(ForwardDiff.value(x))
+
+# The scale of a kernel, the values that its formula uses, and whether all are constants
+function _formula_values(f::KernelFormula, σ::Real, p::Parameters)
+    used = [getproperty(p, n) for n in f.uses]
+    _is_constant(σ) && all(_is_constant, used) || return σ, used, false
+    return _constant(σ), Float64[_constant(x) for x in used], true
 end
 
-function _kernel_shape(f::KernelFormula, σ, d, p::Parameters)
-    reach = _shape_reach(_scaled_formula(f, σ, d, p), d, f.name)
+# w(r) σ^d as a function of z = r/σ, with the values `used` of the parameters in the formula
+function _scaled_formula(f::KernelFormula, σ, d, used::AbstractVector)
+    return z -> f.value(σ * z, σ, used) * σ^d
+end
+
+function _kernel_shape(f::KernelFormula, σ, d, used::AbstractVector)
+    reach = _shape_reach(_scaled_formula(f, σ, d, used), d, f.name)
     z, dz = _panel_rule(reach, SHAPE_PANELS)
     if d == 2
         dz = 2π .* z .* dz
     else
         dz = 2 .* dz
     end
-    values = ForwardDiff.value.(_scaled_formula(f, σ, d, p).(z))
+    values = ForwardDiff.value.(_scaled_formula(f, σ, d, used).(z))
     size = dot(dz, abs.(values))
     plain(q) = ForwardDiff.value(q)
     # the values at which the shape was made, whatever changes later
-    σ0, p0 = plain(σ), map(plain, p)
-    profile(x) = f.value(σ0 * x, σ0, p0) * σ0^d / size
+    σ0, used0 = plain(σ), map(plain, used)
+    profile(x) = f.value(σ0 * x, σ0, used0) * σ0^d / size
     fit = _fit_shape(profile, reach)
     return KernelShape(
         d, profile, z, dz, values ./ size, reach, fit.A, fit.b, fit.c, fit.error, fit.decay
@@ -254,8 +270,8 @@ function own_kernel(f::KernelFormula, σ, dimension, p::Parameters)
             "Kernel '$(f.name)' needs a scale above 0, got $σ. For an input without spread use the kernel `local`",
         ),
     )
-    used = NamedTuple{Tuple(f.uses)}(Tuple(getproperty(p, n) for n in f.uses))
-    key, plain = (σ, dimension, used), all(x -> x isa AbstractFloat, (σ, used...))
+    σ, used, plain = _formula_values(f, σ, p)
+    key = (σ, dimension, used)
     last = @atomic f.last
     plain && !isnothing(last) && isequal(last[1], key) && return last[2]
     shape = isnothing(last) ? nothing : last[2].shape
@@ -275,7 +291,7 @@ function own_kernel(f::KernelFormula, σ, dimension, p::Parameters)
         minimum(shape.φ) < -1e-9 * maximum(shape.φ) &&
         throw(
             KernelError(
-                "The model asks for non-negative kernels (field.nonnegative_kernels), but kernel '$(f.name)' is negative at some distances for these parameters: $used",
+                "The model asks for non-negative kernels (field.nonnegative_kernels), but kernel '$(f.name)' is negative at some distances for these parameters: $(join(("$n = $x" for (n, x) in zip(f.uses, used)), ", "))",
             ),
         )
     weight = dot(shape.dz, w)
@@ -435,10 +451,8 @@ end
 function input_weight(inp, p::Parameters)
     f = inp.formula
     isnothing(f) && return kernel_weight(inp.kernel)
-    σ, used = getproperty(p, inp.scale), [getproperty(p, n) for n in f.uses]
-    if all(x -> x isa AbstractFloat, (σ, used...))
-        return input_kernel(inp, p).weight
-    end
+    σ, used, plain = _formula_values(f, getproperty(p, inp.scale), p)
+    plain && return input_kernel(inp, p).weight
     # dual numbers: the derivative of the weight does not need the shape
     isnothing(f.weight) || return f.weight
     scaled = _scaled_formula(f, σ, inp.dimension, used)
@@ -474,10 +488,9 @@ function _current_weights(inputs, p::Parameters)
         inp -> !isnothing(inp.formula) && isnothing(inp.formula.weight), inputs
     )
     isempty(changing) && return p
-    names = Tuple(Symbol("weight_", inp.name) for inp in changing)
     # a solver that tries impossible values gets NaN, which it knows how to refuse
     weight(inp) = something(if_kernel(() -> input_weight(inp, p)), NaN)
-    return merge(p, NamedTuple{names}(Tuple(weight(inp) for inp in changing)))
+    return merge(p, [Symbol("weight_", inp.name) => weight(inp) for inp in changing])
 end
 
 const _FORMULA_SETTINGS = ("formula", "weight")

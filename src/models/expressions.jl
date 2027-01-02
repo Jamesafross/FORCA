@@ -161,8 +161,5 @@ has_delays(m) = !isnothing(m.delays)
 The delays τ₁, τ₂, … of model `m` at parameters `p` (empty for an ODE model).
 """
 function delay_values(m, p::Parameters)
-    return has_delays(m) ? Float64.(m.delays.taus_oop(_pvec(p))) : Float64[]
+    return has_delays(m) ? Float64.(m.delays.taus_oop(values(p))) : Float64[]
 end
-
-_pvec(p::NamedTuple) = collect(Float64, values(p))
-_pvec(p::Parameters) = p

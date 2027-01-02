@@ -188,12 +188,20 @@ function with_eigsolver(opts::ContinuationPar, eig; nev=opts.nev)
     return ContinuationPar(; kw...)
 end
 
-"Function recording the model's `record` variables at each point of an equilibrium branch."
+"""
+    recorder(m)
+
+Function recording the model's `record` variables at each point of an equilibrium branch, as
+one vector called `recorded`: with the names of the variables instead, which would be part of
+the type of a branch, Julia would compile the continuation again for every model.
+"""
 function recorder(m::Model)
-    names = Tuple(m.record)
-    idx = Tuple(variable_index(m, r) for r in m.record)
-    return (x, p; k...) -> NamedTuple{names}(map(i -> x[i], idx))
+    idx = [variable_index(m, r) for r in m.record]
+    return (x, p; k...) -> (recorded=x[idx],)
 end
+
+"The `record` variable number `i` along the equilibrium branch `br`."
+recorded(br, i) = [x[i] for x in br.recorded]
 
 """
     bifurcation_problem(m, u0, p, name)
@@ -607,7 +615,7 @@ function explore(
                     i,
                     range1;
                     settings,
-                    folds=[
+                    folds=Tuple{Float64,Vector{Float64}}[
                         (q.param, Vector{Float64}(q.x)) for b in eq for
                         q in b.specialpoint if q.type == :fold
                     ],
@@ -775,14 +783,7 @@ function save_continuation(res, dir)
         println(io, "branch,$s1,", join(rec, ","), ",stable")
         for (b, br) in enumerate(res.equilibria), i in eachindex(br.param)
             println(
-                io,
-                b,
-                ",",
-                br.param[i],
-                ",",
-                join((getproperty(br, r)[i] for r in rec), ","),
-                ",",
-                br.stable[i],
+                io, b, ",", br.param[i], ",", join(br.recorded[i], ","), ",", br.stable[i]
             )
         end
     end
@@ -791,14 +792,7 @@ function save_continuation(res, dir)
         for (b, br) in enumerate(res.equilibria), sp in br.specialpoint
             sp.type in (:fold, :hopf, :bp) || continue
             println(
-                io,
-                b,
-                ",",
-                sp.type,
-                ",",
-                sp.param,
-                ",",
-                join((getproperty(sp.printsol, r) for r in rec), ","),
+                io, b, ",", sp.type, ",", sp.param, ",", join(sp.printsol.recorded, ",")
             )
         end
     end

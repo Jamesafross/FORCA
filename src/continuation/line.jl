@@ -3,7 +3,7 @@
 # (forca continue all | pattern | cycle --vary a,b --line a1,b1,a2,b2).
 #
 # The first parameter stays an ordinary continuation parameter, and the second is
-# made to follow it: LinkedParameters holds the parameter values and changes the second
+# made to follow it: ParameterValues (models/parameters.jl) with a line change the second
 # whenever the first is set. Everything else (BifurcationKit, onset.jl, patterns/,
 # cycles.jl, …) only sees one parameter that moves, kernels and conduction delays included.
 
@@ -30,44 +30,6 @@ end
 function second_value(l::ParameterLine, v::Real)
     return l.from[2] + (v - l.from[1]) * ((l.to[2] - l.from[2]) / (l.to[1] - l.from[1]))
 end
-
-"""
-    LinkedParameters(values, line)
-
-Parameter values (a NamedTuple) of which the second one of `line` follows the first:
-[`set_param`](@ref) and BifurcationKit change both together. Otherwise it is used like the
-NamedTuple.
-"""
-struct LinkedParameters{T<:NamedTuple}
-    values::T
-    line::ParameterLine
-end
-
-"The parameter values of a model, as functions take them: see [`model_params`](@ref)."
-const Parameters = Union{NamedTuple,LinkedParameters}
-
-_values(p::LinkedParameters) = getfield(p, :values)
-Base.getproperty(p::LinkedParameters, name::Symbol) = getproperty(_values(p), name)
-Base.propertynames(p::LinkedParameters) = propertynames(_values(p))
-Base.getindex(p::LinkedParameters, i) = _values(p)[i]
-Base.length(p::LinkedParameters) = length(_values(p))
-Base.iterate(p::LinkedParameters, state...) = iterate(_values(p), state...)
-Base.keys(p::LinkedParameters) = keys(_values(p))
-Base.values(p::LinkedParameters) = values(_values(p))
-Base.haskey(p::LinkedParameters, name) = haskey(_values(p), name)
-_pvec(p::LinkedParameters) = _pvec(_values(p))
-
-function Base.merge(p::LinkedParameters, changes::NamedTuple)
-    line = getfield(p, :line)
-    first, second = line.names
-    if haskey(changes, first)
-        changes = merge(
-            changes, NamedTuple{(second,)}((second_value(line, changes[first]),))
-        )
-    end
-    return LinkedParameters(merge(_values(p), changes), line)
-end
-ConstructionBase.setproperties(p::LinkedParameters, changes::NamedTuple) = merge(p, changes)
 
 # The value of the first parameter at the point of the line nearest to (x, y), each
 # parameter measured by how far it moves along the line, and whether (x, y) is on the line

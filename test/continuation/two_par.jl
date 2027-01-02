@@ -160,7 +160,7 @@ end
 
 @testset "two parameters along a line" begin
     line = ParameterLine((:a, :b), (0.0, 1.0), (2.0, 5.0))
-    p = LinkedParameters((a=0.5, b=9.0, c=3.0), line)
+    p = Forca.on_line(ParameterValues([:a, :b, :c], [0.5, 9.0, 3.0]), line)
     q = Forca.set_param(p, "a", 1.0)
     @test (q.a, q.b, q.c) == (1.0, 3.0, 3.0) && merge(p, (c=Inf,)).b == 9.0
     @test Forca._nearest_on_line(line, (1.0, 3.0)) == (1.0, true)
@@ -242,7 +242,7 @@ record: [x]
     @test abs(Forca.mode_peaks(L, t.state, here; continuous_k=true)[:turing].growth) < 1e-7
     along = steady_branches(
         L,
-        LinkedParameters(
+        Forca.on_line(
             p, ParameterLine((:etaE, :sigmaIE), (2.0, p.sigmaIE), (9.0, p.sigmaIE))
         ),
         "etaE",

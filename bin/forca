@@ -40,6 +40,9 @@ if [ "$root/Project.toml" -nt "$(ls -t "$root"/cli/Manifest*.toml | head -1)" ];
     touch "$root"/cli/Manifest*.toml
 fi
 
+# after a change Julia compiles Forca for some minutes: on four processors, not half of them
+export JULIA_IMAGE_THREADS="${JULIA_IMAGE_THREADS:-4}"
+
 # --threads is for Julia itself, so it has to be known before Julia starts
 threads=${JULIA_NUM_THREADS:-auto}
 previous=

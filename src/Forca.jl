@@ -44,7 +44,7 @@ using Symbolics: Symbolics
 using Symbolics: Num
 using BifurcationKit
 import BifurcationKit: set
-using Accessors: PropertyLens, setproperties, ConstructionBase
+using Accessors: IndexLens, setproperties, ConstructionBase
 const BK = BifurcationKit
 import OrdinaryDiffEqTsit5 as ODE
 import DelayDiffEq as DDE
@@ -69,6 +69,7 @@ include("output.jl")
 
 # models and settings files
 include("continuation/line.jl")
+include("models/parameters.jl")
 include("models/kernels.jl")
 include("models/own_kernels.jl")
 include("pde/outline.jl")
@@ -325,7 +326,7 @@ export load_model,
     BranchMap,
     continue_all,
     ParameterLine,
-    LinkedParameters,
+    ParameterValues,
     second_value,
     continuation_line,
     continuation_parameter,

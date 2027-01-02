@@ -23,7 +23,6 @@ function figure(::Val{:space_atlas}, res)
     # then the states are profiles, and the minimum is just the edge
     fixed_ends = G.grid.boundary == :dirichlet
     r = m.record[1]
-    kmax, kmin = Symbol(r, "_max"), Symbol(r, "_min")
     pb = plot(;
         xlabel=string(res.param1),
         ylabel=fixed_ends ? "$r (max over the domain)" : "$r (max / min over the domain)",
@@ -31,14 +30,14 @@ function figure(::Val{:space_atlas}, res)
         legend=false,
     )
     for br in res.homogeneous
-        y = getproperty(br, kmax)
+        y = br.max
         draw_branch!(pb, br, y, colors.steady)
         for sp in br.specialpoint
             sp.type in (:bp, :nd, :hopf, :fold) || continue
             scatter!(
                 pb,
                 [sp.param],
-                [getproperty(sp.printsol, kmax)];
+                [sp.printsol.max];
                 ms=5,
                 color=Forca.point_color(colors, sp.type == :nd ? "bp" : sp.type),
             )
@@ -46,8 +45,8 @@ function figure(::Val{:space_atlas}, res)
     end
     for (i, pt) in enumerate(res.patterns)
         br = pt.branch
-        for key in (fixed_ends ? (kmax,) : (kmax, kmin))
-            draw_branch!(pb, br, getproperty(br, key), (hue(i), hue(i)))
+        for y in (fixed_ends ? (br.max,) : (br.max, br.min))
+            draw_branch!(pb, br, y, (hue(i), hue(i)))
         end
     end
     isnothing(res.ylims) || ylims!(pb, Tuple(Float64.(res.ylims)))
