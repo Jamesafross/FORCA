@@ -69,8 +69,9 @@ number of mesh intervals if the branch was solved again on more than `po_mesh` h
 `found_at` is NaN for a branch that starts at a bifurcation. For one that was entered at a
 cycle found by simulation ([`cycles_from_simulation`](@ref)) it is the value of the parameter
 there. Such a branch has two ends, or none if it is `closed`: then it comes back to where it
-began (an isola if it is on no other branch), and its last cycle is its first. `cycles` are the cycles themselves (none if the whole branch comes
-from simulation).
+began, and its last cycle is its first. `shrank` is about the last cycle and `shrank_back` about the
+first: whether the cycles shrink to nothing there, at a Hopf point. `cycles` are the cycles
+themselves (none if the whole branch comes from simulation).
 """
 struct CycleBranch
     values::Vector{Float64}
@@ -89,6 +90,7 @@ struct CycleBranch
     coarse::Bool
     closed::Bool
     found_at::Float64
+    shrank_back::Bool
     cycles::Vector{LimitCycle}
 end
 function CycleBranch(
@@ -103,6 +105,7 @@ function CycleBranch(
     coarse=false,
     closed=false,
     found_at=NaN,
+    shrank_back=false,
     cycles=LimitCycle[],
 )
     return CycleBranch(
@@ -120,6 +123,7 @@ function CycleBranch(
         coarse,
         closed,
         found_at,
+        shrank_back,
         cycles,
     )
 end
@@ -437,6 +441,7 @@ function _cycle_branch(
     can_refine=false,
     closed=false,
     found_at=NaN,
+    shrank_back=false,
 )
     idx = [variable_index(m, r) for r in m.record]
     values, states = [c.value for c in cycles], [c.states for c in cycles]
@@ -516,6 +521,7 @@ function _cycle_branch(
         coarse,
         closed,
         found_at,
+        shrank_back,
         cycles,
     )
     merge!(c.notes, uncertain)
@@ -685,6 +691,7 @@ function _with_doubling(d::CycleBranch, e::CycleEvent, period, μ; first)
         d.coarse,
         d.closed,
         d.found_at,
+        d.shrank_back,
         d.cycles,
     )
 end

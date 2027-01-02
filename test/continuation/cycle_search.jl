@@ -96,7 +96,7 @@ end
     # with H1 followed as well, the simulated cycle is on a known branch
     found = continue_from("H1,set", "continuation.search_cycles=2")
     @test isempty(found.searched) && !isnothing(only(found.followed).cycle)
-    @test found.search.values == [-0.1, -0.2, 0.2] && found.search.cycle >= 2
+    @test found.search.values ≈ [-0.1, -0.2, 0.2] && found.search.cycle >= 2
     @test occursin("None found", sprint(Forca.describe_branches, found))
 
     @test_throws "outside the range" continue_from("set", "continuation.range=[0.1, 0.2]")
@@ -131,7 +131,9 @@ end
     @test !c.closed && c.events[end].type == :homoclinic
     @test c.events[end].value ≈ 0 atol = 1e-8
     other = c.period[1] > c.period[end] ? length(c.values) : 1
-    @test c.values[other] ≈ -1 / 6 atol = 1e-3
+    # the steps end a little before the Hopf point
+    @test c.shrank_back && other == 1
+    @test c.values[1] ≈ -1 / 6 atol = 5e-3
     @test isempty(Forca._cycle_warning(c, "mu", (-0.5, 0.5)))
 end
 

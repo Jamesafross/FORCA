@@ -163,6 +163,8 @@ cycle passes through a saddle-node of the steady states and the period grows lik
 period grows like −log(distance). The value given for a homoclinic orbit is where that law puts the end, a little past the last cycle; if it is uncertain by more than the digits
 printed, the summary says by how much. If neither fits, the summary has a warning instead of a guess.
 
+Some cycles start at no Hopf point: [isolas](@ref isolas) have to be searched for.
+
 **Travelling waves.** `forca continue wave` follows a wave of fixed shape and speed, see [below](@ref travelling_waves).
 
 `results/<name>/continue-<mode>/` has `summary.txt`, `results.json` (everything in one file, see [Using a diagram elsewhere](@ref using_results)), `points.csv` (every named point), `steady.csv`,

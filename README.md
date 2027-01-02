@@ -120,7 +120,8 @@ Classic models, each with a step-by-step tutorial in the docs (from YAML to the 
 first: `fold`, `pitchfork`, `hopf` and `cusp` (normal forms),
 `brusselator`, `predator-prey` (Rosenzweig–MacArthur), `morris-lecar`,
 `lorenz` and `roessler` (period doublings to chaos). `wilson-cowan` (excitatory and inhibitory cells, 1972) has files but no
-tutorial yet. Try `make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml`.
+tutorial yet, and so has `neural-mass` (two next-generation neural masses with an isola of limit
+cycles). Try `make continue PARAMS=examples/morris-lecar/morris-lecar.settings.toml`.
 
 `neural-field` holds E–I next-generation neural field models with gap junctions (Byrne, Ross,
 Nicks & Coombes 2022, *Brain Topography* 35:36–53): `nogap`, `gap-ii`, `gap-all` and `gap-ii-conductance`. They

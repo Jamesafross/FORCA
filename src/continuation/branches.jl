@@ -759,7 +759,8 @@ function _cycle_warning(c::CycleBranch, name, range)
     at_end = c.shrank ? "" : _end_warning(c, lastindex(c.values), name, range)
     isnan(c.found_at) && return at_end
     # a branch that was entered at a simulated cycle has another end
-    return join(filter(!isempty, [_end_warning(c, 1, name, range), at_end]), " Also, ")
+    at_start = c.shrank_back ? "" : _end_warning(c, 1, name, range)
+    return join(filter(!isempty, [at_start, at_end]), " Also, ")
 end
 
 # The same for its end at cycle number `i`, the first or the last
@@ -1019,7 +1020,7 @@ function _describe_search(io::IO, found::BranchMap)
         found.name,
         " = ",
         join((@sprintf("%.6g", v) for v in s.values), ", "),
-        ", $(s.n_starts) runs each: ",
+        ", $(s.n_starts) run$(s.n_starts == 1 ? "" : "s") each: ",
         join(ends[shown], ", "),
         ".",
     )

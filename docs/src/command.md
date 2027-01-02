@@ -57,6 +57,7 @@ forca compare turing:1 --vary etaI --values 0,0.4,0.8 --gif   # the set at three
 forca compare turing:1 --vary etaI,etaE,c --2d --gif          # several parameters, one at a time: a GIF for each
 forca onset turing:1 --vary etaI        # the exact bifurcation next to it
 forca continue all turing:1 --vary etaI   # name every bifurcation and follow the patterns and cycles from them
+forca continue all neural-mass --search-cycles 4   # also look for cycles that start at no Hopf point (isolas)
 forca continue pattern turing:1 --vary etaI --2d   # only the static pattern, as stripes in 2D
 forca continue wave turing_hopf:1 --vary etaI   # the travelling wave: shape, speed, stability (ring only)
 forca continue two-par turing:1 --vary etaE,sigmaIE --both   # onset curves in two parameters, 1D and 2D

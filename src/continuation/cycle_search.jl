@@ -201,7 +201,7 @@ function cycles_from_simulation(
 )
     first_cycle = _exact_cycle(m, p, name, cycle; settings)
     ahead, closed = _follow_cycles(m, p, name, first_cycle, range, 1; settings)
-    shrank = false
+    shrank, shrank_back = false, false
     cycles = if closed
         _from_a_plain_point(ahead)
     else
@@ -209,7 +209,7 @@ function cycles_from_simulation(
         (ahead, shrank), (back, shrank_back) = _trimmed(ahead), _trimmed(back)
         # an end at a Hopf point comes first, as on the branches that start at one
         if shrank && !shrank_back
-            ahead, back, shrank = back, ahead, false
+            ahead, back, shrank, shrank_back = back, ahead, false, true
         end
         [reverse(back[2:end]); ahead]
     end
@@ -230,6 +230,7 @@ function cycles_from_simulation(
         can_refine,
         closed,
         found_at,
+        shrank_back,
     )
     isnothing(c) || return c
     return cycles_from_simulation(
@@ -287,9 +288,10 @@ function _follow_cycles(m::Model, p::Parameters, name, start, range, side; setti
 end
 
 # A closed branch with its first and last cycle, which are the same, as far as possible from
-# where the parameter turns round: bifurcations are looked for between neighbours
+# where the parameter turns round: bifurcations are looked for between neighbours. The
+# simulated cycle is left out: it has one close to it, on a mesh adapted like the others.
 function _from_a_plain_point(cycles)
-    loop = cycles[1:(end - 1)]
+    loop = cycles[2:(end - 1)]
     n, v = length(loop), [c.value for c in loop]
     turns = filter(i -> (v[i] - v[mod1(i - 1, n)]) * (v[mod1(i + 1, n)] - v[i]) <= 0, 1:n)
     apart(i) = minimum(j -> min(mod(i - j, n), mod(j - i, n)), turns; init=n)

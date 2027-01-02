@@ -81,7 +81,7 @@ A branch that starts at a bifurcation is named after it: `cycle_H1`, `cycle_PD1`
 | `type` | lists | besides |
 |---|---|---|
 | `steady` | `values`, by variable (`max`, `min` and `mean` over space for a PDE) | |
-| `cycle` | `max` and `min` by variable, `period`, `largest_multiplier` | `from`, the Hopf point or period doubling; `mesh_intervals`, only if the branch was solved again on a finer mesh, and `note` if that is still too coarse; `abrupt_growth`, only where the cycles grow abruptly: a list with for each its `type` (`canard_explosion` or `abrupt_growth`), `param`, and `max`, `min` and `period` at its two ends |
+| `cycle` | `max` and `min` by variable, `period`, `largest_multiplier` | `from`, the Hopf point or period doubling, or `simulation` for [cycles found that way](@ref isolas), which also have `found_at`, the parameter value of the simulation, and `closed`, whether the branch is an isola; `mesh_intervals`, only if the branch was solved again on a finer mesh, and `note` if that is still too coarse; `abrupt_growth`, only where the cycles grow abruptly: a list with for each its `type` (`canard_explosion` or `abrupt_growth`), `param`, and `max`, `min` and `period` at its two ends |
 | `pattern` | `max` and `min` by variable, `growth` | `from`, `wavenumber`, `profile` of one stable pattern |
 | `wave` | `max` and `min` by variable, `speed`, `growth`, `local_growth` | `from`, `wavenumber`, `profile` of one wave |
 

@@ -55,6 +55,37 @@ off them, up to `period_doublings = 3` in a row (periods 2, 4 and 8). `--period-
 
 [The Rössler system](@ref tutorial_roessler) follows such a cascade into chaos.
 
+## [Isolas: cycles that start at no Hopf point](@id isolas)
+
+A branch of limit cycles can be closed, joined to no steady state: an *isola*. Nothing on the other branches leads to it, so
+Forca needs a first cycle, and gets it by simulation. `continue cycle` and `continue all` can do this in two ways:
+
+```
+forca continue cycle neural-mass --from set            # from cycles simulated at the set
+forca continue all neural-mass --search-cycles 4       # everything from the Hopf points, then search at 4 values
+```
+
+- `--from set` simulates at the parameter values of the set, and follows every cycle that a run settles on. `--from H1,set` follows
+  the cycles from H1 too.
+- `--search-cycles N` does the same at N values spread over the range, and keeps only the cycles that are not on a branch
+  already followed.
+
+At each value there are `--search-starts` runs (6), from states spread over the `variables` ranges of the model file. With `--from set`
+an `initial` state in `[simulate]` is one of them. A run gets `t_end` of `[simulate]` to settle, and up to as much again until it repeats itself. Newton's
+method then finds the exact cycle, and its branch is followed both ways until it closes or ends. The branches are named C1, C2, …
+(`cycle_C1` in `results.json`, with `closed` and `found_at`), and the summary says which are isolas.
+
+![A bifurcation diagram with an isola](assets/isola.png)
+
+The figure is the second command: two next-generation neural masses, as in Figure 5 of [Coombes & Byrne](https://arxiv.org/abs/1607.06251). The
+isola C1 lies between folds of cycles at `etaI` = 14.865 and 50.421, which AUTO-07p also gives.
+
+**None found does not mean there is none.** A simulation ends only on stable cycles, so an isola of unstable cycles is never found. A
+small one can lie between the values tried, or few starts may lead to it. More values, more starts and wider `variables` ranges
+raise the chance. Models with delays and PDEs are not searched.
+
+Runs that settle on neither a cycle nor a steady state (a torus, chaos, or a very slow approach) are counted in the summary and not followed.
+
 ## Folds of cycles where the cycles grow abruptly
 
 At a fold of cycles Forca solves for the cycle itself ([`fold_of_cycles`](@ref)), so both the parameter and the size of the
