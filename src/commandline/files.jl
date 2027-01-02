@@ -65,7 +65,7 @@ const SETTINGS_ENDING = ".settings.toml"
 What a model or settings file is called on the command line and in the names of its
 results: `fold` for fold.model.yaml and fold.settings.toml, and for fold.yaml and fold.toml.
 """
-function short_name(file)
+function short_name(file::AbstractString)
     name = basename(file)
     for ending in (MODEL_ENDING, SETTINGS_ENDING)
         endswith(name, ending) && return String(chopsuffix(name, ending))
@@ -83,7 +83,7 @@ function _named_files(folder, ending, old, extension)
     return files
 end
 
-_is_bank(file) = startswith(basename(file), "bank")
+_is_bank(file::AbstractString) = startswith(basename(file), "bank")
 
 """
 The model files found by name, as `name => path`: those of the examples, then those of
@@ -116,7 +116,7 @@ end
 examples/ or a project under models/ or params/. Such paths are in the saved settings of
 old runs, in parameter sets and in the state of `forca use`.
 """
-function moved_file(path)
+function moved_file(path::AbstractString)::String
     isfile(path) && return path
     full = normpath(abspath(path))
     folder = dirname(dirname(full))
@@ -143,8 +143,8 @@ end
 Path of a settings file given as a path, or by the name of one of [`param_files`](@ref);
 `nothing` if there is none.
 """
-function find_params(name)
-    path = moved_file(expanduser(name))
+function find_params(name::AbstractString)
+    path = moved_file(expanduser(name)::AbstractString)
     isfile(path) && endswith(path, ".toml") && return abspath(path)
     if endswith(name, ".toml") && !occursin('/', name)
         name = short_name(name)
@@ -156,7 +156,7 @@ function find_params(name)
     return nothing
 end
 
-function need_params(name)
+function need_params(name::AbstractString)
     path = find_params(name)
     isnothing(path) || return path
     names = first.(param_files())
