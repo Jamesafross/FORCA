@@ -89,7 +89,7 @@ end
         cfg["continuation"]["dsmax"] == 0.01
     @test cfg["simulate"]["t_end"] == 50
     # the settings are no part of the model, and a model needs none
-    @test load_model(file).defaults == (; mu=1.0)
+    @test NamedTuple(load_model(file).defaults) == (; mu=1.0)
     @test isempty(load_config(tmp_model(FOLD_MODEL))["parameters"])
     # what is saved with the results gives the same run, also after the model file has changed
     dir = results_dir(cfg, "test")

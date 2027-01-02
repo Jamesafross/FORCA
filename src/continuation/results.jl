@@ -165,7 +165,7 @@ function _steady_state_dict(res)
         values = if length(br.sol) == length(br.param)
             _states(m, [s.x for s in br.sol])
         else
-            _by_name(recorded_variables(m), [getproperty(br, r) for r in recorded_variables(m)])
+            _by_name(m.record, [recorded(br, i) for i in eachindex(m.record)])
         end
         d["branches"]["steady_$b"] = _Dict(
             "type" => "steady",
@@ -250,7 +250,7 @@ end
 function _space_dict(res)
     m, G, r = res.model, res.G, String(res.model.record[1])
     d = _header("space", m, res.params, (res.param1,), (res.range1,))
-    column(br, part) = _Dict(r => collect(Float64, getproperty(br, Symbol(r, part))))
+    column(x) = _Dict(r => collect(Float64, x))
     start(pt) = something(
         findfirst(
             q -> q["type"] == "branch_point" && q["param"] == pt.from.param, d["points"]
@@ -262,9 +262,9 @@ function _space_dict(res)
             "type" => type,
             more...,
             "param" => collect(Float64, br.param),
-            "mean" => column(br, "_mean"),
-            "max" => column(br, "_max"),
-            "min" => column(br, "_min"),
+            "mean" => column(br.mean),
+            "max" => column(br.max),
+            "min" => column(br.min),
             "stable" => collect(Bool, br.stable),
         )
         for sp in br.specialpoint

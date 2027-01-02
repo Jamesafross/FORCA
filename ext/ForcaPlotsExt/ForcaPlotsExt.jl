@@ -84,7 +84,11 @@ include("space.jl")
     withenv("GKSwstype" => "100") do
         Forca.PLOTTER[] = (kind, data, path) -> draw(Val(kind), data, path)
         Forca.run_tiny_jobs([
-            ("sim", "point"), ("sim", "space"), ("sim", "space", "field.dimension=2")
+            ("sim", "point", "field.settings.yaml"),
+            ("sim", "space", "field.settings.yaml"),
+            ("sim", "space", "field.settings.yaml", "field.dimension=2"),
+            ("continue", "steady-state", "cycles.yaml"),
+            ("continue", "all", "cycles.yaml"),
         ])
         Forca.PLOTTER[] = nothing
     end

@@ -36,6 +36,7 @@ BifurcationKit = "0.9"
 FFTW = "1"
 ForwardDiff = "0.10, 1"
 DelayDiffEq = "5.50, 6"
+Distributed = "1"
 JSON = "0.21, 1"
 LinearAlgebra = "1"
 Logging = "1"
@@ -55,7 +56,8 @@ julia = "1.10"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Distributed = "8ba89e20-285c-5b6f-9357-94700520ee1b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "Test"]
+test = ["Aqua", "Distributed", "Test"]

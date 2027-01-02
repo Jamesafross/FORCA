@@ -456,7 +456,7 @@ end
 Find every bifurcation of the steady states over `range` of parameter `name`, name it
 ([`named_points`](@ref)) and follow the static pattern or limit cycle that starts there, for
 the `kinds` asked for and, if given, only for the names in `from`. `choose` picks among
-those that are left. With [`LinkedParameters`](@ref) `p` a second parameter moves with
+those that are left. With a [`ParameterLine`](@ref) in `p` a second parameter moves with
 `name`. Returns a [`BranchMap`](@ref).
 
 At each of the values `search_at` of the parameter, limit cycles that are on no branch found
@@ -560,7 +560,9 @@ function continue_all(
             result[q.name] = Followed(q, f.branch, nothing, note)
         end
     end
-    folds = [(o.param, o.state) for br in branches for o in br.onsets if o.type == :fold]
+    folds = Tuple{Float64,Vector{Float64}}[
+        (o.param, o.state) for br in branches for o in br.onsets if o.type == :fold
+    ]
     for q in filter(q -> q.onset.type == :hopf, wanted)
         cycle, note = try
             follow_cycle(L, p, name, (lo, hi), q, branches[q.branch]; settings, folds), ""
@@ -600,7 +602,7 @@ function continue_all(
         v0,
         branches,
         followed,
-        p isa LinkedParameters ? getfield(p, :line) : nothing,
+        parameter_line(p),
         set_on_line,
         Pair{String,WaveBranch}[],
         searched,
@@ -1301,16 +1303,16 @@ function run_continue(cfg::AbstractDict, what::Symbol)
         # one wave on the domain
         e = merge(e, Dict("k" => 2π / domain_length(m, p)))
     end
-    line, on_line = continuation_line(cfg), true
+    line, set_on_line = continuation_line(cfg), true
     if isnothing(line)
         name, range = continuation_parameter(cfg, p)
     else
         haskey(e, "range") && error("The line gives the range: leave out --range")
         name, range = String(line.names[1]), minmax(line.from[1], line.to[1])
-        at, on_line = _nearest_on_line(
+        at, set_on_line = _nearest_on_line(
             line, map(nm -> Float64(getproperty(p, nm)), line.names)
         )
-        p = set_param(LinkedParameters(p, line), name, at)
+        p = set_param(on_line(p, line), name, at)
         println(
             "Along the line from ",
             join(
@@ -1321,7 +1323,7 @@ function run_continue(cfg::AbstractDict, what::Symbol)
             join(
                 (@sprintf("%s = %.6g", nm, x) for (nm, x) in zip(line.names, line.to)), ", "
             ),
-            on_line ? "" : " (the set is not on it)",
+            set_on_line ? "" : " (the set is not on it)",
         )
     end
     isnothing(name) && error(
@@ -1368,7 +1370,7 @@ function run_continue(cfg::AbstractDict, what::Symbol)
             kinds=(),
             continuous_k,
             settings=continuation_settings(cfg),
-            set_on_line=on_line,
+            set_on_line,
         )
         tests = follow_waves!(found, L, p, u, e; from)
         return _save_continue(cfg, found, what, tests, p)
@@ -1402,7 +1404,7 @@ function run_continue(cfg::AbstractDict, what::Symbol)
         settings=continuation_settings(cfg),
         max_steps_pattern=Int(get(e, "max_steps_pattern", 400)),
         n_harmonics=Int(get(e, "n_harmonics", 16)),
-        set_on_line=on_line,
+        set_on_line,
         searches...,
     )
     tests = String[]

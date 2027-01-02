@@ -1,0 +1,3 @@
+# The website runs no Forca commands: don't compile them for it (src/precompile.jl)
+[Forca]
+precompile_workload = false

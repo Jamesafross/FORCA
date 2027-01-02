@@ -227,7 +227,7 @@ function _with_current_weights(inputs, rhs_oop, rhs_iip, jac_oop, delays)
     seen = Ref{Any}(nothing)
     function current(p)
         last = seen[]
-        if !isnothing(last) && last[1] === p
+        if !isnothing(last) && isequal(last[1], p)
             all(
                 x -> x[1].formula === x[2] && x[1].dimension == last[4],
                 zip(inputs, last[3]),

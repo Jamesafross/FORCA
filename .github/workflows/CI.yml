@@ -9,6 +9,9 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # compile Forca with all four processors of GitHub's machines, not half of them
+  JULIA_IMAGE_THREADS: 4
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -27,7 +30,11 @@ jobs:
           julia test/auto/save_reference.jl
           git diff --stat test/auto
       - uses: julia-actions/julia-buildpkg@v1
+      # nothing uses the coverage, and while it is counted Julia compiles Forca's code again
+      # instead of using what it compiled when Forca was installed
       - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: false
   # Forca installs and loads with the oldest Julia that Project.toml allows (its last patch), as
   # Julia's General registry checks before it accepts a version
   oldest-julia:

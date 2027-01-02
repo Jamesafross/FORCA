@@ -45,12 +45,10 @@ end
 
 "Mean, maximum and minimum of the first record variable over the grid."
 function grid_recorder(G::GridModel)
-    r = G.model.record[1]
-    i = variable_index(G.model, r)
-    kmean, kmax, kmin = Symbol(r, "_mean"), Symbol(r, "_max"), Symbol(r, "_min")
+    i = variable_index(G.model, G.model.record[1])
     return function (U, p; k...)
         v = grid_values(G, U, i)
-        return NamedTuple{(kmean, kmax, kmin)}((sum(v) / length(v), maximum(v), minimum(v)))
+        return (mean=sum(v) / length(v), max=maximum(v), min=minimum(v))
     end
 end
 
@@ -276,7 +274,7 @@ profile of every variable at the end of each pattern branch).
 function save_space_continuation(res, dir)
     G, m = res.G, res.model
     r = m.record[1]
-    cols = (Symbol(r, "_mean"), Symbol(r, "_max"), Symbol(r, "_min"))
+    cols = ("$(r)_mean", "$(r)_max", "$(r)_min")
     kinds = (
         ("homogeneous", res.homogeneous), ("pattern", [pt.branch for pt in res.patterns])
     )
@@ -284,9 +282,8 @@ function save_space_continuation(res, dir)
         joinpath(dir, "branches.csv"),
         ["kind", "branch", res.param1, cols..., "stable"],
         (
-            (kind, b, br.param[i], (getproperty(br, c)[i] for c in cols)..., br.stable[i])
-            for (kind, brs) in kinds for (b, br) in enumerate(brs) for
-            i in eachindex(br.param)
+            (kind, b, br.param[i], br.mean[i], br.max[i], br.min[i], br.stable[i]) for
+            (kind, brs) in kinds for (b, br) in enumerate(brs) for i in eachindex(br.param)
         ),
     )
     write_csv(

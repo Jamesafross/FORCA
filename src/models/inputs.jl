@@ -29,7 +29,7 @@ Change the kernel of one field input (or of all of them) to a built-in one or on
 model file's own. The hidden weight
 parameter of the input changes with it; rebuild parameters afterwards with
 [`model_params`](@ref) or call [`kernel_weights`](@ref) to update an
-existing NamedTuple.
+existing `p`.
 """
 function set_kernel!(m::Model, kernel; input="all")
     k = Symbol(kernel)
@@ -79,10 +79,10 @@ weight of its current kernel.
 """
 function kernel_weights(m::Model, p::Parameters)
     isempty(m.inputs) && return p
-    w = NamedTuple{Tuple(Symbol("weight_", inp.name) for inp in m.inputs)}(
-        Tuple(Float64(input_weight(inp, p)) for inp in m.inputs)
+    return merge(
+        p,
+        [Symbol("weight_", inp.name) => Float64(input_weight(inp, p)) for inp in m.inputs],
     )
-    return merge(p, w)
 end
 
 """
@@ -103,7 +103,7 @@ end
 
 The matrix D of diffusion coefficients: equation i has Σⱼ Dᵢⱼ ∇²uⱼ.
 """
-diffusion_matrix(m::Model, p::Parameters) = m.diffusion_oop([x for x in values(p)])
+diffusion_matrix(m::Model, p::Parameters) = m.diffusion_oop(values(p))
 
 """
     advection_matrices(m, p)
@@ -112,7 +112,7 @@ The matrices `(Cx, Cy)` of the coefficients of first derivatives in space: equat
 Σⱼ Cxᵢⱼ ∂uⱼ/∂x + Cyᵢⱼ ∂uⱼ/∂y. A variable carried to the right at speed c has Cxᵢᵢ = -c.
 """
 function advection_matrices(m::Model, p::Parameters)
-    C, n = m.advection_oop([x for x in values(p)]), length(m.variables)
+    C, n = m.advection_oop(values(p)), length(m.variables)
     return C[:, 1:n], C[:, (n + 1):end]
 end
 

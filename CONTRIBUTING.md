@@ -26,6 +26,9 @@ make setup        # installs the packages; the first time takes 10 minutes or mo
 make test         # the whole test suite
 ```
 
+`make test` runs the files in up to four processes at once, if the computer has the processors
+and about 3.5 GB of memory for each; `FORCA_TEST_PROCESSES=1 make test` uses one.
+
 The tests are in folders with the same names as those of `src/`, and a new file in one of them runs
 without any other change. Two more folders compare what Forca finds for a whole model:
 `test/exact/<model>.jl` with a solution worked out by hand, and `test/auto/<model>/` with AUTO-07p. While you work, a part of them is quicker:
@@ -33,6 +36,17 @@ without any other change. Two more folders compare what Forca finds for a whole 
 ```
 make test-part DIR=pde                 # one folder, or several: DIR="pde delays"
 julia --project=cli -e 'include("test/helpers.jl"); include("test/pde/space.jl")'    # one file
+```
+
+Forca compiles its most used commands when it is installed, so that they and the tests start
+quickly. That takes about six minutes each time a file in `src/` changes. While you work on
+`src/`, you can switch it off: then a change costs about a minute, and the first diagram of every
+run two or three more. Put this in `cli/LocalPreferences.toml`, which git ignores, and take it
+out when you are done:
+
+```toml
+[Forca]
+precompile_workload = false
 ```
 
 ## Where things are
