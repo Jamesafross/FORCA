@@ -160,7 +160,8 @@ stable can still break up into waves or patterns.
 
 A branch of cycles can end with an infinite period. [`cycle_end`](@ref) tells the two common ways apart and marks the end in the diagram: a *SNIC*, where the
 cycle passes through a saddle-node of the steady states and the period grows like 1/√distance, and a *homoclinic orbit* (HOM), where it passes through a saddle and the
-period grows like −log(distance). If neither fits, the summary has a warning instead of a guess.
+period grows like −log(distance). The value given for a homoclinic orbit is where that law puts the end, a little past the last cycle; if it is uncertain by more than the digits
+printed, the summary says by how much. If neither fits, the summary has a warning instead of a guess.
 
 **Travelling waves.** `forca continue wave` follows a wave of fixed shape and speed, see [below](@ref travelling_waves).
 

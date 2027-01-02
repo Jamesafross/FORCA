@@ -757,7 +757,7 @@ function branch_warnings(found::BranchMap)
             (doubles && startswith(w, "the limit cycle was still unstable")) ||
             push!(out, "$(q.name): " * w)
         for (i, e) in enumerate(q.cycle.events)
-            e.type == :fold && haskey(q.cycle.notes, i) || continue
+            e.type in (:fold, :homoclinic) && haskey(q.cycle.notes, i) || continue
             push!(out, "$(q.points[i]): " * chopprefix(q.cycle.notes[i], "warning: "))
         end
     end
@@ -811,7 +811,8 @@ function _describe_cycle(io::IO, q, m::Model, name)
         why = if e.type == :snic
             ": the cycles end on the saddle-node of the steady state there, and their period grows like 1/√distance."
         elseif e.type == :homoclinic
-            ": the cycles end on a saddle, and their period grows like −log(distance)."
+            ": the cycles end on a saddle, and their period grows like −log(distance)." *
+            (haskey(c.notes, i) ? " " * uppercasefirst(c.notes[i]) : "")
         elseif e.type == :pd
             " ($(q.points[i]))" * (haskey(c.notes, i) ? ": " * c.notes[i] : "")
         elseif haskey(c.notes, i)

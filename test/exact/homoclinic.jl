@@ -26,8 +26,9 @@ write(
     range1 = [-0.5, 0.5]
     """,
 )
-for k in (1.0, 10.0)
-    forca = run_forca(file, "k=$k")
+# with long steps (0.3) only three or four cycles are close to the end
+for (k, step) in ((1.0, 0.05), (10.0, 0.05), (1.0, 0.3), (10.0, 0.3))
+    forca = run_forca(file, "k=$k", "continuation.dsmax_po=$step")
     hopf = only(forca_points(forca, "hopf"))
     @test hopf["param"] ≈ -1 / 6 atol = 1e-6
     @test hopf["omega"] ≈ 1 rtol = 1e-7
@@ -41,7 +42,10 @@ for k in (1.0, 10.0)
     end
     @test all(cycle["stable"])
 
-    @test only(forca_points(forca, "homoclinic"))["param"] ≈ 0 atol = 1e-5
+    # the limit, not the last cycle
+    homoclinic = only(forca_points(forca, "homoclinic"))
+    @test homoclinic["param"] ≈ 0 atol = 1e-8
+    @test !haskey(homoclinic, "note")
     @test isempty(forca_points(forca, "snic"))
     @test !haskey(cycle, "abrupt_growth")
 end

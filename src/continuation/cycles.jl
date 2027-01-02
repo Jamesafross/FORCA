@@ -374,8 +374,21 @@ function _cycle_branch(m::Model, p::Parameters, name, range, po; settings, folds
         apart .< min(2 * apart[1], maximum(apart) / 4)
     end
     at, events = _cycle_events(values, period, low, high, μ, small)
-    isnothing(ending) || push!(events, CycleEvent(ending..., low[end, :], high[end, :]))
+    if !isnothing(ending)
+        type, value, error_ = ending
+        push!(events, CycleEvent(type, value, low[end, :], high[end, :]))
+    end
     c = CycleBranch(values, period, low, high, [abs(x[1]) for x in μ], events, shrank)
+    # say so if not all of the six digits that are printed are certain
+    if !isnothing(ending) &&
+        error_ > 5e-6 * max(abs(value), maximum(values) - minimum(values))
+        c.notes[length(events)] = @sprintf(
+            "warning: %s is uncertain by about %.1g, because the last cycle is still at %.6g. More steps (max_steps_po) may get closer.",
+            name,
+            error_,
+            values[end]
+        )
+    end
     # the cycle nearest to a period doubling
     near(k) = argmin(j -> abs(values[j] - events[k].value), floor(Int, at[k]) .+ (0:1))
     swing = vec(maximum(high .- low; dims=2))
@@ -593,8 +606,9 @@ end
     cycle_end(m, p, name, values, period, times, states, folds)
 
 How a branch of limit cycles of `m` ends, if its period grows without bound: `(:snic,
-value)`, `(:homoclinic, value)`, or `nothing` if it does not grow (less than three times the
-shortest) or fits neither. `values` and `period` are those along the branch, `times` and
+value, error)`, `(:homoclinic, value, error)`, or `nothing` if it does not grow (less than
+three times the shortest) or fits neither. `value` is the parameter at the end, where the
+period is infinite, and `error` about how uncertain that is. `values` and `period` are those along the branch, `times` and
 `states` (columns) the last cycle, and `folds` the folds of the steady states, `(value,
 state)`.
 
@@ -603,7 +617,8 @@ state)`.
   1/√distance to the fold.
 - Homoclinic: where it is slowest it passes a saddle, and the period grows like
   −log(distance)/λ, with λ the rate of the saddle that
-  sets it (the slower of leaving and coming back).
+  sets it (the slower of leaving and coming back). The last cycle is a little before the
+  end, which is worked out from this law.
 """
 function cycle_end(m::Model, p::Parameters, name, values, period, times, states, folds)
     T, at = period[end], values[end]
@@ -618,29 +633,63 @@ function cycle_end(m::Model, p::Parameters, name, values, period, times, states,
     n = length(values)
     start = findlast(j -> period[j] < T / 2 || period[j] >= period[j + 1], 1:(n - 1))
     i = (something(start, 0) + 1):n
-    length(i) >= 4 || return nothing
     for (v, u) in sort(collect(folds); by=f -> abs(f[1] - at))
-        near(u) || continue
+        near(u) && length(i) >= 4 || continue
         all(j -> (values[j] - v) * (at - v) > 0, i) || continue
         d = abs.(values[i] .- v)
         A, wrong = _straight(1 ./ sqrt.(d), period[i])
         A > 0 &&
             wrong < 0.03 &&
             wrong < _straight(log.(d), period[i])[2] &&
-            return (:snic, Float64(v))
+            return :snic, Float64(v), 0.0
     end
-    u, ok = newton(m, q, slow)
-    ok && near(u) || return nothing
-    λ = real.(eigvals(jacobian(u, m, q)))
-    any(>(0), λ) && any(<(0), λ) || return nothing
-    rate = min(minimum(filter(>(0), λ)), -maximum(filter(<(0), λ)))
-    # value = end + C exp(-rate * period), so its slope falls off at the same rate
+    # with long steps the period can double within two or three cycles: take at least four
+    i = min(first(i), n - 3):n
+    all(>(0), diff(period[i])) || return nothing
+    rate = _saddle_rate(m, q, slow, near)
+    isnothing(rate) && return nothing
+    # value = end + C exp(-rate * period), so its slope falls off at the same rate. That is
+    # the slope between two cycles at the middle of their periods, apart from the factor
+    # `wide`, which is not 1 if the periods are far apart.
     j = i[2:end]
+    step = period[j] .- period[j .- 1]
+    change = abs.(values[j] .- values[j .- 1])
+    sure = change .> 1e-9 * (maximum(values) - minimum(values))         # not rounding
+    count(sure) >= 2 || return nothing
+    wide = sinh.(rate .* step ./ 2) ./ (rate .* step ./ 2)
     slope, wrong = _straight(
-        (period[j] .+ period[j .- 1]) ./ 2,
-        log.(abs.((values[j] .- values[j .- 1]) ./ (period[j] .- period[j .- 1]))),
+        ((period[j] .+ period[j .- 1]) ./ 2)[sure], log.(change ./ step ./ wide)[sure]
     )
-    return wrong < 0.1 && 0.7 < -slope / rate < 1.4 ? (:homoclinic, Float64(at)) : nothing
+    wrong < 0.1 && 0.7 < -slope / rate < 1.4 || return nothing
+    limit, error_ = _limit_of_values(values[i], period[i], rate)
+    # the saddle may have another rate there
+    rate = something(_saddle_rate(m, set_param(p, name, limit), slow, near), rate)
+    limit, error_ = _limit_of_values(values[i], period[i], rate)
+    abs(limit - at) < 0.1 * (maximum(values) - minimum(values)) || return nothing
+    return :homoclinic, limit, error_
+end
+
+# The rate at which cycles come close to a homoclinic orbit of the saddle next to state
+# `slow`: the slower of leaving the saddle and coming back to it. `nothing` if there is no
+# saddle `near` it.
+function _saddle_rate(m::Model, p::Parameters, slow, near)
+    u, ok = newton(m, p, slow)
+    ok && near(u) || return nothing
+    λ = real.(eigvals(jacobian(u, m, p)))
+    any(>(0), λ) && any(<(0), λ) || return nothing
+    return min(minimum(filter(>(0), λ)), -maximum(filter(<(0), λ)))
+end
+
+# Where `values` of the parameter go as the period grows without bound, if they are
+# end + C exp(-rate * period), from the last two cycles; and how uncertain that is: the
+# difference from what the two cycles before the last give.
+function _limit_of_values(values, period, rate)
+    function from_two(j)
+        r = exp(-rate * (period[j] - period[j - 1]))
+        return (values[j] - r * values[j - 1]) / (1 - r)
+    end
+    n = length(values)
+    return from_two(n), abs(from_two(n) - from_two(n - 1))
 end
 
 # The slope of the straight line through (x, y), and its largest error as a fraction of the
